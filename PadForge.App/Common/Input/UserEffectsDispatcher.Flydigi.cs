@@ -128,8 +128,20 @@ namespace PadForge.Common.Input
 
             string matchedProfile = ForegroundMonitorService.CurrentMatchedProfileId;
             string fgExe = ForegroundMonitorService.CurrentForegroundExePath;
-            bool trackedRunning = !string.IsNullOrEmpty(matchedProfile);
-            bool trackedForeground = trackedRunning && ForegroundMonitorService.CurrentForegroundPid != 0;
+            uint fgPid = ForegroundMonitorService.CurrentForegroundPid;
+            bool fgIsNonShellApp = fgPid != 0 && !IsDesktopOrSelfExe(fgExe);
+
+            // Tracked game detection:
+            // - If Auto-Profile Switching is enabled with configured profiles, match the profile
+            //   (or accept live DualSense trigger packets from a non-shell foreground app).
+            // - Otherwise (Default profile), any non-shell, non-PadForge foreground app is active,
+            //   and Alt-Tabbing to PadForge / Desktop / Taskbar immediately pauses & tears down.
+            bool hasAutoProfiles = SettingsManager.EnableAutoProfileSwitching
+                && SettingsManager.Profiles != null && SettingsManager.Profiles.Count > 0;
+            bool trackedRunning = hasAutoProfiles
+                ? (!string.IsNullOrEmpty(matchedProfile) || (fgIsNonShellApp && (haveLeft || haveRight)))
+                : fgIsNonShellApp;
+            bool trackedForeground = trackedRunning && fgIsNonShellApp;
             bool hasStaticPreset = devCfg.LeftTriggerMode != AdaptiveTriggerMode.Off
                 || devCfg.RightTriggerMode != AdaptiveTriggerMode.Off;
             bool vendorConflict = session.Failed && !string.IsNullOrEmpty(FlydigiServiceWatch.Running);
@@ -137,7 +149,7 @@ namespace PadForge.Common.Input
             var input = new ApexFluxArbiterInput(
                 TrackedGameRunning: trackedRunning,
                 TrackedGameForeground: trackedForeground,
-                GameSessionKey: matchedProfile ?? fgExe,
+                GameSessionKey: matchedProfile ?? fgExe ?? string.Empty,
                 ControllerConnected: !session.Failed,
                 ManualMute: devCfg.ApexFluxManualMute,
                 VendorConflictDetected: vendorConflict,
@@ -207,6 +219,18 @@ namespace PadForge.Common.Input
                 default:
                     return false;
             }
+        }
+
+        private static bool IsDesktopOrSelfExe(string exePath)
+        {
+            if (string.IsNullOrEmpty(exePath)) return true;
+            string name = System.IO.Path.GetFileName(exePath);
+            return string.Equals(name, "PadForge.exe", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "explorer.exe", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "SearchHost.exe", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "ShellExperienceHost.exe", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "StartMenuExperienceHost.exe", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "Taskmgr.exe", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool DriveFlydigiSide(FlydigiApexSession session, FlydigiSides sides, int index,

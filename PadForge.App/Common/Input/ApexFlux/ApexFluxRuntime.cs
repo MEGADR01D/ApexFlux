@@ -22,6 +22,7 @@ namespace PadForge.Common.Input.ApexFlux
             public volatile int LeftTriggerPos;
             public volatile int RightTriggerPos;
             public volatile bool AudioFallbackActive;
+            public volatile bool ForceSilence;
             public int LastStickX = 32768, LastStickY = 32768, LastStickRx = 32768, LastStickRy = 32768;
 
             public void Dispose() => Pipeline.Dispose();
@@ -104,9 +105,10 @@ namespace PadForge.Common.Input.ApexFlux
 
             bool wantAudio = decision.State == ApexFluxArbiterState.AudioFallback && foregroundPid != 0;
             bool wantDryRun = cfg.ApexFluxTelemetryLogEnabled
-                && decision.State is not (ApexFluxArbiterState.PausedSuspended or ApexFluxArbiterState.IdlePassthrough)
+                && !decision.ShouldHoldSilent
                 && foregroundPid != 0;
 
+            rt.ForceSilence = decision.ShouldHoldSilent;
             rt.AudioFallbackActive = wantAudio;
             rt.Pipeline.SetTargetProcess(wantAudio || wantDryRun ? foregroundPid : 0u);
 
@@ -139,7 +141,20 @@ namespace PadForge.Common.Input.ApexFlux
         {
             outLow = gameLow;
             outHigh = gameHigh;
-            if (!s_devices.TryGetValue(device, out var rt) || !rt.AudioFallbackActive)
+            if (!s_devices.TryGetValue(device, out var rt))
+                return false;
+
+            // When ApexFlux is in PAUSED_SUSPENDED (Alt-Tab / Manual Mute / conflict) or
+            // IDLE_PASSTHROUGH, clamp stale latched game rumble to zero so InputManager
+            // cannot re-enable rumble 1 ms after FlushCleanTeardown().
+            if (rt.ForceSilence)
+            {
+                outLow = 0;
+                outHigh = 0;
+                return true;
+            }
+
+            if (!rt.AudioFallbackActive)
                 return false;
 
             if (gameLow > 0 || gameHigh > 0)

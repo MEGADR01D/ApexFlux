@@ -82,8 +82,15 @@ namespace PadForge.Services
         /// </summary>
         public void CheckForegroundWindow()
         {
+            // Always keep the lightweight (hwnd, pid, exePath) foreground snapshot fresh
+            // for ApexFlux even when Auto-Profile Switching is off or no custom profiles exist.
+            string exePath = GetForegroundExePath();
+
             if (!SettingsManager.EnableAutoProfileSwitching)
+            {
+                System.Threading.Volatile.Write(ref _sharedMatchedProfileId, null);
                 return;
+            }
 
             // A profile activated over the external-control pipe (#366) is
             // pinned: a script (or launcher) asked for it explicitly, so
@@ -95,9 +102,11 @@ namespace PadForge.Services
 
             var profiles = SettingsManager.Profiles;
             if (profiles == null || profiles.Count == 0)
+            {
+                System.Threading.Volatile.Write(ref _sharedMatchedProfileId, null);
                 return;
+            }
 
-            string exePath = GetForegroundExePath();
             if (exePath == _lastExePath)
                 return; // Same process — skip redundant lookups.
 
