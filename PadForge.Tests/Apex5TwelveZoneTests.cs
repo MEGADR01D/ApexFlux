@@ -87,5 +87,70 @@ namespace PadForge.Tests
             int sdrRed = ScreenColorMath.ScRgbToRgb(3.0f, 0f, 0f, sdrWhiteNits: 240f);
             Assert.Equal(0xFF0000, sdrRed);
         }
+
+        [Fact]
+        public void TryGetIdentifyFrameReturnsUnconditionalBlinkFrameAndExpires()
+        {
+            try
+            {
+                Apex5TwelveZoneSampler.TriggerIdentifyLed(ledIndex: 3, nowMs: 5000, durationMs: 700);
+                var active = Apex5TwelveZoneSampler.TryGetIdentifyFrame(nowMs: 5200);
+                Assert.NotNull(active);
+                Assert.Equal(12, active.Lights.Count);
+                Assert.Equal(0xFFFFFF, active.Lights[3]);
+                Assert.Equal(0x000000, active.Lights[0]);
+
+                var expired = Apex5TwelveZoneSampler.TryGetIdentifyFrame(nowMs: 5800);
+                Assert.Null(expired);
+            }
+            finally
+            {
+                Apex5TwelveZoneSampler.ClearIdentifyLed();
+            }
+        }
+
+        [Fact]
+        public void StuckTriggerWatchdogNeverTripsWhileHeldAndAutoClearsAfterRelease()
+        {
+            var sides = new PadForge.Common.Input.UserEffectsDispatcher.FlydigiSides();
+            byte[] bowBlock = new byte[11];
+            bowBlock[0] = 0x22; // Bow resistance
+            bowBlock[1] = 0x40;
+            bowBlock[2] = 0x80;
+
+            // Held for 10 seconds -> must NEVER trip.
+            for (long t = 1000; t <= 11000; t += 500)
+            {
+                bool cleared = PadForge.Common.Input.UserEffectsDispatcher.EvaluateStuckTriggerWatchdog(
+                    sides, index: 0, bowBlock, have: true, triggerPos: 180, nowMs: t, out bool tripped);
+                Assert.False(cleared);
+                Assert.False(tripped);
+            }
+
+            // Released at t=11500 -> starts release timer, still not tripped at +1000 ms.
+            Assert.False(PadForge.Common.Input.UserEffectsDispatcher.EvaluateStuckTriggerWatchdog(
+                sides, index: 0, bowBlock, have: true, triggerPos: 0, nowMs: 11500, out bool t1));
+            Assert.False(t1);
+            Assert.False(PadForge.Common.Input.UserEffectsDispatcher.EvaluateStuckTriggerWatchdog(
+                sides, index: 0, bowBlock, have: true, triggerPos: 0, nowMs: 12500, out bool t2));
+            Assert.False(t2);
+
+            // At +1500 ms (t=13000), watchdog trips once and ForceClears.
+            Assert.True(PadForge.Common.Input.UserEffectsDispatcher.EvaluateStuckTriggerWatchdog(
+                sides, index: 0, bowBlock, have: true, triggerPos: 0, nowMs: 13000, out bool t3));
+            Assert.True(t3);
+
+            // Subsequent ticks with the same stale block remain cleared without re-tripping.
+            Assert.True(PadForge.Common.Input.UserEffectsDispatcher.EvaluateStuckTriggerWatchdog(
+                sides, index: 0, bowBlock, have: true, triggerPos: 0, nowMs: 13500, out bool t4));
+            Assert.False(t4);
+
+            // A new/updated trigger block from the game immediately re-engages.
+            byte[] newBowBlock = (byte[])bowBlock.Clone();
+            newBowBlock[2] = 0x90;
+            Assert.False(PadForge.Common.Input.UserEffectsDispatcher.EvaluateStuckTriggerWatchdog(
+                sides, index: 0, newBowBlock, have: true, triggerPos: 0, nowMs: 14000, out bool t5));
+            Assert.False(t5);
+        }
     }
 }

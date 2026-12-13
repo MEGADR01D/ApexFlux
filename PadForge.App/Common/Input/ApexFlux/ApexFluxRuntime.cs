@@ -176,6 +176,13 @@ namespace PadForge.Common.Input.ApexFlux
             return true;
         }
 
+        internal static byte GetTriggerPos(Guid device, FlydigiTriggerSide side)
+        {
+            if (!s_devices.TryGetValue(device, out var rt)) return 0;
+            int raw = side == FlydigiTriggerSide.Left ? rt.LeftTriggerPos : rt.RightTriggerPos;
+            return (byte)Math.Clamp(raw, 0, 255);
+        }
+
         internal static void ClearHybridState(Guid device)
         {
             if (!s_devices.TryGetValue(device, out var rt)) return;

@@ -201,6 +201,50 @@ namespace PadForge.Common.Input.Peripherals
             return pad != null && pad.Identity.Model == model ? pad : null;
         }
 
+        private static readonly object s_diagGate = new();
+        private static long s_lastLightLogMs;
+        private static long s_lastPaintLogMs;
+
+        internal static void LogLightPeripheralState(Guid guid, string mode, bool z12Enabled, int? fresh,
+            bool baseModeShows, int rgb, KeyFrame keys)
+        {
+            long now = Environment.TickCount64;
+            lock (s_diagGate)
+            {
+                if (now - s_lastLightLogMs < 500) return;
+                s_lastLightLogMs = now;
+            }
+            string keySummary = keys == null ? "null"
+                : $"lights={keys.Lights.Count},bg={(keys.Background.HasValue ? keys.Background.Value.ToString("X6") : "none")},pic={(keys.Picture != null)}";
+            LogDiag($"LIGHT guid={guid:N} mode={mode} z12={z12Enabled} fresh={(fresh.HasValue ? fresh.Value.ToString("X6") : "null")} base={baseModeShows} rgb={rgb:X6} keys=({keySummary})");
+        }
+
+        private static void LogPaintDiag(int[] rgb, bool sent)
+        {
+            long now = Environment.TickCount64;
+            lock (s_diagGate)
+            {
+                if (now - s_lastPaintLogMs < 500) return;
+                s_lastPaintLogMs = now;
+            }
+            string leds = string.Join(",", System.Linq.Enumerable.Select(rgb, c => c.ToString("X6")));
+            LogDiag($"PAINT sent={sent} leds=[{leds}]");
+        }
+
+        private static void LogDiag(string line)
+        {
+            try
+            {
+                string dir = System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PadForge");
+                System.IO.Directory.CreateDirectory(dir);
+                string path = System.IO.Path.Combine(dir, "apex5_rgb_diag.log");
+                lock (s_diagGate)
+                    System.IO.File.AppendAllText(path, $"{DateTime.Now:HH:mm:ss.fff} {line}{Environment.NewLine}");
+            }
+            catch { }
+        }
+
         // ─────────────────────────────────────────────
         //  Apex 5
         // ─────────────────────────────────────────────
@@ -224,6 +268,7 @@ namespace PadForge.Common.Input.Peripherals
                 // The brightness Space Station stored, 100 at the most
                 // (LightbarBridge.cpp storedBrightness_).
                 _brightness = Math.Min(read[6], (byte)100);
+                LogDiag($"BEGIN slot={slot} brightness={_brightness} readHdr={BitConverter.ToString(read, 0, Math.Min(20, read.Length))}");
             }
 
             /// <summary>The slot the session lights and the block it read
@@ -334,6 +379,7 @@ namespace PadForge.Common.Input.Peripherals
                 Track();
                 bool sent = _pad.Exclusive(pad =>
                     WriteRange(pad, _slot, 0, Proto.Apex5RgbPackets, latched) && WriteRange(pad, _slot, 0, 1, shown));
+                LogPaintDiag(rgb, sent);
                 if (!sent) return HidLightingPaint.Failed;
                 _working = shown;
                 return HidLightingPaint.Sent;

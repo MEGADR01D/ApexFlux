@@ -35,11 +35,18 @@ namespace PadForge.Common.Input
     internal sealed partial class UserEffectsDispatcher
     {
         internal const long FlydigiOffHoldMs = 100;
+        internal const long StuckTriggerReleasedMs = 1500;
+        internal const long StuckTriggerNeverPulledMs = 4000;
+        internal const byte StuckTriggerReleaseThreshold = 12; // ~5% travel
 
-        private sealed class FlydigiSides
+        internal sealed class FlydigiSides
         {
             public readonly bool[] External = new bool[2];
             public readonly long[] OffSince = new long[2];
+            public readonly ulong[] LastBlockHash = new ulong[2];
+            public readonly long[] ReleasedSince = new long[2];
+            public readonly bool[] WasPulled = new bool[2];
+            public readonly bool[] WatchdogCleared = new bool[2];
         }
 
         private readonly Dictionary<Guid, FlydigiSides> _flydigiSides = new();
@@ -211,6 +218,14 @@ namespace PadForge.Common.Input
                 sides.External[1] = false;
                 sides.OffSince[0] = 0;
                 sides.OffSince[1] = 0;
+                sides.LastBlockHash[0] = 0;
+                sides.LastBlockHash[1] = 0;
+                sides.ReleasedSince[0] = 0;
+                sides.ReleasedSince[1] = 0;
+                sides.WasPulled[0] = false;
+                sides.WasPulled[1] = false;
+                sides.WatchdogCleared[0] = false;
+                sides.WatchdogCleared[1] = false;
                 session.FlushCleanTeardown();
             }
 
@@ -248,11 +263,15 @@ namespace PadForge.Common.Input
                     // Never clear immediately on interleaved 0x00 frames (games interleave 0x00
                     // between live bow/weapon packets); hold for FlydigiOffHoldMs (100 ms), then
                     // ForceClear so L2/R2 never get stuck after releasing a bow.
+                    // Also runs a released-trigger watchdog so if a game forgets to send a 0x00
+                    // clear packet after bow release, L2/R2 auto-clear without Alt-Tabbing.
                     // If Hybrid Audio Assist is enabled, fill quiet gaps on any trigger side
                     // where the game's DualSense trigger is currently idle.
-                    DriveNativeDualSenseSide(session, sides, 0, FlydigiTriggerSide.Left, left, haveLeft, nowMs,
+                    DriveNativeDualSenseSide(session, sides, 0, FlydigiTriggerSide.Left, left, haveLeft,
+                        ApexFluxRuntime.GetTriggerPos(ud.InstanceGuid, FlydigiTriggerSide.Left), nowMs,
                         devCfg.ApexFluxAudioAssistInDualSense ? audioLeftTrigger : null);
-                    DriveNativeDualSenseSide(session, sides, 1, FlydigiTriggerSide.Right, right, haveRight, nowMs,
+                    DriveNativeDualSenseSide(session, sides, 1, FlydigiTriggerSide.Right, right, haveRight,
+                        ApexFluxRuntime.GetTriggerPos(ud.InstanceGuid, FlydigiTriggerSide.Right), nowMs,
                         devCfg.ApexFluxAudioAssistInDualSense ? audioRightTrigger : null);
                     return true;
 
@@ -272,10 +291,98 @@ namespace PadForge.Common.Input
             }
         }
 
+        internal static ulong HashTriggerBlock(ReadOnlySpan<byte> block)
+        {
+            ulong h = 14695981039346656037UL;
+            int len = Math.Min(block.Length, 11);
+            for (int i = 0; i < len; i++)
+            {
+                h ^= block[i];
+                h *= 1099511628211UL;
+            }
+            return h == 0 ? 1UL : h;
+        }
+
+        /// <summary>
+        /// Evaluates whether an active inbound trigger block has gone stale while the user's
+        /// physical trigger is released (e.g., a game forgot to send 0x00 after bow release).
+        /// Returns true when the watchdog has tripped and the side should be treated as idle.
+        /// </summary>
+        internal static bool EvaluateStuckTriggerWatchdog(FlydigiSides sides, int index,
+            ReadOnlySpan<byte> inbound, bool have, byte triggerPos, long nowMs, out bool justTripped)
+        {
+            justTripped = false;
+            bool activeBlock = have && inbound.Length >= 11 && inbound[0] != 0x00 && inbound[0] != 0x05;
+            if (!activeBlock)
+            {
+                sides.LastBlockHash[index] = 0;
+                sides.ReleasedSince[index] = 0;
+                sides.WasPulled[index] = false;
+                sides.WatchdogCleared[index] = false;
+                return false;
+            }
+
+            ulong hash = HashTriggerBlock(inbound);
+            if (hash != sides.LastBlockHash[index])
+            {
+                sides.LastBlockHash[index] = hash;
+                sides.ReleasedSince[index] = 0;
+                sides.WasPulled[index] = triggerPos > StuckTriggerReleaseThreshold;
+                sides.WatchdogCleared[index] = false;
+                return false;
+            }
+
+            if (triggerPos > StuckTriggerReleaseThreshold)
+            {
+                sides.WasPulled[index] = true;
+                sides.ReleasedSince[index] = 0;
+                // If the user pulls the trigger again after a stale watchdog clear, let the
+                // game's latched block re-engage only if the game updates it; otherwise keep
+                // cleared so a released bow doesn't snap back on accidental brush.
+                return sides.WatchdogCleared[index];
+            }
+
+            if (sides.WatchdogCleared[index])
+                return true;
+
+            if (sides.ReleasedSince[index] == 0)
+            {
+                sides.ReleasedSince[index] = nowMs;
+                return false;
+            }
+
+            long limit = sides.WasPulled[index] ? StuckTriggerReleasedMs : StuckTriggerNeverPulledMs;
+            if (nowMs - sides.ReleasedSince[index] >= limit)
+            {
+                sides.WatchdogCleared[index] = true;
+                sides.External[index] = false;
+                sides.OffSince[index] = 0;
+                justTripped = true;
+                return true;
+            }
+            return false;
+        }
+
         private static void DriveNativeDualSenseSide(FlydigiApexSession session, FlydigiSides sides, int index,
-            FlydigiTriggerSide side, ReadOnlySpan<byte> inbound, bool have, long nowMs,
+            FlydigiTriggerSide side, ReadOnlySpan<byte> inbound, bool have, byte triggerPos, long nowMs,
             FlydigiTriggerCommand? audioAssistTrigger)
         {
+            if (EvaluateStuckTriggerWatchdog(sides, index, inbound, have, triggerPos, nowMs, out bool justTripped))
+            {
+                if (justTripped)
+                {
+                    session.Triggers?.ForceClear(side);
+                    return;
+                }
+                if (audioAssistTrigger.HasValue && !audioAssistTrigger.Value.IsOff)
+                {
+                    session.SetDirectTriggerCommand(audioAssistTrigger.Value);
+                    return;
+                }
+                session.Triggers?.Clear(side);
+                return;
+            }
+
             bool wasExternal = sides.External[index];
             if (FlydigiTakesInbound(sides.External, sides.OffSince, index, inbound, have, nowMs, out bool held))
             {

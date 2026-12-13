@@ -57,10 +57,10 @@ namespace PadForge.Common.Input.ScreenColor
         }
 
         /// <summary>
-        /// Produces a <see cref="KeyFrame"/> whose <see cref="KeyFrame.Lights"/> maps each
-        /// Apex 5 physical LED index (0..11) to its sampled 0xRRGGBB colour.
+        /// Returns an unconditional LED-identification blink frame when the user clicked
+        /// an Identify Physical LED button (0..11), bypassing game lightbar / mode gates.
         /// </summary>
-        internal static KeyFrame FrameFor(DeviceSlotConfig cfg, long nowMs)
+        internal static KeyFrame TryGetIdentifyFrame(long nowMs)
         {
             lock (s_gate)
             {
@@ -72,7 +72,18 @@ namespace PadForge.Common.Input.ScreenColor
                     return new KeyFrame(null, null, blink, 0x000000);
                 }
                 s_identifyLed = -1;
+                return null;
             }
+        }
+
+        /// <summary>
+        /// Produces a <see cref="KeyFrame"/> whose <see cref="KeyFrame.Lights"/> maps each
+        /// Apex 5 physical LED index (0..11) to its sampled 0xRRGGBB colour.
+        /// </summary>
+        internal static KeyFrame FrameFor(DeviceSlotConfig cfg, long nowMs)
+        {
+            var identify = TryGetIdentifyFrame(nowMs);
+            if (identify != null) return identify;
 
             var frame = ScreenColorSource.LatestFrameFor(cfg.ScreenColorDisplay);
             if (frame == null) return null;

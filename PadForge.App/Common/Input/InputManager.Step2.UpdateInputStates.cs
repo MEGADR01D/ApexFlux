@@ -1419,7 +1419,29 @@ namespace PadForge.Common.Input
                 // and keeps its feel (#521).
                 if (isFalcon) SilenceFalconGame(ud, falcon);
                 // A wheel that centers itself goes on with no game force.
-                if (centeringPadSetting == null) return;
+                if (centeringPadSetting == null)
+                {
+                    // Even before the game sends its first vibration packet (VibrationStates[padIndex] == null),
+                    // allow ApexFlux audio fallback / ForceSilence to drive the Flydigi Apex 5 session
+                    // so audio fill-in works immediately without needing a game rumble/bow packet to bootstrap.
+                    if (PadForge.Common.Input.Flydigi.FlydigiApexService.IsCandidate(ud.VendorId, ud.ProdId)
+                        && !OutputsQuiesced
+                        && !RemoteLinkOutputRouter.IsClaimedByPeer(ud.DevicePath)
+                        && PadForge.Common.Input.ApexFlux.ApexFluxRuntime.TryMixAudioGripRumble(
+                            ud.InstanceGuid, 0, 0, out byte afLow, out byte afHigh))
+                    {
+                        if (System.Threading.Monitor.TryEnter(ud.OutputSync))
+                        {
+                            try
+                            {
+                                if (!OutputsQuiesced)
+                                    PadForge.Common.Input.Flydigi.FlydigiApexService.TakeRumble(ud, afLow, afHigh, out _);
+                            }
+                            finally { System.Threading.Monitor.Exit(ud.OutputSync); }
+                        }
+                    }
+                    return;
+                }
                 firstPadSetting = centeringPadSetting;
             }
 

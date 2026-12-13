@@ -3437,7 +3437,14 @@ namespace PadForge.Common.Input
             // light, so whatever covers the base mode covers it too: a game's
             // lightbar, a game mod's color, a macro color, the overlay.
             bool baseModeShows = fresh == null && devCfg.ComputeMacroOverrideIntensity() <= 0f && pulseIntensity <= 0f;
-            if (devCfg.LightbarMode == LightbarMode.ScreenColor && devCfg.Apex5Custom12ZoneEnabled && baseModeShows)
+            var identifyFrame = ScreenColor.Apex5TwelveZoneSampler.TryGetIdentifyFrame(nowMs);
+            if (identifyFrame != null)
+            {
+                t_unsettled = true;
+                keys = identifyFrame;
+            }
+            else if (devCfg.LightbarMode == LightbarMode.ScreenColor && devCfg.Apex5Custom12ZoneEnabled
+                && devCfg.ComputeMacroOverrideIntensity() <= 0f && pulseIntensity <= 0f)
             {
                 t_unsettled = true;
                 var z12 = ScreenColor.Apex5TwelveZoneSampler.FrameFor(devCfg, nowMs);
@@ -3453,6 +3460,10 @@ namespace PadForge.Common.Input
             if (fresh != null || pulseIntensity > 0f || devCfg.ComputeMacroOverrideIntensity() > 0f
                 || MacroKeyColorsProvider?.Invoke(_padIndex)?.Any == true)
                 t_unsettled = true;
+            if (devCfg.ApexFluxTelemetryLogEnabled)
+                Common.Input.Peripherals.FlydigiApexLighting.LogLightPeripheralState(
+                    guid, devCfg.LightbarMode.ToString(), devCfg.Apex5Custom12ZoneEnabled,
+                    fresh, baseModeShows, (r << 16) | (g << 8) | b, keys);
             Common.Input.Peripherals.PeripheralOutputs.SetLighting(guid, _padIndex, slotNumber, r, g, b, level, keys,
                 devCfg.LedStripCountsParsed, ColorKeepsChanging(devCfg.LightbarMode, baseModeShows));
             return true;
