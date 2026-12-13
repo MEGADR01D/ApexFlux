@@ -47,6 +47,10 @@ namespace PadForge.Common.Input.Flydigi
             public long RetryAt;
             public int Failures;
             public string Path;
+            /// <summary>Resolved Windows 0xFFA0 HID path when SDL reported a non-HID path
+            /// (e.g. libusb location "4-2.3:1.0"). Registered in <see cref="s_byPath"/> so
+            /// <see cref="Peripherals.FlydigiApexLighting"/> finds the live session.</summary>
+            public string HidPath;
             public long PolledAt;
             /// <summary>The model on the pad's record, where it belongs to
             /// the pad's IDs: what an earlier run verified.</summary>
@@ -66,6 +70,30 @@ namespace PadForge.Common.Input.Flydigi
 
         /// <summary>The millisecond clock. Tests move it.</summary>
         internal static Func<long> Clock = () => Environment.TickCount64;
+
+        /// <summary>Resolves the Windows 0xFFA0 vendor HID collection path when SDL reports a
+        /// non-HID path (such as a libusb port location "4-2.3:1.0"). Overridable in tests.</summary>
+        internal static Func<ushort, ushort, string> ResolveHidPath = DefaultResolveHidPath;
+
+        private static string DefaultResolveHidPath(ushort vendorId, ushort productId)
+        {
+            var collections = HidCollectionRuntime.Enumerate();
+            if (collections == null) return null;
+            foreach (var c in collections)
+            {
+                if (c.VendorId == vendorId
+                    && c.ProductId == productId
+                    && c.UsagePage == Proto.UsagePage
+                    && !c.WindowsHolds
+                    && c.InputReportLength > 0
+                    && c.OutputReportLength > 0
+                    && !string.IsNullOrEmpty(c.Path))
+                {
+                    return c.Path;
+                }
+            }
+            return null;
+        }
 
         /// <summary>Raised on a pool thread when a pad's model becomes
         /// known or a session comes or goes, so a page that shows by the
@@ -169,8 +197,11 @@ namespace PadForge.Common.Input.Flydigi
                 // open that stores its session after the take sees the new
                 // path and closes it (Keep).
                 string old = entry.Path;
+                string oldHid = entry.HidPath;
                 entry.Path = path;
+                entry.HidPath = null;
                 if (old != null) s_byPath.TryRemove(new KeyValuePair<string, Entry>(old, entry));
+                if (oldHid != null) s_byPath.TryRemove(new KeyValuePair<string, Entry>(oldHid, entry));
                 Close(entry);
                 entry.Kept = KeptModel(ud);
                 if (!string.IsNullOrEmpty(path)) s_byPath[path] = entry;
@@ -209,7 +240,19 @@ namespace PadForge.Common.Input.Flydigi
             ThreadPool.UnsafeQueueUserWorkItem(_ =>
             {
                 FlydigiApexSession opened = null;
-                try { opened = FlydigiApexSession.Open(path, candidate, () => s_shutdown); }
+                try
+                {
+                    opened = FlydigiApexSession.Open(path, candidate, () => s_shutdown);
+                    if (opened == null && !path.StartsWith(@"\\?\", StringComparison.Ordinal))
+                    {
+                        string hidPath = ResolveHidPath?.Invoke(ud.VendorId, ud.ProdId);
+                        if (!string.IsNullOrEmpty(hidPath) && !string.Equals(hidPath, path, StringComparison.OrdinalIgnoreCase))
+                        {
+                            SdlDiagLog.WriteLine($"FLYDIGI resolved non-HID path '{path}' to '{hidPath}'");
+                            opened = FlydigiApexSession.Open(hidPath, candidate, () => s_shutdown);
+                        }
+                    }
+                }
                 catch (Exception ex) { SdlDiagLog.WriteLine("FLYDIGI open fault: " + ex.GetType().Name); }
                 if (opened == null)
                 {
@@ -242,6 +285,11 @@ namespace PadForge.Common.Input.Flydigi
             {
                 entry.Failures = 0;
                 entry.Kept = opened.Identity.Model;
+                if (!string.Equals(opened.Path, path, StringComparison.OrdinalIgnoreCase))
+                {
+                    entry.HidPath = opened.Path;
+                    s_byPath[opened.Path] = entry;
+                }
                 Record(ud, opened.Identity.Model);
                 SdlDiagLog.WriteLine($"FLYDIGI session up: {opened.Identity.Model} type={opened.Identity.DeviceType} "
                     + (opened.Identity.Wired ? "cable" : "receiver"));
@@ -261,6 +309,7 @@ namespace PadForge.Common.Input.Flydigi
         {
             if (!s_entries.TryRemove(device, out var entry)) return;
             if (entry.Path != null) s_byPath.TryRemove(new KeyValuePair<string, Entry>(entry.Path, entry));
+            if (entry.HidPath != null) s_byPath.TryRemove(new KeyValuePair<string, Entry>(entry.HidPath, entry));
             if (!Close(entry)) RaiseChanged();
         }
 
