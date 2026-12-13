@@ -176,6 +176,14 @@ namespace PadForge.Common.Input.ApexFlux
             return true;
         }
 
+        internal static void ClearHybridState(Guid device)
+        {
+            if (!s_devices.TryGetValue(device, out var rt)) return;
+            rt.ForceSilence = false;
+            rt.AudioFallbackActive = false;
+            rt.Pipeline.SetTargetProcess(0u);
+        }
+
         internal static void ReleaseDevice(Guid device)
         {
             if (s_devices.TryRemove(device, out var rt))

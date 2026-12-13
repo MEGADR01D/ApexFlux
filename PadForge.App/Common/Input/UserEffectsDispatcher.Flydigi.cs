@@ -44,6 +44,7 @@ namespace PadForge.Common.Input
 
         private readonly Dictionary<Guid, FlydigiSides> _flydigiSides = new();
         private readonly Dictionary<Guid, ApexFluxArbiter> _apexFluxArbiters = new();
+        private readonly Dictionary<Guid, uint> _pinnedGamePid = new();
         private long _lastSpaceStationWarnMs;
 
         /// <summary>A Flydigi pad on this slot shows a game's, a mod's or
@@ -111,6 +112,9 @@ namespace PadForge.Common.Input
                 return DriveApexFluxTriggers(ud, session, sides, devCfg, left, right, haveLeft, haveRight, nowMs);
             }
 
+            // Hybrid arbiter is OFF: ensure no stale ForceSilence or loopback remains active.
+            ApexFluxRuntime.ClearHybridState(ud.InstanceGuid);
+
             bool held = DriveFlydigiSide(session, sides, 1, FlydigiTriggerSide.Right, right, haveRight,
                 impulseRight, rightLinger, steerVib, steerRes, devCfg, nowMs);
             held |= DriveFlydigiSide(session, sides, 0, FlydigiTriggerSide.Left, left, haveLeft,
@@ -129,19 +133,53 @@ namespace PadForge.Common.Input
             string matchedProfile = ForegroundMonitorService.CurrentMatchedProfileId;
             string fgExe = ForegroundMonitorService.CurrentForegroundExePath;
             uint fgPid = ForegroundMonitorService.CurrentForegroundPid;
-            bool fgIsNonShellApp = fgPid != 0 && !IsDesktopOrSelfExe(fgExe);
+            bool fgIsShellOrSelf = fgPid == 0 || IsDesktopOrSelfExe(fgExe);
 
-            // Tracked game detection:
-            // - If Auto-Profile Switching is enabled with configured profiles, match the profile
-            //   (or accept live DualSense trigger packets from a non-shell foreground app).
-            // - Otherwise (Default profile), any non-shell, non-PadForge foreground app is active,
-            //   and Alt-Tabbing to PadForge / Desktop / Taskbar immediately pauses & tears down.
+            // Tracked game detection (zero hardcoded desktop app lists):
+            // - When Auto-Profile Switching has configured profiles, the matched profile owns focus.
+            // - On Default profile, once a DualSense stream latches on foreground PID P, we pin P:
+            //   switching to ANY other window (fgPid != P) immediately pauses & tears down L2/R2!
             bool hasAutoProfiles = SettingsManager.EnableAutoProfileSwitching
                 && SettingsManager.Profiles != null && SettingsManager.Profiles.Count > 0;
-            bool trackedRunning = hasAutoProfiles
-                ? (!string.IsNullOrEmpty(matchedProfile) || (fgIsNonShellApp && (haveLeft || haveRight)))
-                : fgIsNonShellApp;
-            bool trackedForeground = trackedRunning && fgIsNonShellApp;
+
+            bool trackedRunning;
+            bool trackedForeground;
+            string sessionKey;
+
+            if (hasAutoProfiles)
+            {
+                trackedRunning = !string.IsNullOrEmpty(matchedProfile) || (!fgIsShellOrSelf && (haveLeft || haveRight));
+                trackedForeground = trackedRunning && !fgIsShellOrSelf;
+                sessionKey = matchedProfile ?? fgExe ?? string.Empty;
+            }
+            else
+            {
+                _pinnedGamePid.TryGetValue(ud.InstanceGuid, out uint pinnedPid);
+                if (pinnedPid == 0 && !fgIsShellOrSelf && (haveLeft || haveRight))
+                {
+                    pinnedPid = fgPid;
+                    _pinnedGamePid[ud.InstanceGuid] = pinnedPid;
+                }
+                else if (pinnedPid != 0 && !IsProcessAlive(pinnedPid))
+                {
+                    pinnedPid = 0;
+                    _pinnedGamePid.Remove(ud.InstanceGuid);
+                }
+
+                if (pinnedPid != 0)
+                {
+                    trackedRunning = true;
+                    trackedForeground = fgPid == pinnedPid;
+                    sessionKey = "pid:" + pinnedPid;
+                }
+                else
+                {
+                    trackedRunning = !fgIsShellOrSelf;
+                    trackedForeground = !fgIsShellOrSelf;
+                    sessionKey = fgExe ?? string.Empty;
+                }
+            }
+
             bool hasStaticPreset = devCfg.LeftTriggerMode != AdaptiveTriggerMode.Off
                 || devCfg.RightTriggerMode != AdaptiveTriggerMode.Off;
             bool vendorConflict = session.Failed && !string.IsNullOrEmpty(FlydigiServiceWatch.Running);
@@ -149,12 +187,12 @@ namespace PadForge.Common.Input
             var input = new ApexFluxArbiterInput(
                 TrackedGameRunning: trackedRunning,
                 TrackedGameForeground: trackedForeground,
-                GameSessionKey: matchedProfile ?? fgExe ?? string.Empty,
+                GameSessionKey: sessionKey,
                 ControllerConnected: !session.Failed,
                 ManualMute: devCfg.ApexFluxManualMute,
                 VendorConflictDetected: vendorConflict,
                 HasStaticPreset: hasStaticPreset,
-                DualSenseReportReceivedThisTick: haveLeft || haveRight,
+                DualSenseReportReceivedThisTick: trackedForeground && (haveLeft || haveRight),
                 DualSenseBridgeReconnected: false);
 
             var decision = arbiter.Evaluate(in input, nowMs);
@@ -168,7 +206,13 @@ namespace PadForge.Common.Input
             }
 
             if (decision.RequiresCleanTeardown)
+            {
+                sides.External[0] = false;
+                sides.External[1] = false;
+                sides.OffSince[0] = 0;
+                sides.OffSince[1] = 0;
                 session.FlushCleanTeardown();
+            }
 
             ApexFluxRuntime.OnArbiterTick(
                 ud.InstanceGuid,
@@ -229,6 +273,7 @@ namespace PadForge.Common.Input
             FlydigiTriggerSide side, ReadOnlySpan<byte> inbound, bool have, long nowMs,
             FlydigiTriggerCommand? audioAssistTrigger)
         {
+            bool wasExternal = sides.External[index];
             if (FlydigiTakesInbound(sides.External, sides.OffSince, index, inbound, have, nowMs, out bool held))
             {
                 session.SetTriggerBlock(side, inbound, ours: false);
@@ -242,9 +287,13 @@ namespace PadForge.Common.Input
                 return;
             }
 
-            // Explicit DualSense Off (0x05) or sustained 0x00 past hold window:
-            // ForceClear guarantees a clean General/Normal release with zero stuck L2/R2.
-            session.Triggers?.ForceClear(side);
+            // Emit ONE explicit ForceClear on the exact transition from active -> idle so
+            // L2/R2 never get stuck, and use deduplicated Clear() while staying idle so we
+            // never flood the 2.4 GHz dongle or starve rumble.
+            if (wasExternal)
+                session.Triggers?.ForceClear(side);
+            else
+                session.Triggers?.Clear(side);
         }
 
         private static bool IsDesktopOrSelfExe(string exePath)
@@ -255,8 +304,20 @@ namespace PadForge.Common.Input
                 || string.Equals(name, "explorer.exe", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, "SearchHost.exe", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, "ShellExperienceHost.exe", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(name, "StartMenuExperienceHost.exe", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(name, "Taskmgr.exe", StringComparison.OrdinalIgnoreCase);
+                || string.Equals(name, "StartMenuExperienceHost.exe", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsProcessAlive(uint pid)
+        {
+            try
+            {
+                using var p = System.Diagnostics.Process.GetProcessById(unchecked((int)pid));
+                return !p.HasExited;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static bool DriveFlydigiSide(FlydigiApexSession session, FlydigiSides sides, int index,

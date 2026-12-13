@@ -150,7 +150,12 @@ namespace PadForge.Engine.ApexFlux
                     : ExpCoeff(blockMs, Math.Max(5f, _config.FastReleaseMs));
                 _fastEnv += (combinedRms - _fastEnv) * fastCoeff;
 
+                // Slow adaptive floor tracks continuous background music/ambience, using a
+                // gentler upward rate while the gate is open so short combo hits don't pump
+                // up the floor, while continuous music/ambience still adapts and closes cleanly.
                 float slowCoeff = ExpCoeff(blockMs, Math.Max(50f, _config.SlowFloorMs));
+                if (_gateOpen && combinedRms > _slowFloor)
+                    slowCoeff *= 0.65f;
                 _slowFloor += (combinedRms - _slowFloor) * slowCoeff;
 
                 float floor = MathF.Max(_slowFloor, _config.NoiseFloor);

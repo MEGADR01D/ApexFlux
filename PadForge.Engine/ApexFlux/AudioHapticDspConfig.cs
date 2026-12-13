@@ -17,26 +17,26 @@ namespace PadForge.Engine.ApexFlux
         /// <summary>Mid-bass / punch band lower cutoff in Hz (fast right grip + crisp trigger rattle).</summary>
         public float MidBassLowHz { get; init; } = 140f;
 
-        /// <summary>Mid-bass / punch band upper cutoff in Hz (above 350 Hz dialogue/UI is rejected).</summary>
-        public float MidBassHighHz { get; init; } = 350f;
+        /// <summary>Mid-bass / punch band upper cutoff in Hz (balanced across genres while rejecting dialogue/UI).</summary>
+        public float MidBassHighHz { get; init; } = 380f;
 
         /// <summary>Fast envelope attack time constant in ms (5-10 ms captures sudden impacts).</summary>
-        public float FastAttackMs { get; init; } = 8f;
+        public float FastAttackMs { get; init; } = 7f;
 
         /// <summary>Fast envelope release time constant in ms (40-80 ms).</summary>
-        public float FastReleaseMs { get; init; } = 60f;
+        public float FastReleaseMs { get; init; } = 55f;
 
         /// <summary>Slow adaptive background floor time constant in ms (300-800 ms tracks music/ambience).</summary>
         public float SlowFloorMs { get; init; } = 500f;
 
         /// <summary>Required ratio of fast envelope over slow floor to open the transient gate.</summary>
-        public float OpenTransientRatio { get; init; } = 1.65f;
+        public float OpenTransientRatio { get; init; } = 1.55f;
 
         /// <summary>Schmitt trigger close threshold as a fraction of OpenTransientRatio (0.60-0.70).</summary>
-        public float CloseHysteresisFraction { get; init; } = 0.65f;
+        public float CloseHysteresisFraction { get; init; } = 0.70f;
 
         /// <summary>Minimum fast-envelope RMS floor before the gate may open (suppresses silence/hiss).</summary>
-        public float NoiseFloor { get; init; } = 0.015f;
+        public float NoiseFloor { get; init; } = 0.012f;
 
         /// <summary>Minimum gate hold duration in ms after opening (40-80 ms prevents chatter).</summary>
         public float MinHoldMs { get; init; } = 60f;
