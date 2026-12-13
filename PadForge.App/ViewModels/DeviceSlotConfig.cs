@@ -1251,6 +1251,46 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _apexFluxManualMute, value);
         }
 
+        private double _apexFluxTransientSensitivity = 2.5;
+        /// <summary>Audio-gating transient sensitivity multiplier (0.5-8.0).</summary>
+        public double ApexFluxTransientSensitivity
+        {
+            get => _apexFluxTransientSensitivity;
+            set => SetProperty(ref _apexFluxTransientSensitivity, Math.Clamp(value, 0.5, 8.0));
+        }
+
+        private int _apexFluxPullDeadzonePercent = 8;
+        /// <summary>Minimum trigger travel (%) before dynamic audio triggers engage (0-30).</summary>
+        public int ApexFluxPullDeadzonePercent
+        {
+            get => _apexFluxPullDeadzonePercent;
+            set => SetProperty(ref _apexFluxPullDeadzonePercent, Math.Clamp(value, 0, 30));
+        }
+
+        private int _apexFluxMaxTriggerForcePercent = 85;
+        /// <summary>Maximum allowed trigger servo force (%) in AUDIO_FALLBACK (10-100).</summary>
+        public int ApexFluxMaxTriggerForcePercent
+        {
+            get => _apexFluxMaxTriggerForcePercent;
+            set => SetProperty(ref _apexFluxMaxTriggerForcePercent, Math.Clamp(value, 10, 100));
+        }
+
+        private int _apexFluxGripGainPercent = 75;
+        /// <summary>Grip rumble gain (%) in AUDIO_FALLBACK (0-100).</summary>
+        public int ApexFluxGripGainPercent
+        {
+            get => _apexFluxGripGainPercent;
+            set => SetProperty(ref _apexFluxGripGainPercent, Math.Clamp(value, 0, 100));
+        }
+
+        private bool _apexFluxTelemetryLogEnabled;
+        /// <summary>Enables dry-run / diagnostic CSV telemetry logging to apexflux_audio_telemetry.csv.</summary>
+        public bool ApexFluxTelemetryLogEnabled
+        {
+            get => _apexFluxTelemetryLogEnabled;
+            set => SetProperty(ref _apexFluxTelemetryLogEnabled, value);
+        }
+
         // Battery-mode endpoint colors. Defaults to red @ 0% → green @ 100%
         // matching the canonical "low fuel = red, full = green" convention.
         // The synthesizer linearly interpolates between Low and High using
@@ -2569,6 +2609,11 @@ namespace PadForge.ViewModels
         [XmlAttribute] public bool ApexFluxHybridEnabled { get; set; } = false;
         [XmlAttribute] public int ApexFluxHoldoverMs { get; set; } = (int)PadForge.Engine.ApexFlux.ApexFluxArbiterConfig.DefaultHoldoverGraceMs;
         [XmlAttribute] public bool ApexFluxManualMute { get; set; } = false;
+        [XmlAttribute] public double ApexFluxTransientSensitivity { get; set; } = 2.5;
+        [XmlAttribute] public int ApexFluxPullDeadzonePercent { get; set; } = 8;
+        [XmlAttribute] public int ApexFluxMaxTriggerForcePercent { get; set; } = 85;
+        [XmlAttribute] public int ApexFluxGripGainPercent { get; set; } = 75;
+        [XmlAttribute] public bool ApexFluxTelemetryLogEnabled { get; set; } = false;
         [XmlAttribute] public byte LightbarBatteryLowR  { get; set; } = 0xFF;
         [XmlAttribute] public byte LightbarBatteryLowG  { get; set; } = 0x00;
         [XmlAttribute] public byte LightbarBatteryLowB  { get; set; } = 0x00;

@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Concurrent;
+using PadForge.Engine;
+using PadForge.Engine.ApexFlux;
+using PadForge.Engine.Flydigi;
+using PadForge.ViewModels;
+
+namespace PadForge.Common.Input.ApexFlux
+{
+    /// <summary>
+    /// Per-device runtime coordinator for ApexFlux Phases 2-3:
+    /// owns each Apex 5's <see cref="ApexFluxAudioPipeline"/> (WASAPI Process Loopback + DSP + CSV logger)
+    /// and <see cref="ApexFluxServoGuard"/> (decoupled grip/trigger gating, delta deadband,
+    /// 25-50 Hz token bucket, and sustained-load duty guard).
+    /// </summary>
+    internal static class ApexFluxRuntime
+    {
+        private sealed class DeviceRuntime : IDisposable
+        {
+            public readonly ApexFluxAudioPipeline Pipeline = new();
+            public readonly ApexFluxServoGuard Guard = new();
+            public volatile int LeftTriggerPos;
+            public volatile int RightTriggerPos;
+            public volatile bool AudioFallbackActive;
+            public int LastStickX = 32768, LastStickY = 32768, LastStickRx = 32768, LastStickRy = 32768;
+
+            public void Dispose() => Pipeline.Dispose();
+        }
+
+        private static readonly ConcurrentDictionary<Guid, DeviceRuntime> s_devices = new();
+
+        /// <summary>
+        /// Called on the input poll thread for candidate Flydigi Apex pads.
+        /// Captures latest trigger travel (0-255) and detects active stick/trigger gameplay
+        /// input (ignoring D-pad / face buttons so pause/inventory menus softly attenuate).
+        /// </summary>
+        internal static void OnPolledInput(Guid device, CustomInputState state, long nowMs)
+        {
+            if (state?.Axis == null || state.Axis.Length < 6) return;
+            if (!s_devices.TryGetValue(device, out var rt)) return;
+
+            int lt = Math.Clamp(state.Axis[2], 0, 65535) >> 8;
+            int rtPos = Math.Clamp(state.Axis[5], 0, 65535) >> 8;
+            rt.LeftTriggerPos = lt;
+            rt.RightTriggerPos = rtPos;
+
+            // Stick deflection >15% from center (or noticeable movement) or trigger pull >5%
+            // counts as active gameplay input for the menu-inactivity attenuator.
+            int lx = state.Axis[0];
+            int ly = state.Axis[1];
+            int rx = state.Axis[3];
+            int ry = state.Axis[4];
+
+            const int Center = 32768;
+            const int StickDeadzone = 5000;
+            const int MoveThreshold = 2500;
+            bool stickActive = Math.Abs(lx - Center) > StickDeadzone
+                || Math.Abs(ly - Center) > StickDeadzone
+                || Math.Abs(rx - Center) > StickDeadzone
+                || Math.Abs(ry - Center) > StickDeadzone
+                || Math.Abs(lx - rt.LastStickX) > MoveThreshold
+                || Math.Abs(ly - rt.LastStickY) > MoveThreshold
+                || Math.Abs(rx - rt.LastStickRx) > MoveThreshold
+                || Math.Abs(ry - rt.LastStickRy) > MoveThreshold;
+
+            rt.LastStickX = lx;
+            rt.LastStickY = ly;
+            rt.LastStickRx = rx;
+            rt.LastStickRy = ry;
+
+            if (stickActive || lt > 12 || rtPos > 12)
+                rt.Pipeline.NotifyActiveGameplayInput(nowMs);
+        }
+
+        /// <summary>
+        /// Syncs WASAPI Process Loopback target PID + DSP/Guard config for one arbiter tick,
+        /// and evaluates Phase 3 gated trigger commands when in <see cref="ApexFluxArbiterState.AudioFallback"/>.
+        /// </summary>
+        internal static void OnArbiterTick(
+            Guid device,
+            DeviceSlotConfig cfg,
+            in ApexFluxArbiterDecision decision,
+            uint foregroundPid,
+            long nowMs,
+            out FlydigiTriggerCommand? leftTrigger,
+            out FlydigiTriggerCommand? rightTrigger)
+        {
+            leftTrigger = null;
+            rightTrigger = null;
+
+            var rt = s_devices.GetOrAdd(device, static _ => new DeviceRuntime());
+            rt.Pipeline.SetTelemetryEnabled(cfg.ApexFluxTelemetryLogEnabled);
+            rt.Pipeline.UpdateConfig(new AudioHapticDspConfig
+            {
+                Sensitivity = (float)cfg.ApexFluxTransientSensitivity,
+            });
+            rt.Guard.UpdateConfig(new ApexFluxServoGuardConfig
+            {
+                PullDeadzone = cfg.ApexFluxPullDeadzonePercent / 100f,
+                MaxTriggerForce = cfg.ApexFluxMaxTriggerForcePercent / 100f,
+                GripGain = cfg.ApexFluxGripGainPercent / 100f,
+                PreferGameRumble = true,
+            });
+
+            bool wantAudio = decision.State == ApexFluxArbiterState.AudioFallback && foregroundPid != 0;
+            bool wantDryRun = cfg.ApexFluxTelemetryLogEnabled
+                && decision.State is not (ApexFluxArbiterState.PausedSuspended or ApexFluxArbiterState.IdlePassthrough)
+                && foregroundPid != 0;
+
+            rt.AudioFallbackActive = wantAudio;
+            rt.Pipeline.SetTargetProcess(wantAudio || wantDryRun ? foregroundPid : 0u);
+
+            if (decision.RequiresCleanTeardown || !wantAudio)
+            {
+                if (decision.RequiresCleanTeardown) rt.Guard.Reset();
+                return;
+            }
+
+            var dsp = rt.Pipeline.LatestFrame;
+            var output = rt.Guard.Evaluate(
+                in dsp,
+                (byte)Math.Clamp(rt.LeftTriggerPos, 0, 255),
+                (byte)Math.Clamp(rt.RightTriggerPos, 0, 255),
+                gameRumbleLow: 0,
+                gameRumbleHigh: 0,
+                nowMs);
+
+            leftTrigger = output.LeftTriggerToEmit;
+            rightTrigger = output.RightTriggerToEmit;
+        }
+
+        /// <summary>
+        /// Mixes Phase 2-3 gated grip rumble into the single-writer <see cref="Flydigi.FlydigiApexService.TakeRumble"/>
+        /// path when this Apex 5 is in <see cref="ApexFluxArbiterState.AudioFallback"/>.
+        /// Prioritizes non-zero live game rumble over audio rumble.
+        /// </summary>
+        internal static bool TryMixAudioGripRumble(
+            Guid device, byte gameLow, byte gameHigh, out byte outLow, out byte outHigh)
+        {
+            outLow = gameLow;
+            outHigh = gameHigh;
+            if (!s_devices.TryGetValue(device, out var rt) || !rt.AudioFallbackActive)
+                return false;
+
+            if (gameLow > 0 || gameHigh > 0)
+                return true; // Prioritize live game rumble.
+
+            var dsp = rt.Pipeline.LatestFrame;
+            var output = rt.Guard.Evaluate(
+                in dsp,
+                (byte)Math.Clamp(rt.LeftTriggerPos, 0, 255),
+                (byte)Math.Clamp(rt.RightTriggerPos, 0, 255),
+                gameLow,
+                gameHigh,
+                Environment.TickCount64);
+
+            outLow = output.GripLow;
+            outHigh = output.GripHigh;
+            return true;
+        }
+
+        internal static void ReleaseDevice(Guid device)
+        {
+            if (s_devices.TryRemove(device, out var rt))
+                rt.Dispose();
+        }
+
+        internal static void Shutdown()
+        {
+            foreach (var key in s_devices.Keys)
+                ReleaseDevice(key);
+        }
+    }
+}

@@ -456,6 +456,14 @@ namespace PadForge.Common.Input.Flydigi
             SetStreamTrigger(side, block, now);
         }
 
+        /// <summary>Queues a direct <see cref="FlydigiTriggerCommand"/> (used by ApexFlux
+        /// Phase 3 audio-gated trigger output) through the single writer thread.</summary>
+        public void SetDirectTriggerCommand(FlydigiTriggerCommand command)
+        {
+            if (_disposed || _failed || Triggers == null) return;
+            QueueTrigger(command);
+        }
+
         /// <summary>Releases both triggers and stops the rumble.</summary>
         public void Quiet()
         {

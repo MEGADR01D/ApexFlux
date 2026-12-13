@@ -8116,6 +8116,86 @@
                                 </StackPanel>
                             </StackPanel>
                         </Border>
+
+                        <!-- ApexFlux Hybrid Engine (Phases 1-3): opt-in DualSense + WASAPI audio-gated fallback for Apex 5 -->
+                        <Border x:Name="ApexFluxHybridCard" Style="{StaticResource CardBorder}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <DockPanel LastChildFill="False" Margin="0,2,0,6">
+                                    <TextBlock Text="ApexFlux Hybrid Engine" Style="{StaticResource HeroCardTitle}"/>
+                                    <Border Style="{StaticResource ChipSteel}" Margin="10,0,0,0">
+                                        <TextBlock Text="Apex 5" VerticalAlignment="Center"/>
+                                    </Border>
+                                </DockPanel>
+
+                                <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
+                                    <TextBlock Text="Enable Hybrid Arbiter &amp; Audio Fallback" Style="{StaticResource EndsLabel}"/>
+                                    <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                              IsChecked="{Binding DeviceConfig.ApexFluxHybridEnabled, Mode=TwoWay}"/>
+                                </controls:SettingRow>
+
+                                <StackPanel IsEnabled="{Binding DeviceConfig.ApexFluxHybridEnabled}">
+                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
+                                        <TextBlock Text="Manual Mute (Immediate General Reset)" Style="{StaticResource EndsLabel}"/>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.ApexFluxManualMute, Mode=TwoWay}"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow MinHeight="44">
+                                        <TextBlock Text="Transient Sensitivity" Style="{StaticResource DzSubLabel}"/>
+                                        <Slider Value="{Binding DeviceConfig.ApexFluxTransientSensitivity, Mode=TwoWay}"
+                                                Minimum="0.5" Maximum="8.0" TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                                Style="{StaticResource DzSlider}"/>
+                                        <TextBox Text="{Binding DeviceConfig.ApexFluxTransientSensitivity, Mode=TwoWay, StringFormat=F1, UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource DzValueEdit}"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow MinHeight="44">
+                                        <TextBlock Text="Trigger Pull Deadzone" Style="{StaticResource DzSubLabel}"/>
+                                        <Slider Value="{Binding DeviceConfig.ApexFluxPullDeadzonePercent, Mode=TwoWay}"
+                                                Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                Style="{StaticResource DzSlider}"/>
+                                        <TextBox Text="{Binding DeviceConfig.ApexFluxPullDeadzonePercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource DzValueEdit}"/>
+                                        <TextBlock Text="%" Style="{StaticResource DzPercent}"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow MinHeight="44">
+                                        <TextBlock Text="Max Trigger Force" Style="{StaticResource DzSubLabel}"/>
+                                        <Slider Value="{Binding DeviceConfig.ApexFluxMaxTriggerForcePercent, Mode=TwoWay}"
+                                                Minimum="10" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                Style="{StaticResource DzSlider}"/>
+                                        <TextBox Text="{Binding DeviceConfig.ApexFluxMaxTriggerForcePercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource DzValueEdit}"/>
+                                        <TextBlock Text="%" Style="{StaticResource DzPercent}"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow MinHeight="44">
+                                        <TextBlock Text="Audio Grip Gain" Style="{StaticResource DzSubLabel}"/>
+                                        <Slider Value="{Binding DeviceConfig.ApexFluxGripGainPercent, Mode=TwoWay}"
+                                                Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                Style="{StaticResource DzSlider}"/>
+                                        <TextBox Text="{Binding DeviceConfig.ApexFluxGripGainPercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource DzValueEdit}"/>
+                                        <TextBlock Text="%" Style="{StaticResource DzPercent}"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow MinHeight="44">
+                                        <TextBlock Text="DualSense Holdover (ms)" Style="{StaticResource DzSubLabel}"/>
+                                        <Slider Value="{Binding DeviceConfig.ApexFluxHoldoverMs, Mode=TwoWay}"
+                                                Minimum="1500" Maximum="3000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                                Style="{StaticResource DzSlider}"/>
+                                        <TextBox Text="{Binding DeviceConfig.ApexFluxHoldoverMs, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource DzValueEdit}"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
+                                        <TextBlock Text="Diagnostic CSV Telemetry Log" Style="{StaticResource EndsLabel}"/>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.ApexFluxTelemetryLogEnabled, Mode=TwoWay}"/>
+                                    </controls:SettingRow>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                     </GroupBox>
 

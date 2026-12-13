@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PadForge.Common.Input.ApexFlux;
 using PadForge.Common.Input.Flydigi;
 using PadForge.Engine.ApexFlux;
 using PadForge.Engine.Data;
@@ -157,6 +158,15 @@ namespace PadForge.Common.Input
             if (decision.RequiresCleanTeardown)
                 session.FlushCleanTeardown();
 
+            ApexFluxRuntime.OnArbiterTick(
+                ud.InstanceGuid,
+                devCfg,
+                in decision,
+                ForegroundMonitorService.CurrentForegroundPid,
+                nowMs,
+                out var audioLeftTrigger,
+                out var audioRightTrigger);
+
             switch (decision.State)
             {
                 case ApexFluxArbiterState.PausedSuspended:
@@ -188,7 +198,10 @@ namespace PadForge.Common.Input
                     return true;
 
                 case ApexFluxArbiterState.AudioFallback:
-                    // Phase 3 will wire gated audio-haptic trigger commands here.
+                    if (audioLeftTrigger.HasValue)
+                        session.SetDirectTriggerCommand(audioLeftTrigger.Value);
+                    if (audioRightTrigger.HasValue)
+                        session.SetDirectTriggerCommand(audioRightTrigger.Value);
                     return false;
 
                 default:

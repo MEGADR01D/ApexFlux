@@ -3821,6 +3821,11 @@ namespace PadForge.Services
                     cfg.ApexFluxHybridEnabled = cfgData.ApexFluxHybridEnabled;
                     cfg.ApexFluxHoldoverMs = cfgData.ApexFluxHoldoverMs;
                     cfg.ApexFluxManualMute = cfgData.ApexFluxManualMute;
+                    cfg.ApexFluxTransientSensitivity = cfgData.ApexFluxTransientSensitivity;
+                    cfg.ApexFluxPullDeadzonePercent = cfgData.ApexFluxPullDeadzonePercent;
+                    cfg.ApexFluxMaxTriggerForcePercent = cfgData.ApexFluxMaxTriggerForcePercent;
+                    cfg.ApexFluxGripGainPercent = cfgData.ApexFluxGripGainPercent;
+                    cfg.ApexFluxTelemetryLogEnabled = cfgData.ApexFluxTelemetryLogEnabled;
                     cfg.LightbarBatteryLowR  = cfgData.LightbarBatteryLowR;
                     cfg.LightbarBatteryLowG  = cfgData.LightbarBatteryLowG;
                     cfg.LightbarBatteryLowB  = cfgData.LightbarBatteryLowB;
@@ -5849,6 +5854,11 @@ namespace PadForge.Services
                 ApexFluxHybridEnabled = cfg.ApexFluxHybridEnabled,
                 ApexFluxHoldoverMs = cfg.ApexFluxHoldoverMs,
                 ApexFluxManualMute = cfg.ApexFluxManualMute,
+                ApexFluxTransientSensitivity = cfg.ApexFluxTransientSensitivity,
+                ApexFluxPullDeadzonePercent = cfg.ApexFluxPullDeadzonePercent,
+                ApexFluxMaxTriggerForcePercent = cfg.ApexFluxMaxTriggerForcePercent,
+                ApexFluxGripGainPercent = cfg.ApexFluxGripGainPercent,
+                ApexFluxTelemetryLogEnabled = cfg.ApexFluxTelemetryLogEnabled,
                 LightbarBatteryLowR  = cfg.LightbarBatteryLowR,
                 LightbarBatteryLowG  = cfg.LightbarBatteryLowG,
                 LightbarBatteryLowB  = cfg.LightbarBatteryLowB,

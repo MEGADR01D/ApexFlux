@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
+using PadForge.Common.Input.ApexFlux;
 using PadForge.Engine;
 using PadForge.Engine.Data;
 using PadForge.Engine.Flydigi;
@@ -217,8 +218,11 @@ namespace PadForge.Common.Input.Flydigi
                     return;
                 }
                 if (state?.Axis != null && state.Axis.Length > 5)
+                {
                     session.SetPositions((byte)(Math.Clamp(state.Axis[2], 0, 65535) >> 8),
                         (byte)(Math.Clamp(state.Axis[5], 0, 65535) >> 8));
+                    ApexFluxRuntime.OnPolledInput(ud.InstanceGuid, state, Clock());
+                }
                 return;
             }
 
@@ -307,6 +311,7 @@ namespace PadForge.Common.Input.Flydigi
         /// <summary>The pad went offline or left the list.</summary>
         internal static void DeviceGone(Guid device)
         {
+            ApexFluxRuntime.ReleaseDevice(device);
             if (!s_entries.TryRemove(device, out var entry)) return;
             if (entry.Path != null) s_byPath.TryRemove(new KeyValuePair<string, Entry>(entry.Path, entry));
             if (entry.HidPath != null) s_byPath.TryRemove(new KeyValuePair<string, Entry>(entry.HidPath, entry));
@@ -401,6 +406,7 @@ namespace PadForge.Common.Input.Flydigi
         internal static void Shutdown()
         {
             s_shutdown = true;
+            ApexFluxRuntime.Shutdown();
             lock (s_sweepGate)
             {
                 s_sweep?.Dispose();

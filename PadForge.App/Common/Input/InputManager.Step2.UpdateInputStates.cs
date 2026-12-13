@@ -1561,8 +1561,12 @@ namespace PadForge.Common.Input
             // go of the level it held.
             if (PadForge.Common.Input.Flydigi.FlydigiApexService.IsCandidate(ud.VendorId, ud.ProdId))
             {
+                byte rumbleLow = (byte)(combinedL >> 8);
+                byte rumbleHigh = (byte)(combinedR >> 8);
+                PadForge.Common.Input.ApexFlux.ApexFluxRuntime.TryMixAudioGripRumble(
+                    ud.InstanceGuid, rumbleLow, rumbleHigh, out rumbleLow, out rumbleHigh);
                 bool sessionRumbles = PadForge.Common.Input.Flydigi.FlydigiApexService.TakeRumble(
-                    ud, (byte)(combinedL >> 8), (byte)(combinedR >> 8), out bool changedHands);
+                    ud, rumbleLow, rumbleHigh, out bool changedHands);
                 if (changedHands && sessionRumbles && ud.Device != null)
                     ud.ForceFeedbackState.StopDeviceForces(ud.Device);
                 if (sessionRumbles) return;
