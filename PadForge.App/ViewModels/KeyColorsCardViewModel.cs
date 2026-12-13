@@ -91,6 +91,8 @@ namespace PadForge.ViewModels
             ClearSelectedColorsCommand = new RelayCommand(ClearSelectedColors);
             ClearLayerCommand = new RelayCommand(ClearLayer);
             ApplyColorCommand = new RelayCommand(() => ColorSelection(_paint));
+            TurnOffSelectedCommand = new RelayCommand(() => ColorSelection(0x000000));
+            TurnOnSelectedCommand = new RelayCommand(ClearSelectedColors);
         }
 
         // ─────────────────────────────────────────────
@@ -295,6 +297,8 @@ namespace PadForge.ViewModels
         public RelayCommand ClearSelectedColorsCommand { get; }
         public RelayCommand ClearLayerCommand { get; }
         public RelayCommand ApplyColorCommand { get; }
+        public RelayCommand TurnOffSelectedCommand { get; }
+        public RelayCommand TurnOnSelectedCommand { get; }
 
         // ─────────────────────────────────────────────
         //  Inputs

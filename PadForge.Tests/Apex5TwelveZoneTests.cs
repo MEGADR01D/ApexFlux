@@ -186,5 +186,21 @@ namespace PadForge.Tests
             Assert.Equal((byte)(colors[11] >> 8), block[20 + 11 * 3 + 1]);
             Assert.Equal((byte)colors[11], block[20 + 11 * 3 + 2]);
         }
+
+        [Fact]
+        public void Apex5ZonesMapsBannerLeftToZone1AndRightToZone2()
+        {
+            var zones = PadForge.Common.Input.Peripherals.FlydigiApexLighting.Apex5Zones();
+            Assert.Equal(12, zones.Count);
+            Assert.Equal(1, zones[0].Zone);
+            Assert.Equal(1, zones[0].Address); // banner left -> raw LED 1
+            Assert.Equal(2, zones[1].Zone);
+            Assert.Equal(0, zones[1].Address); // banner right -> raw LED 0
+            for (int i = 2; i < 12; i++)
+            {
+                Assert.Equal(i + 1, zones[i].Zone);
+                Assert.Equal(i, zones[i].Address); // lightbar left-to-right
+            }
+        }
     }
 }

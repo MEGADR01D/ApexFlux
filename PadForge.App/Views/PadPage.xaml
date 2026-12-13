@@ -11043,21 +11043,21 @@
                                                           IsChecked="{Binding DeviceConfig.Apex5Custom12ZoneEnabled, Mode=TwoWay}"/>
                                             </controls:SettingRow>
                                             <StackPanel Visibility="{Binding DeviceConfig.Apex5Custom12ZoneEnabled, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,4,0,6">
-                                                <TextBlock Text="Identify Physical LED (0-11) — clicks blink that LED white for 0.7s:"
+                                                <TextBlock Text="Identify Physical Zone (1-12, left to right) — clicks blink that LED white for 0.7s:"
                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,0,0,6"/>
                                                 <WrapPanel Margin="0,0,0,8">
-                                                    <ui:Button Content="0" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="0" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="1" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="1" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="2" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="2" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="3" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="3" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="4" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="4" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="5" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="5" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="6" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="6" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="7" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="7" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="8" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="8" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="9" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="9" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="10" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="10" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="11" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="11" Margin="0,0,4,4" Padding="8,4"/>
+                                                    <ui:Button Content="1" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="1" Margin="0,0,4,4" Padding="8,4" ToolTip="Top-left banner (left half, raw LED 1)"/>
+                                                    <ui:Button Content="2" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="0" Margin="0,0,4,4" Padding="8,4" ToolTip="Top-left banner (right half, raw LED 0)"/>
+                                                    <ui:Button Content="3" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="2" Margin="0,0,4,4" Padding="8,4"/>
+                                                    <ui:Button Content="4" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="3" Margin="0,0,4,4" Padding="8,4"/>
+                                                    <ui:Button Content="5" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="4" Margin="0,0,4,4" Padding="8,4"/>
+                                                    <ui:Button Content="6" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="5" Margin="0,0,4,4" Padding="8,4"/>
+                                                    <ui:Button Content="7" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="6" Margin="0,0,4,4" Padding="8,4"/>
+                                                    <ui:Button Content="8" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="7" Margin="0,0,4,4" Padding="8,4"/>
+                                                    <ui:Button Content="9" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="8" Margin="0,0,4,4" Padding="8,4"/>
+                                                    <ui:Button Content="10" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="9" Margin="0,0,4,4" Padding="8,4"/>
+                                                    <ui:Button Content="11" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="10" Margin="0,0,4,4" Padding="8,4"/>
+                                                    <ui:Button Content="12" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="11" Margin="0,0,4,4" Padding="8,4"/>
                                                 </WrapPanel>
                                                 <controls:SettingRow Grow="True" MinHeight="44">
                                                     <TextBlock Text="12-Zone Rects &amp; LED Map" Style="{StaticResource DzSubLabel}"/>
@@ -11067,12 +11067,14 @@
                                                     <ui:Button Command="{Binding DeviceConfig.ResetApex5Custom12ZoneLayoutCommand}" Style="{StaticResource ResetButton}" ToolTip="Reset 12-zone layout to default"/>
                                                 </controls:SettingRow>
                                                 <controls:SettingRow Grow="True" MinHeight="44">
-                                                    <TextBlock Text="Hardware Brightness Override (0 = Space Station)" Style="{StaticResource DzSubLabel}"/>
-                                                    <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="False"
-                                                            Value="{Binding DeviceConfig.Apex5HardwareBrightnessOverride, Mode=TwoWay}" VerticalAlignment="Center"/>
-                                                    <TextBlock Text="{Binding DeviceConfig.Apex5HardwareBrightnessOverride, StringFormat={}{0}%}" VerticalAlignment="Center" MinWidth="36" TextAlignment="Right" Margin="8,0,4,0"/>
-                                                    <ui:Button Command="{Binding DeviceConfig.ResetApex5HardwareBrightnessOverrideCommand}" Style="{StaticResource ResetButton}" ToolTip="Reset to Space Station onboard brightness (0)"/>
+                                                    <TextBlock Text="Dock Wake Fast Retries (every 5s)" Style="{StaticResource DzSubLabel}"/>
+                                                    <Slider Minimum="0" Maximum="60" TickFrequency="2" IsSnapToTickEnabled="True"
+                                                            Value="{Binding DeviceConfig.Apex5DockFastRetries, Mode=TwoWay}" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding DeviceConfig.Apex5DockFastRetries}" VerticalAlignment="Center" MinWidth="28" TextAlignment="Right" Margin="8,0,4,0"/>
+                                                    <ui:Button Command="{Binding DeviceConfig.ResetApex5DockFastRetriesCommand}" Style="{StaticResource ResetButton}" ToolTip="Reset fast retries to default (12)"/>
                                                 </controls:SettingRow>
+                                                <TextBlock Text="Tip: Set brightness &amp; vibration to 100% once in Space Station onboard memory, then adjust them anytime using PadForge's Brightness and Overall Gain sliders."
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,4"/>
                                             </StackPanel>
                                         </StackPanel>
 
@@ -12578,14 +12580,14 @@
                                 <!-- What the layer's other lights show. A shift
                                      layer starts on the Base layer's colors. -->
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <TextBlock Text="{Binding Pad_Lighting_KeyColors_Others, Source={x:Static strings:Strings.Instance}}"
+                                    <TextBlock Text="Uncoloured Zones"
                                                Style="{StaticResource DzLabel}"/>
                                     <ComboBox ItemsSource="{Binding KeyColors.BackgroundChoices}"
                                               DisplayMemberPath="Label" SelectedValuePath="Rule"
                                               SelectedValue="{Binding KeyColors.BackgroundRule, Mode=TwoWay}"
                                               Width="340" VerticalAlignment="Center"
-                                              ToolTip="{Binding Pad_Lighting_KeyColors_Others_Tooltip, Source={x:Static strings:Strings.Instance}}"
-                                              AutomationProperties.Name="{Binding Pad_Lighting_KeyColors_Others, Source={x:Static strings:Strings.Instance}}"/>
+                                              ToolTip="Controls zones that do not have a custom colour assigned below."
+                                              AutomationProperties.Name="Uncoloured Zones"/>
                                 </StackPanel>
                                 <Border Background="{DynamicResource ControlFillColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12"
                                         HorizontalAlignment="Left"
@@ -12778,6 +12780,16 @@
                                             <controls:GlyphText Text="&#xE738;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                             <TextBlock Text="{Binding Pad_Lighting_KeyColors_RemoveColor, Source={x:Static strings:Strings.Instance}}" VerticalAlignment="Center"/>
                                         </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource KeyColorButton}" Command="{Binding KeyColors.TurnOffSelectedCommand}"
+                                            IsEnabled="{Binding KeyColors.HasSelection}"
+                                            ToolTip="Turn off selected zones (sets them to black #000000).">
+                                        <TextBlock Text="Turn Off Selected" VerticalAlignment="Center"/>
+                                    </Button>
+                                    <Button Style="{StaticResource KeyColorButton}" Command="{Binding KeyColors.TurnOnSelectedCommand}"
+                                            IsEnabled="{Binding KeyColors.HasSelection}"
+                                            ToolTip="Turn selected zones back on (clears custom colour/off override so they follow the active mode).">
+                                        <TextBlock Text="Turn On Selected" VerticalAlignment="Center"/>
                                     </Button>
                                     <Button Style="{StaticResource KeyColorButton}" Command="{Binding KeyColors.ClearLayerCommand}"
                                             ToolTip="{Binding Pad_Lighting_KeyColors_ClearLayer_Tooltip, Source={x:Static strings:Strings.Instance}}">

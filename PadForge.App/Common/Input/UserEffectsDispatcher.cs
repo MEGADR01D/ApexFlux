@@ -3449,10 +3449,9 @@ namespace PadForge.Common.Input
             // Screen Color's spread (#559) is the base mode's color light by
             // light, so whatever covers the base mode covers it too: a game's
             // lightbar, a game mod's color, a macro color, the overlay.
-            Common.Input.Peripherals.FlydigiApexLighting.Apex5HardwareBrightnessOverride =
-                devCfg.Apex5HardwareBrightnessOverride;
             Common.Input.Peripherals.FlydigiApexLighting.Apex5FastSingleFrameRgb =
                 devCfg.LightbarMode == LightbarMode.ScreenColor && devCfg.Apex5Custom12ZoneEnabled;
+            Common.Input.Peripherals.FlydigiApexLighting.Apex5FastRetryLimit = devCfg.Apex5DockFastRetries;
 
             bool baseModeShows = fresh == null && devCfg.ComputeMacroOverrideIntensity() <= 0f && pulseIntensity <= 0f;
             var identifyFrame = ScreenColor.Apex5TwelveZoneSampler.TryGetIdentifyFrame(nowMs);
@@ -3486,10 +3485,6 @@ namespace PadForge.Common.Input
             if (fresh != null || pulseIntensity > 0f || devCfg.ComputeMacroOverrideIntensity() > 0f
                 || MacroKeyColorsProvider?.Invoke(_padIndex)?.Any == true)
                 t_unsettled = true;
-            if (devCfg.ApexFluxTelemetryLogEnabled)
-                Common.Input.Peripherals.FlydigiApexLighting.LogLightPeripheralState(
-                    guid, devCfg.LightbarMode.ToString(), devCfg.Apex5Custom12ZoneEnabled,
-                    fresh, baseModeShows, (r << 16) | (g << 8) | b, keys);
             Common.Input.Peripherals.PeripheralOutputs.SetLighting(guid, _padIndex, slotNumber, r, g, b, level, keys,
                 devCfg.LedStripCountsParsed, ColorKeepsChanging(devCfg.LightbarMode, baseModeShows));
             return true;

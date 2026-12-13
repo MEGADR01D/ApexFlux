@@ -1722,7 +1722,10 @@ namespace PadForge.Common.Input.Peripherals
             Close(unit);
             RecordOwed(unit);
             unit.Asleep = true;
-            unit.RetryAt = _ticks() + RetryMs;
+            long wait = unit.Model?.Family == FlydigiApexLighting.Instance && unit.Refusals < FlydigiApexLighting.Apex5FastRetryLimit
+                ? 5_000
+                : RetryMs;
+            unit.RetryAt = _ticks() + wait;
             changed = true;
             failed = true;
             Soonest(ref due, unit.RetryAt);
@@ -1739,7 +1742,18 @@ namespace PadForge.Common.Input.Peripherals
         /// (Serve).</summary>
         private void Refuse(Unit unit, ref bool changed, ref long due)
         {
-            long wait = Math.Min(RefusedRetryMaxMs, (long)RetryMs << Math.Min(unit.Refusals, 16));
+            long wait;
+            if (unit.Model?.Family == FlydigiApexLighting.Instance)
+            {
+                // Fast 5 s dock/sleep recovery for the first N retries, then gentle 60 s heartbeat
+                // so lifting the Apex 5 off the charging dock recovers lighting quickly without
+                // ever giving up permanently.
+                wait = unit.Refusals < FlydigiApexLighting.Apex5FastRetryLimit ? 5_000 : 60_000;
+            }
+            else
+            {
+                wait = Math.Min(RefusedRetryMaxMs, (long)RetryMs << Math.Min(unit.Refusals, 16));
+            }
             unit.Refusals++;
             unit.Refused = true;
             unit.Asleep = true;

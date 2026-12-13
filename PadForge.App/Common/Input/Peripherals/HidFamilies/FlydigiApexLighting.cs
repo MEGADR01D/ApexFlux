@@ -71,19 +71,17 @@ namespace PadForge.Common.Input.Peripherals
     {
         public static readonly FlydigiApexLighting Instance = new();
 
-        /// <summary>The shortest time between two Apex 5 pictures. With 1-frame 3-packet writes
-        /// (6 HID round-trips vs 22), 50 ms enables ~12-18 FPS screen mirroring while yielding
-        /// immediately whenever a trigger write is pending.</summary>
+        /// <summary>The shortest time between two Apex 5 pictures when 19-packet upstream mode is active.</summary>
         internal const int Apex5RepaintMs = 50;
-
-        /// <summary>Optional RAM-only hardware brightness override for Apex 5 (0 = use Space Station
-        /// onboard brightness read[6]; 1-100 = override in volatile RAM, restored by HandBack).</summary>
-        internal static volatile int Apex5HardwareBrightnessOverride;
 
         /// <summary>Opt-in 1-frame 3-packet fast RGB path enabled when Apex 5 Custom 12-Zone Screen
         /// Mirroring is active (cuts 2.4 GHz dongle HID round-trips from 22 down to 6 while keeping
         /// upstream 19-packet behaviour unchanged by default).</summary>
         internal static volatile bool Apex5FastSingleFrameRgb;
+
+        /// <summary>Number of fast 5-second lighting recovery retries after dock/sleep before
+        /// falling back to a gentle 60-second heartbeat (default 12 = 1 minute of fast retries).</summary>
+        internal static volatile int Apex5FastRetryLimit = 12;
 
         /// <summary>How long all nineteen packets of an Apex 5 read may
         /// take (Apex5Device.cpp readRgbConfig).</summary>
@@ -145,7 +143,7 @@ namespace PadForge.Common.Input.Peripherals
         {
             Family = Instance,
             Name = "Flydigi Apex 5",
-            Map = new LightMap(Zones(Proto.Apex5Leds))
+            Map = new LightMap(Apex5Zones())
             {
                 Product = Product(FlydigiApexModel.Apex5),
             },
@@ -205,54 +203,22 @@ namespace PadForge.Common.Input.Peripherals
             return lights;
         }
 
+        /// <summary>Apex 5 physical left-to-right zone order: Zone 1 = banner left (raw LED 1),
+        /// Zone 2 = banner right (raw LED 0), Zones 3..12 = lightbar left-to-right (raw LEDs 2..11).</summary>
+        internal static IReadOnlyList<LightInfo> Apex5Zones()
+        {
+            var lights = new LightInfo[Proto.Apex5Leds];
+            lights[0] = new LightInfo(1, LightKind.Zone, 0, LightKeySource.None) { Zone = 1 };
+            lights[1] = new LightInfo(0, LightKind.Zone, 0, LightKeySource.None) { Zone = 2 };
+            for (int i = 2; i < Proto.Apex5Leds; i++)
+                lights[i] = new LightInfo(i, LightKind.Zone, 0, LightKeySource.None) { Zone = i + 1 };
+            return lights;
+        }
+
         private static FlydigiApexSession PadAt(IHidReportChannel io, FlydigiApexModel model)
         {
             var pad = FlydigiApexService.SessionAt(io?.Path);
             return pad != null && pad.Identity.Model == model ? pad : null;
-        }
-
-        private static readonly object s_diagGate = new();
-        private static long s_lastLightLogMs;
-        private static long s_lastPaintLogMs;
-
-        internal static void LogLightPeripheralState(Guid guid, string mode, bool z12Enabled, int? fresh,
-            bool baseModeShows, int rgb, KeyFrame keys)
-        {
-            long now = Environment.TickCount64;
-            lock (s_diagGate)
-            {
-                if (now - s_lastLightLogMs < 500) return;
-                s_lastLightLogMs = now;
-            }
-            string keySummary = keys == null ? "null"
-                : $"lights={keys.Lights.Count},bg={(keys.Background.HasValue ? keys.Background.Value.ToString("X6") : "none")},pic={(keys.Picture != null)}";
-            LogDiag($"LIGHT guid={guid:N} mode={mode} z12={z12Enabled} fresh={(fresh.HasValue ? fresh.Value.ToString("X6") : "null")} base={baseModeShows} rgb={rgb:X6} keys=({keySummary})");
-        }
-
-        private static void LogPaintDiag(int[] rgb, bool sent)
-        {
-            long now = Environment.TickCount64;
-            lock (s_diagGate)
-            {
-                if (now - s_lastPaintLogMs < 500) return;
-                s_lastPaintLogMs = now;
-            }
-            string leds = string.Join(",", System.Linq.Enumerable.Select(rgb, c => c.ToString("X6")));
-            LogDiag($"PAINT sent={sent} leds=[{leds}]");
-        }
-
-        private static void LogDiag(string line)
-        {
-            try
-            {
-                string dir = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PadForge");
-                System.IO.Directory.CreateDirectory(dir);
-                string path = System.IO.Path.Combine(dir, "apex5_rgb_diag.log");
-                lock (s_diagGate)
-                    System.IO.File.AppendAllText(path, $"{DateTime.Now:HH:mm:ss.fff} {line}{Environment.NewLine}");
-            }
-            catch { }
         }
 
         // ─────────────────────────────────────────────
@@ -278,7 +244,6 @@ namespace PadForge.Common.Input.Peripherals
                 // The brightness Space Station stored, 100 at the most
                 // (LightbarBridge.cpp storedBrightness_).
                 _brightness = Math.Min(read[6], (byte)100);
-                LogDiag($"BEGIN slot={slot} brightness={_brightness} readHdr={BitConverter.ToString(read, 0, Math.Min(20, read.Length))}");
             }
 
             /// <summary>The slot the session lights and the block it read
@@ -287,6 +252,10 @@ namespace PadForge.Common.Input.Peripherals
             public byte[] Read => _read;
 
             public override bool Feature => false;
+
+            /// <summary>Auto-detected fast repaint cap when 12-zone single-frame RGB is active:
+            /// 16 ms (~60 FPS) over wired USB, 33 ms (~30 FPS cap / hardware max) over 2.4 GHz dongle.</summary>
+            public override int? RepaintMs => Apex5FastSingleFrameRgb ? (_pad.Identity.Wired ? 16 : 33) : null;
 
             /// <summary>The one command a crash can send blind: the profile
             /// applied again. The block a hand-back writes takes twenty-two
@@ -382,20 +351,15 @@ namespace PadForge.Common.Input.Peripherals
                 }
 
                 int[] rgb = CoolerMasterLighting.ByAddress(lights, colors, Proto.Apex5Leds);
-                int overrideBright = Apex5HardwareBrightnessOverride;
-                byte effectiveBrightness = overrideBright > 0
-                    ? (byte)Math.Clamp(overrideBright, 1, 100)
-                    : _brightness;
                 bool singleFrame = Apex5FastSingleFrameRgb;
                 int packetCount = singleFrame ? Proto.Apex5SingleFramePackets : Proto.Apex5RgbPackets;
-                var latched = Proto.Apex5RgbBlock(_working, rgb, effectiveBrightness, latched: true, singleFrame: singleFrame);
+                var latched = Proto.Apex5RgbBlock(_working, rgb, _brightness, latched: true, singleFrame: singleFrame);
                 var shown = (byte[])latched.Clone();
                 shown[2] = 0;
                 _ours = true;
                 Track();
                 bool sent = _pad.Exclusive(pad =>
                     WriteRange(pad, _slot, 0, packetCount, latched) && WriteRange(pad, _slot, 0, 1, shown));
-                LogPaintDiag(rgb, sent);
                 if (!sent) return HidLightingPaint.Failed;
                 _working = shown;
                 return HidLightingPaint.Sent;

@@ -1324,25 +1324,22 @@ namespace PadForge.ViewModels
                 Apex5Custom12ZoneLayout = PadForge.Engine.ApexFlux.Apex5RgbZoneMapping.CreateDefault().Serialize());
         private RelayCommand _resetApex5Custom12ZoneLayout;
 
-        private int _apex5HardwareBrightnessOverride;
-        /// <summary>RAM-only hardware brightness override for Apex 5 (0 = Space Station default, 1..100 = override %).</summary>
-        public int Apex5HardwareBrightnessOverride
+        private int _apex5DockFastRetries = 12;
+        /// <summary>Number of fast 5-second lighting recovery retries after dock/sleep before falling back to 60 s heartbeat.</summary>
+        public int Apex5DockFastRetries
         {
-            get => _apex5HardwareBrightnessOverride;
+            get => _apex5DockFastRetries;
             set
             {
-                int clamped = Math.Clamp(value, 0, 100);
-                if (SetProperty(ref _apex5HardwareBrightnessOverride, clamped))
-                {
-                    PadForge.Common.Input.Peripherals.FlydigiApexLighting.Apex5HardwareBrightnessOverride = clamped;
-                    PadForge.Common.Input.UserEffectsDispatcher.RequestPeripheralRefreshAll(evenUnlit: true);
-                }
+                int clamped = Math.Clamp(value, 0, 60);
+                if (SetProperty(ref _apex5DockFastRetries, clamped))
+                    PadForge.Common.Input.Peripherals.FlydigiApexLighting.Apex5FastRetryLimit = clamped;
             }
         }
 
-        public RelayCommand ResetApex5HardwareBrightnessOverrideCommand =>
-            _resetApex5HardwareBrightnessOverride ??= new RelayCommand(() => Apex5HardwareBrightnessOverride = 0);
-        private RelayCommand _resetApex5HardwareBrightnessOverride;
+        public RelayCommand ResetApex5DockFastRetriesCommand =>
+            _resetApex5DockFastRetries ??= new RelayCommand(() => Apex5DockFastRetries = 12);
+        private RelayCommand _resetApex5DockFastRetries;
 
         public RelayCommand<string> IdentifyApex5LedCommand =>
             _identifyApex5Led ??= new RelayCommand<string>(param =>
@@ -2681,7 +2678,7 @@ namespace PadForge.ViewModels
         [XmlAttribute] public bool ApexFluxAudioAssistInDualSense { get; set; } = false;
         [XmlAttribute] public bool Apex5Custom12ZoneEnabled { get; set; } = false;
         [XmlAttribute] public string Apex5Custom12ZoneLayout { get; set; } = string.Empty;
-        [XmlAttribute] public int Apex5HardwareBrightnessOverride { get; set; } = 0;
+        [XmlAttribute] public int Apex5DockFastRetries { get; set; } = 12;
         [XmlAttribute] public byte LightbarBatteryLowR  { get; set; } = 0xFF;
         [XmlAttribute] public byte LightbarBatteryLowG  { get; set; } = 0x00;
         [XmlAttribute] public byte LightbarBatteryLowB  { get; set; } = 0x00;
