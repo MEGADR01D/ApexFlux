@@ -489,6 +489,15 @@ namespace PadForge.Common.Input.ScreenColor
                 return s_workers.TryGetValue(display ?? string.Empty, out var worker) ? worker.State : ScreenCaptureState.Stopped;
         }
 
+        /// <summary>Returns the latest downscaled HDR-to-SDR <see cref="ScreenFrame"/>
+        /// for <paramref name="display"/>, starting its capture worker if needed.
+        /// Shared by <see cref="Apex5TwelveZoneSampler"/> so zero duplicate captures run.</summary>
+        internal static ScreenFrame LatestFrameFor(string display)
+        {
+            lock (s_gate)
+                return WorkerFor(display ?? string.Empty)?.Latest;
+        }
+
         /// <summary>The worker reading a display, started if none is. Null when
         /// the test host has no seam.</summary>
         private static ScreenCaptureWorker WorkerFor(string display)

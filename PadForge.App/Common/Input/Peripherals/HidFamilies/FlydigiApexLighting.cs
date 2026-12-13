@@ -318,6 +318,14 @@ namespace PadForge.Common.Input.Peripherals
             public override HidLightingPaint Paint(IHidReportChannel io, Action<int> wait,
                 IReadOnlyList<LightInfo> lights, IReadOnlyList<int> colors)
             {
+                // Low-priority RGB yield: never starve a queued FORCEADAPT trigger write
+                // over the 2.4 GHz dongle while a 20-packet RGB block transfer runs.
+                if (_pad.HasPendingTriggerWrite)
+                {
+                    LaterMs = 25;
+                    return HidLightingPaint.Later;
+                }
+
                 int[] rgb = CoolerMasterLighting.ByAddress(lights, colors, Proto.Apex5Leds);
                 var latched = Proto.Apex5RgbBlock(_working, rgb, _brightness, latched: true);
                 var shown = (byte[])latched.Clone();

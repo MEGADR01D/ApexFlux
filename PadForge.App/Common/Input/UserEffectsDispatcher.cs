@@ -3437,7 +3437,12 @@ namespace PadForge.Common.Input
             // light, so whatever covers the base mode covers it too: a game's
             // lightbar, a game mod's color, a macro color, the overlay.
             bool baseModeShows = fresh == null && devCfg.ComputeMacroOverrideIntensity() <= 0f && pulseIntensity <= 0f;
-            if (devCfg.LightbarMode == LightbarMode.ScreenColor && devCfg.ScreenColorSpread && baseModeShows)
+            if (devCfg.LightbarMode == LightbarMode.ScreenColor && devCfg.Apex5Custom12ZoneEnabled && baseModeShows)
+            {
+                var z12 = ScreenColor.Apex5TwelveZoneSampler.FrameFor(devCfg, nowMs);
+                if (z12 != null) keys = z12;
+            }
+            else if (devCfg.LightbarMode == LightbarMode.ScreenColor && devCfg.ScreenColorSpread && baseModeShows)
             {
                 var picture = ScreenColor.ScreenColorSource.PictureFor(devCfg);
                 if (picture != null) keys = (keys ?? Common.Input.Peripherals.KeyFrame.Empty).WithPicture(picture);

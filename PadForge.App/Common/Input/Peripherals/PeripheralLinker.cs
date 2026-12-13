@@ -1445,7 +1445,8 @@ namespace PadForge.Common.Input.Peripherals
         /// (<see cref="MatchesLampArray"/>).</summary>
         internal static bool MatchesDevice(DirectUnit unit, LinkRow row)
             => (IsLinkable(row.CapType) || row.LitPad) && row.VendorRow == null && row.Unit == null
-               && row.Container != Guid.Empty && unit.ContainerId == row.Container
+               && ((row.Container != Guid.Empty && unit.ContainerId == row.Container)
+                   || (row.LitPad && row.Container == Guid.Empty && !unit.BuiltInKeyboard))
                && (unit.BuiltInKeyboard
                    ? row.Container == LocalMachineContainer && IsKeyboard(row.CapType)
                    : unit.VendorId == row.VendorId && unit.ProductId == row.ProductId);

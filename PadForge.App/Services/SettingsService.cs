@@ -3827,6 +3827,9 @@ namespace PadForge.Services
                     cfg.ApexFluxGripGainPercent = cfgData.ApexFluxGripGainPercent;
                     cfg.ApexFluxTelemetryLogEnabled = cfgData.ApexFluxTelemetryLogEnabled;
                     cfg.ApexFluxAudioAssistInDualSense = cfgData.ApexFluxAudioAssistInDualSense;
+                    cfg.Apex5Custom12ZoneEnabled = cfgData.Apex5Custom12ZoneEnabled;
+                    if (!string.IsNullOrWhiteSpace(cfgData.Apex5Custom12ZoneLayout))
+                        cfg.Apex5Custom12ZoneLayout = cfgData.Apex5Custom12ZoneLayout;
                     cfg.LightbarBatteryLowR  = cfgData.LightbarBatteryLowR;
                     cfg.LightbarBatteryLowG  = cfgData.LightbarBatteryLowG;
                     cfg.LightbarBatteryLowB  = cfgData.LightbarBatteryLowB;
@@ -5861,6 +5864,8 @@ namespace PadForge.Services
                 ApexFluxGripGainPercent = cfg.ApexFluxGripGainPercent,
                 ApexFluxTelemetryLogEnabled = cfg.ApexFluxTelemetryLogEnabled,
                 ApexFluxAudioAssistInDualSense = cfg.ApexFluxAudioAssistInDualSense,
+                Apex5Custom12ZoneEnabled = cfg.Apex5Custom12ZoneEnabled,
+                Apex5Custom12ZoneLayout = cfg.Apex5Custom12ZoneLayout,
                 LightbarBatteryLowR  = cfg.LightbarBatteryLowR,
                 LightbarBatteryLowG  = cfg.LightbarBatteryLowG,
                 LightbarBatteryLowB  = cfg.LightbarBatteryLowB,

@@ -1300,6 +1300,38 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _apexFluxAudioAssistInDualSense, value);
         }
 
+        // ── Phase 4: Apex 5 12-Zone Custom Screen Mirroring RGB ──────
+        private bool _apex5Custom12ZoneEnabled;
+        /// <summary>Opt-in 12-zone custom screen mirroring sub-mode under Screen Color for Apex 5.</summary>
+        public bool Apex5Custom12ZoneEnabled
+        {
+            get => _apex5Custom12ZoneEnabled;
+            set => SetProperty(ref _apex5Custom12ZoneEnabled, value);
+        }
+
+        private string _apex5Custom12ZoneLayout = PadForge.Engine.ApexFlux.Apex5RgbZoneMapping.CreateDefault().Serialize();
+        /// <summary>Serialized 12-zone normalised rects + zoneIndex-&gt;ledIndex (0..11) routing table.</summary>
+        public string Apex5Custom12ZoneLayout
+        {
+            get => _apex5Custom12ZoneLayout;
+            set => SetProperty(ref _apex5Custom12ZoneLayout, string.IsNullOrWhiteSpace(value)
+                ? PadForge.Engine.ApexFlux.Apex5RgbZoneMapping.CreateDefault().Serialize()
+                : value);
+        }
+
+        public RelayCommand ResetApex5Custom12ZoneLayoutCommand =>
+            _resetApex5Custom12ZoneLayout ??= new RelayCommand(() =>
+                Apex5Custom12ZoneLayout = PadForge.Engine.ApexFlux.Apex5RgbZoneMapping.CreateDefault().Serialize());
+        private RelayCommand _resetApex5Custom12ZoneLayout;
+
+        public RelayCommand<string> IdentifyApex5LedCommand =>
+            _identifyApex5Led ??= new RelayCommand<string>(param =>
+            {
+                if (!string.IsNullOrEmpty(param) && int.TryParse(param, out int led))
+                    PadForge.Common.Input.ScreenColor.Apex5TwelveZoneSampler.TriggerIdentifyLed(led, Environment.TickCount64);
+            });
+        private RelayCommand<string> _identifyApex5Led;
+
         // Battery-mode endpoint colors. Defaults to red @ 0% → green @ 100%
         // matching the canonical "low fuel = red, full = green" convention.
         // The synthesizer linearly interpolates between Low and High using
@@ -2624,6 +2656,8 @@ namespace PadForge.ViewModels
         [XmlAttribute] public int ApexFluxGripGainPercent { get; set; } = 75;
         [XmlAttribute] public bool ApexFluxTelemetryLogEnabled { get; set; } = false;
         [XmlAttribute] public bool ApexFluxAudioAssistInDualSense { get; set; } = false;
+        [XmlAttribute] public bool Apex5Custom12ZoneEnabled { get; set; } = false;
+        [XmlAttribute] public string Apex5Custom12ZoneLayout { get; set; } = string.Empty;
         [XmlAttribute] public byte LightbarBatteryLowR  { get; set; } = 0xFF;
         [XmlAttribute] public byte LightbarBatteryLowG  { get; set; } = 0x00;
         [XmlAttribute] public byte LightbarBatteryLowB  { get; set; } = 0x00;
