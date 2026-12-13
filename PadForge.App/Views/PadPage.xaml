@@ -11066,6 +11066,13 @@
                                                              MinWidth="220"/>
                                                     <ui:Button Command="{Binding DeviceConfig.ResetApex5Custom12ZoneLayoutCommand}" Style="{StaticResource ResetButton}" ToolTip="Reset 12-zone layout to default"/>
                                                 </controls:SettingRow>
+                                                <controls:SettingRow Grow="True" MinHeight="44">
+                                                    <TextBlock Text="Hardware Brightness Override (0 = Space Station)" Style="{StaticResource DzSubLabel}"/>
+                                                    <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="False"
+                                                            Value="{Binding DeviceConfig.Apex5HardwareBrightnessOverride, Mode=TwoWay}" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding DeviceConfig.Apex5HardwareBrightnessOverride, StringFormat={}{0}%}" VerticalAlignment="Center" MinWidth="36" TextAlignment="Right" Margin="8,0,4,0"/>
+                                                    <ui:Button Command="{Binding DeviceConfig.ResetApex5HardwareBrightnessOverrideCommand}" Style="{StaticResource ResetButton}" ToolTip="Reset to Space Station onboard brightness (0)"/>
+                                                </controls:SettingRow>
                                             </StackPanel>
                                         </StackPanel>
 

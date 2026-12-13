@@ -3830,6 +3830,7 @@ namespace PadForge.Services
                     cfg.Apex5Custom12ZoneEnabled = cfgData.Apex5Custom12ZoneEnabled;
                     if (!string.IsNullOrWhiteSpace(cfgData.Apex5Custom12ZoneLayout))
                         cfg.Apex5Custom12ZoneLayout = cfgData.Apex5Custom12ZoneLayout;
+                    cfg.Apex5HardwareBrightnessOverride = cfgData.Apex5HardwareBrightnessOverride;
                     cfg.LightbarBatteryLowR  = cfgData.LightbarBatteryLowR;
                     cfg.LightbarBatteryLowG  = cfgData.LightbarBatteryLowG;
                     cfg.LightbarBatteryLowB  = cfgData.LightbarBatteryLowB;
@@ -5866,6 +5867,7 @@ namespace PadForge.Services
                 ApexFluxAudioAssistInDualSense = cfg.ApexFluxAudioAssistInDualSense,
                 Apex5Custom12ZoneEnabled = cfg.Apex5Custom12ZoneEnabled,
                 Apex5Custom12ZoneLayout = cfg.Apex5Custom12ZoneLayout,
+                Apex5HardwareBrightnessOverride = cfg.Apex5HardwareBrightnessOverride,
                 LightbarBatteryLowR  = cfg.LightbarBatteryLowR,
                 LightbarBatteryLowG  = cfg.LightbarBatteryLowG,
                 LightbarBatteryLowB  = cfg.LightbarBatteryLowB,

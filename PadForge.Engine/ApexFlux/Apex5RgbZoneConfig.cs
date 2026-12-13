@@ -42,30 +42,29 @@ namespace PadForge.Engine.ApexFlux
         }
 
         /// <summary>
-        /// Default symmetric 12-zone layout: zones 0..5 sweep the left edge (bottom-to-top)
-        /// and zones 6..11 sweep the right edge (top-to-bottom), mapped 1:1 to LEDs 0..11.
+        /// Default 12-zone layout matching the verified physical Flydigi Apex 5 LED order:
+        /// - Zone 0 -> LED 1: top-left banner left half (top-left screen)
+        /// - Zone 1 -> LED 0: top-left banner right half (top-right screen)
+        /// - Zones 2..11 -> LEDs 2..11: main lightbar left-to-right (10 horizontal screen bands)
         /// Users can verify physical LED positions with the UI Blink helper and remap freely.
         /// </summary>
         public static Apex5RgbZoneMapping CreateDefault()
         {
             var zones = new Apex5RgbZoneRect[LedCount];
             var map = new int[LedCount];
-            const float edgeW = 0.25f;
-            const float stepH = 1f / 6f;
 
-            // Left column: 6 stacked bands (zones 0..5)
-            for (int i = 0; i < 6; i++)
+            // Top-left banner/logo: physical LED 1 is left half, LED 0 is right half.
+            zones[0] = new Apex5RgbZoneRect(0.0f, 0.0f, 0.5f, 0.25f);
+            map[0] = 1;
+            zones[1] = new Apex5RgbZoneRect(0.5f, 0.0f, 0.5f, 0.25f);
+            map[1] = 0;
+
+            // Main lightbar: physical LEDs 2..11 sweep left-to-right across 10 horizontal screen columns.
+            const float colW = 0.1f;
+            for (int i = 0; i < 10; i++)
             {
-                float y = (5 - i) * stepH;
-                zones[i] = new Apex5RgbZoneRect(0f, y, edgeW, stepH);
-                map[i] = i;
-            }
-            // Right column: 6 stacked bands (zones 6..11)
-            for (int i = 0; i < 6; i++)
-            {
-                float y = i * stepH;
-                zones[6 + i] = new Apex5RgbZoneRect(1f - edgeW, y, edgeW, stepH);
-                map[6 + i] = 6 + i;
+                zones[2 + i] = new Apex5RgbZoneRect(i * colW, 0.25f, colW, 0.75f);
+                map[2 + i] = 2 + i;
             }
             return new Apex5RgbZoneMapping(zones, map);
         }

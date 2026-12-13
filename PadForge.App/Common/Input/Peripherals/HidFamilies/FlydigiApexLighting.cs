@@ -71,9 +71,19 @@ namespace PadForge.Common.Input.Peripherals
     {
         public static readonly FlydigiApexLighting Instance = new();
 
-        /// <summary>The shortest time between two Apex 5 pictures
-        /// (LightbarBridge.cpp workerLoop, kMinInterval).</summary>
-        internal const int Apex5RepaintMs = 80;
+        /// <summary>The shortest time between two Apex 5 pictures. With 1-frame 3-packet writes
+        /// (6 HID round-trips vs 22), 50 ms enables ~12-18 FPS screen mirroring while yielding
+        /// immediately whenever a trigger write is pending.</summary>
+        internal const int Apex5RepaintMs = 50;
+
+        /// <summary>Optional RAM-only hardware brightness override for Apex 5 (0 = use Space Station
+        /// onboard brightness read[6]; 1-100 = override in volatile RAM, restored by HandBack).</summary>
+        internal static volatile int Apex5HardwareBrightnessOverride;
+
+        /// <summary>Opt-in 1-frame 3-packet fast RGB path enabled when Apex 5 Custom 12-Zone Screen
+        /// Mirroring is active (cuts 2.4 GHz dongle HID round-trips from 22 down to 6 while keeping
+        /// upstream 19-packet behaviour unchanged by default).</summary>
+        internal static volatile bool Apex5FastSingleFrameRgb;
 
         /// <summary>How long all nineteen packets of an Apex 5 read may
         /// take (Apex5Device.cpp readRgbConfig).</summary>
@@ -372,13 +382,19 @@ namespace PadForge.Common.Input.Peripherals
                 }
 
                 int[] rgb = CoolerMasterLighting.ByAddress(lights, colors, Proto.Apex5Leds);
-                var latched = Proto.Apex5RgbBlock(_working, rgb, _brightness, latched: true);
+                int overrideBright = Apex5HardwareBrightnessOverride;
+                byte effectiveBrightness = overrideBright > 0
+                    ? (byte)Math.Clamp(overrideBright, 1, 100)
+                    : _brightness;
+                bool singleFrame = Apex5FastSingleFrameRgb;
+                int packetCount = singleFrame ? Proto.Apex5SingleFramePackets : Proto.Apex5RgbPackets;
+                var latched = Proto.Apex5RgbBlock(_working, rgb, effectiveBrightness, latched: true, singleFrame: singleFrame);
                 var shown = (byte[])latched.Clone();
                 shown[2] = 0;
                 _ours = true;
                 Track();
                 bool sent = _pad.Exclusive(pad =>
-                    WriteRange(pad, _slot, 0, Proto.Apex5RgbPackets, latched) && WriteRange(pad, _slot, 0, 1, shown));
+                    WriteRange(pad, _slot, 0, packetCount, latched) && WriteRange(pad, _slot, 0, 1, shown));
                 LogPaintDiag(rgb, sent);
                 if (!sent) return HidLightingPaint.Failed;
                 _working = shown;

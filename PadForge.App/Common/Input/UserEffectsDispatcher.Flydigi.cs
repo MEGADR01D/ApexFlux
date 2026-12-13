@@ -37,16 +37,18 @@ namespace PadForge.Common.Input
         internal const long FlydigiOffHoldMs = 100;
         internal const long StuckTriggerReleasedMs = 1500;
         internal const long StuckTriggerNeverPulledMs = 4000;
+        internal const long ConfirmClearDelayMs = 120;
         internal const byte StuckTriggerReleaseThreshold = 12; // ~5% travel
 
         internal sealed class FlydigiSides
         {
             public readonly bool[] External = new bool[2];
             public readonly long[] OffSince = new long[2];
-            public readonly ulong[] LastBlockHash = new ulong[2];
+            public readonly byte[] LastEffectMode = new byte[2];
             public readonly long[] ReleasedSince = new long[2];
             public readonly bool[] WasPulled = new bool[2];
             public readonly bool[] WatchdogCleared = new bool[2];
+            public readonly long[] ConfirmClearAt = new long[2];
         }
 
         private readonly Dictionary<Guid, FlydigiSides> _flydigiSides = new();
@@ -218,14 +220,16 @@ namespace PadForge.Common.Input
                 sides.External[1] = false;
                 sides.OffSince[0] = 0;
                 sides.OffSince[1] = 0;
-                sides.LastBlockHash[0] = 0;
-                sides.LastBlockHash[1] = 0;
+                sides.LastEffectMode[0] = 0;
+                sides.LastEffectMode[1] = 0;
                 sides.ReleasedSince[0] = 0;
                 sides.ReleasedSince[1] = 0;
                 sides.WasPulled[0] = false;
                 sides.WasPulled[1] = false;
                 sides.WatchdogCleared[0] = false;
                 sides.WatchdogCleared[1] = false;
+                sides.ConfirmClearAt[0] = 0;
+                sides.ConfirmClearAt[1] = 0;
                 session.FlushCleanTeardown();
             }
 
@@ -291,21 +295,11 @@ namespace PadForge.Common.Input
             }
         }
 
-        internal static ulong HashTriggerBlock(ReadOnlySpan<byte> block)
-        {
-            ulong h = 14695981039346656037UL;
-            int len = Math.Min(block.Length, 11);
-            for (int i = 0; i < len; i++)
-            {
-                h ^= block[i];
-                h *= 1099511628211UL;
-            }
-            return h == 0 ? 1UL : h;
-        }
-
         /// <summary>
         /// Evaluates whether an active inbound trigger block has gone stale while the user's
         /// physical trigger is released (e.g., a game forgot to send 0x00 after bow release).
+        /// Tracks effect mode (inbound[0]) rather than raw parameter bytes so minor 1-byte
+        /// jitter while the finger is off the trigger never resets the release timer.
         /// Returns true when the watchdog has tripped and the side should be treated as idle.
         /// </summary>
         internal static bool EvaluateStuckTriggerWatchdog(FlydigiSides sides, int index,
@@ -315,17 +309,17 @@ namespace PadForge.Common.Input
             bool activeBlock = have && inbound.Length >= 11 && inbound[0] != 0x00 && inbound[0] != 0x05;
             if (!activeBlock)
             {
-                sides.LastBlockHash[index] = 0;
+                sides.LastEffectMode[index] = 0;
                 sides.ReleasedSince[index] = 0;
                 sides.WasPulled[index] = false;
                 sides.WatchdogCleared[index] = false;
                 return false;
             }
 
-            ulong hash = HashTriggerBlock(inbound);
-            if (hash != sides.LastBlockHash[index])
+            byte mode = inbound[0];
+            if (mode != sides.LastEffectMode[index])
             {
-                sides.LastBlockHash[index] = hash;
+                sides.LastEffectMode[index] = mode;
                 sides.ReleasedSince[index] = 0;
                 sides.WasPulled[index] = triggerPos > StuckTriggerReleaseThreshold;
                 sides.WatchdogCleared[index] = false;
@@ -336,9 +330,8 @@ namespace PadForge.Common.Input
             {
                 sides.WasPulled[index] = true;
                 sides.ReleasedSince[index] = 0;
-                // If the user pulls the trigger again after a stale watchdog clear, let the
-                // game's latched block re-engage only if the game updates it; otherwise keep
-                // cleared so a released bow doesn't snap back on accidental brush.
+                // Keep cleared if watchdog already tripped on this stale mode until the game
+                // sends an idle clear or switches to a different effect mode.
                 return sides.WatchdogCleared[index];
             }
 
@@ -371,6 +364,13 @@ namespace PadForge.Common.Input
             {
                 if (justTripped)
                 {
+                    sides.ConfirmClearAt[index] = nowMs + ConfirmClearDelayMs;
+                    session.Triggers?.ForceClear(side);
+                    return;
+                }
+                if (sides.ConfirmClearAt[index] != 0 && nowMs >= sides.ConfirmClearAt[index])
+                {
+                    sides.ConfirmClearAt[index] = 0;
                     session.Triggers?.ForceClear(side);
                     return;
                 }
@@ -386,6 +386,7 @@ namespace PadForge.Common.Input
             bool wasExternal = sides.External[index];
             if (FlydigiTakesInbound(sides.External, sides.OffSince, index, inbound, have, nowMs, out bool held))
             {
+                sides.ConfirmClearAt[index] = 0;
                 session.SetTriggerBlock(side, inbound, ours: false);
                 return;
             }
@@ -393,17 +394,27 @@ namespace PadForge.Common.Input
 
             if (audioAssistTrigger.HasValue && !audioAssistTrigger.Value.IsOff)
             {
+                sides.ConfirmClearAt[index] = 0;
                 session.SetDirectTriggerCommand(audioAssistTrigger.Value);
                 return;
             }
 
-            // Emit ONE explicit ForceClear on the exact transition from active -> idle so
-            // L2/R2 never get stuck, and use deduplicated Clear() while staying idle so we
-            // never flood the 2.4 GHz dongle or starve rumble.
+            // Emit ONE explicit ForceClear on active -> idle plus a 120 ms confirm ForceClear
+            // so a single dropped unacknowledged 2.4 GHz dongle packet can never leave L2/R2 stuck.
             if (wasExternal)
+            {
+                sides.ConfirmClearAt[index] = nowMs + ConfirmClearDelayMs;
                 session.Triggers?.ForceClear(side);
+            }
+            else if (sides.ConfirmClearAt[index] != 0 && nowMs >= sides.ConfirmClearAt[index])
+            {
+                sides.ConfirmClearAt[index] = 0;
+                session.Triggers?.ForceClear(side);
+            }
             else
+            {
                 session.Triggers?.Clear(side);
+            }
         }
 
         private static bool IsDesktopOrSelfExe(string exePath)

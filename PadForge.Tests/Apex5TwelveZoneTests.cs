@@ -127,30 +127,64 @@ namespace PadForge.Tests
                 Assert.False(tripped);
             }
 
-            // Released at t=11500 -> starts release timer, still not tripped at +1000 ms.
+            // Released at t=11500 -> starts release timer; minor parameter jitter at +1000 ms must NOT reset it.
             Assert.False(PadForge.Common.Input.UserEffectsDispatcher.EvaluateStuckTriggerWatchdog(
                 sides, index: 0, bowBlock, have: true, triggerPos: 0, nowMs: 11500, out bool t1));
             Assert.False(t1);
+            byte[] jitterBlock = (byte[])bowBlock.Clone();
+            jitterBlock[2] = 0x81;
             Assert.False(PadForge.Common.Input.UserEffectsDispatcher.EvaluateStuckTriggerWatchdog(
-                sides, index: 0, bowBlock, have: true, triggerPos: 0, nowMs: 12500, out bool t2));
+                sides, index: 0, jitterBlock, have: true, triggerPos: 0, nowMs: 12500, out bool t2));
             Assert.False(t2);
 
             // At +1500 ms (t=13000), watchdog trips once and ForceClears.
             Assert.True(PadForge.Common.Input.UserEffectsDispatcher.EvaluateStuckTriggerWatchdog(
-                sides, index: 0, bowBlock, have: true, triggerPos: 0, nowMs: 13000, out bool t3));
+                sides, index: 0, jitterBlock, have: true, triggerPos: 0, nowMs: 13000, out bool t3));
             Assert.True(t3);
 
-            // Subsequent ticks with the same stale block remain cleared without re-tripping.
+            // Subsequent ticks with the same stale mode remain cleared without re-tripping.
             Assert.True(PadForge.Common.Input.UserEffectsDispatcher.EvaluateStuckTriggerWatchdog(
                 sides, index: 0, bowBlock, have: true, triggerPos: 0, nowMs: 13500, out bool t4));
             Assert.False(t4);
 
-            // A new/updated trigger block from the game immediately re-engages.
-            byte[] newBowBlock = (byte[])bowBlock.Clone();
-            newBowBlock[2] = 0x90;
+            // A new effect mode from the game immediately re-engages.
+            byte[] newModeBlock = (byte[])bowBlock.Clone();
+            newModeBlock[0] = 0x26;
             Assert.False(PadForge.Common.Input.UserEffectsDispatcher.EvaluateStuckTriggerWatchdog(
-                sides, index: 0, newBowBlock, have: true, triggerPos: 0, nowMs: 14000, out bool t5));
+                sides, index: 0, newModeBlock, have: true, triggerPos: 0, nowMs: 14000, out bool t5));
             Assert.False(t5);
+        }
+
+        [Fact]
+        public void DefaultLayoutMatchesVerifiedApex5PhysicalLedOrder()
+        {
+            var def = Apex5RgbZoneMapping.CreateDefault();
+            Assert.Equal(1, def.ZoneToLedIndex[0]); // banner left -> LED 1
+            Assert.Equal(0, def.ZoneToLedIndex[1]); // banner right -> LED 0
+            for (int i = 2; i < 12; i++)
+                Assert.Equal(i, def.ZoneToLedIndex[i]); // lightbar left-to-right -> LEDs 2..11
+        }
+
+        [Fact]
+        public void SingleFrameRgbBlockSetsLoopEndZeroAndFitsInThreePackets()
+        {
+            var read = new byte[PadForge.Engine.Flydigi.FlydigiApexProtocol.Apex5RgbSize];
+            var colors = new int[12];
+            for (int i = 0; i < 12; i++)
+                colors[i] = ((i + 1) * 16 << 16) | (i * 8 << 8) | (255 - i * 10);
+
+            var block = PadForge.Engine.Flydigi.FlydigiApexProtocol.Apex5RgbBlock(
+                read, colors, brightness: 85, latched: true, singleFrame: true);
+
+            Assert.Equal(0, block[3]); // loop_start = 0
+            Assert.Equal(0, block[4]); // loop_end = 0 (single frame)
+            Assert.Equal(85, block[6]);
+            // Last byte of LED 11 is at offset 20 + 11*3 + 2 = 55 < 3*20 = 60 bytes.
+            Assert.Equal(56, PadForge.Engine.Flydigi.FlydigiApexProtocol.RgbHeader + 12 * 3);
+            Assert.True(PadForge.Engine.Flydigi.FlydigiApexProtocol.Apex5SingleFramePackets * PadForge.Engine.Flydigi.FlydigiApexProtocol.Apex5RgbPacket >= 56);
+            Assert.Equal((byte)(colors[11] >> 16), block[20 + 11 * 3]);
+            Assert.Equal((byte)(colors[11] >> 8), block[20 + 11 * 3 + 1]);
+            Assert.Equal((byte)colors[11], block[20 + 11 * 3 + 2]);
         }
     }
 }

@@ -251,6 +251,8 @@ namespace PadForge.Engine.Flydigi
         public const int Apex5RgbSize = 380;
         public const int Apex5RgbPacket = 20;
         public const int Apex5RgbPackets = 19;
+        /// <summary>Packets needed for header (20 B) + frame 0 (12 LEDs * 3 B = 36 B) = 56 B -> 3 packets.</summary>
+        public const int Apex5SingleFramePackets = 3;
         public const int Apex5Leds = 12;
         public const int Apex5Frames = 10;
         public const int RgbHeader = 20;
@@ -303,20 +305,21 @@ namespace PadForge.Engine.Flydigi
         /// is set, frames written do not appear. So a picture goes out
         /// latched, and its first packet goes out once more with the latch
         /// clear, which shows the whole picture at once.</para></summary>
-        public static byte[] Apex5RgbBlock(ReadOnlySpan<byte> read, ReadOnlySpan<int> rgb, byte brightness, bool latched)
+        public static byte[] Apex5RgbBlock(ReadOnlySpan<byte> read, ReadOnlySpan<int> rgb, byte brightness, bool latched, bool singleFrame = false)
         {
             var block = new byte[Apex5RgbSize];
             read.Slice(0, Math.Min(read.Length, Apex5RgbSize)).CopyTo(block);
             block[2] = (byte)(latched ? 1 : 0);
             block[3] = 0;
-            block[4] = Apex5Frames - 1;
+            block[4] = (byte)(singleFrame ? 0 : Apex5Frames - 1);
             block[5] = 1;
             block[6] = Math.Min(brightness, (byte)100);
             block[7] = Apex5Leds;
             block[8] = 4;
             block[9] = 0;
             block.AsSpan(10, 10).Fill(0xFF);
-            for (int frame = 0; frame < Apex5Frames; frame++)
+            int frameCount = singleFrame ? 1 : Apex5Frames;
+            for (int frame = 0; frame < frameCount; frame++)
             {
                 for (int led = 0; led < Apex5Leds; led++)
                 {

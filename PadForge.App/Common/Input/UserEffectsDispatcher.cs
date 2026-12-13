@@ -2370,10 +2370,22 @@ namespace PadForge.Common.Input
         private volatile IReadOnlyDictionary<Guid, bool> _peripheralKinds = EmptyPeripheralKinds;
         private static readonly IReadOnlyDictionary<Guid, bool> EmptyPeripheralKinds = new Dictionary<Guid, bool>();
 
+        private static bool AnyApexFluxHybridEnabled(DeviceSlotConfig cfg, IReadOnlyDictionary<Guid, DeviceSlotConfig> perDeviceCfgs)
+        {
+            if (cfg?.ApexFluxHybridEnabled == true) return true;
+            if (perDeviceCfgs != null)
+            {
+                foreach (var pair in perDeviceCfgs)
+                    if (pair.Value?.ApexFluxHybridEnabled == true) return true;
+            }
+            return false;
+        }
+
         private bool HasTimerDemand()
         {
             if (_disposed || _config == null) return false;
             var configs = SlotPerDeviceConfigsProvider?.Invoke(_padIndex);
+            if (AnyApexFluxHybridEnabled(_config, configs)) return true;
             if (configs != null && configs.Count > 0)
             {
                 var peripherals = _peripheralKinds;
@@ -3038,6 +3050,7 @@ namespace PadForge.Common.Input
             }
 
             bool outputNeedsDispatch = !_failedDeliveries.IsEmpty || _slotNeedsRumbleTimer
+                || AnyApexFluxHybridEnabled(cfg, perDeviceCfgs)
                 || AnyUsbRouteRetryDue(Environment.TickCount64)
                 || AudioPassthroughService.SlotWantsSpeakerPath(_padIndex)
                 // An armed DualShock 4 microphone lapses after about four
@@ -3436,6 +3449,11 @@ namespace PadForge.Common.Input
             // Screen Color's spread (#559) is the base mode's color light by
             // light, so whatever covers the base mode covers it too: a game's
             // lightbar, a game mod's color, a macro color, the overlay.
+            Common.Input.Peripherals.FlydigiApexLighting.Apex5HardwareBrightnessOverride =
+                devCfg.Apex5HardwareBrightnessOverride;
+            Common.Input.Peripherals.FlydigiApexLighting.Apex5FastSingleFrameRgb =
+                devCfg.LightbarMode == LightbarMode.ScreenColor && devCfg.Apex5Custom12ZoneEnabled;
+
             bool baseModeShows = fresh == null && devCfg.ComputeMacroOverrideIntensity() <= 0f && pulseIntensity <= 0f;
             var identifyFrame = ScreenColor.Apex5TwelveZoneSampler.TryGetIdentifyFrame(nowMs);
             if (identifyFrame != null)
@@ -3448,7 +3466,15 @@ namespace PadForge.Common.Input
             {
                 t_unsettled = true;
                 var z12 = ScreenColor.Apex5TwelveZoneSampler.FrameFor(devCfg, nowMs);
-                if (z12 != null) keys = z12;
+                if (z12 != null)
+                {
+                    // Layer Zone Colours (keys) on top of 12-zone screen mirroring instead of
+                    // discarding Zone Colours, so per-zone overrides / One Colour / Off still work.
+                    keys = keys == null || keys.IsEmpty
+                        ? z12
+                        : new Common.Input.Peripherals.KeyFrame(
+                            keys.Keys, keys.Groups, keys.Lights, keys.Background, under: z12, picture: keys.Picture);
+                }
             }
             else if (devCfg.LightbarMode == LightbarMode.ScreenColor && devCfg.ScreenColorSpread && baseModeShows)
             {
