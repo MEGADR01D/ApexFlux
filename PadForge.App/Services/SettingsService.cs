@@ -3826,6 +3826,7 @@ namespace PadForge.Services
                     cfg.ApexFluxMaxTriggerForcePercent = cfgData.ApexFluxMaxTriggerForcePercent;
                     cfg.ApexFluxGripGainPercent = cfgData.ApexFluxGripGainPercent;
                     cfg.ApexFluxTelemetryLogEnabled = cfgData.ApexFluxTelemetryLogEnabled;
+                    cfg.ApexFluxAudioAssistInDualSense = cfgData.ApexFluxAudioAssistInDualSense;
                     cfg.LightbarBatteryLowR  = cfgData.LightbarBatteryLowR;
                     cfg.LightbarBatteryLowG  = cfgData.LightbarBatteryLowG;
                     cfg.LightbarBatteryLowB  = cfgData.LightbarBatteryLowB;
@@ -5859,6 +5860,7 @@ namespace PadForge.Services
                 ApexFluxMaxTriggerForcePercent = cfg.ApexFluxMaxTriggerForcePercent,
                 ApexFluxGripGainPercent = cfg.ApexFluxGripGainPercent,
                 ApexFluxTelemetryLogEnabled = cfg.ApexFluxTelemetryLogEnabled,
+                ApexFluxAudioAssistInDualSense = cfg.ApexFluxAudioAssistInDualSense,
                 LightbarBatteryLowR  = cfg.LightbarBatteryLowR,
                 LightbarBatteryLowG  = cfg.LightbarBatteryLowG,
                 LightbarBatteryLowB  = cfg.LightbarBatteryLowB,

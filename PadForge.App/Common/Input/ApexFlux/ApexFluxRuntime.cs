@@ -103,7 +103,9 @@ namespace PadForge.Common.Input.ApexFlux
                 PreferGameRumble = true,
             });
 
-            bool wantAudio = decision.State == ApexFluxArbiterState.AudioFallback && foregroundPid != 0;
+            bool wantAudio = foregroundPid != 0 && (
+                decision.State == ApexFluxArbiterState.AudioFallback
+                || (decision.State == ApexFluxArbiterState.NativeDualSense && cfg.ApexFluxAudioAssistInDualSense));
             bool wantDryRun = cfg.ApexFluxTelemetryLogEnabled
                 && !decision.ShouldHoldSilent
                 && foregroundPid != 0;

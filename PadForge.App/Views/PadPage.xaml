@@ -8140,6 +8140,12 @@
                                                   IsChecked="{Binding DeviceConfig.ApexFluxManualMute, Mode=TwoWay}"/>
                                     </controls:SettingRow>
 
+                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
+                                        <TextBlock Text="Hybrid Audio Assist (Fill Quiet DualSense Gaps)" Style="{StaticResource EndsLabel}"/>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.ApexFluxAudioAssistInDualSense, Mode=TwoWay}"/>
+                                    </controls:SettingRow>
+
                                     <controls:SettingRow MinHeight="44">
                                         <TextBlock Text="Transient Sensitivity" Style="{StaticResource DzSubLabel}"/>
                                         <Slider Value="{Binding DeviceConfig.ApexFluxTransientSensitivity, Mode=TwoWay}"

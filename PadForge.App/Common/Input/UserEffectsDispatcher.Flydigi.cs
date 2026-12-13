@@ -108,7 +108,7 @@ namespace PadForge.Common.Input
             // Opt-in ApexFlux hybrid arbiter for Flydigi Apex 5.
             if (devCfg.ApexFluxHybridEnabled && session.Identity.Model == FlydigiApexModel.Apex5)
             {
-                return DriveApexFluxTriggers(ud, session, devCfg, left, right, haveLeft, haveRight, nowMs);
+                return DriveApexFluxTriggers(ud, session, sides, devCfg, left, right, haveLeft, haveRight, nowMs);
             }
 
             bool held = DriveFlydigiSide(session, sides, 1, FlydigiTriggerSide.Right, right, haveRight,
@@ -118,7 +118,7 @@ namespace PadForge.Common.Input
             return held;
         }
 
-        private bool DriveApexFluxTriggers(UserDevice ud, FlydigiApexSession session, DeviceSlotConfig devCfg,
+        private bool DriveApexFluxTriggers(UserDevice ud, FlydigiApexSession session, FlydigiSides sides, DeviceSlotConfig devCfg,
             ReadOnlySpan<byte> left, ReadOnlySpan<byte> right, bool haveLeft, bool haveRight, long nowMs)
         {
             if (!_apexFluxArbiters.TryGetValue(ud.InstanceGuid, out var arbiter))
@@ -197,12 +197,16 @@ namespace PadForge.Common.Input
                 }
 
                 case ApexFluxArbiterState.NativeDualSense:
-                    // Stream presence vs zero force: stay locked in NativeDualSense,
-                    // forwarding Off/Normal cleanly when commanded by the game.
-                    if (haveLeft)
-                        session.SetTriggerBlock(FlydigiTriggerSide.Left, left, ours: left[0] == 0x00 || left[0] == 0x05);
-                    if (haveRight)
-                        session.SetTriggerBlock(FlydigiTriggerSide.Right, right, ours: right[0] == 0x00 || right[0] == 0x05);
+                    // Stream presence vs zero force: stay locked in NativeDualSense.
+                    // Never clear immediately on interleaved 0x00 frames (games interleave 0x00
+                    // between live bow/weapon packets); hold for FlydigiOffHoldMs (100 ms), then
+                    // ForceClear so L2/R2 never get stuck after releasing a bow.
+                    // If Hybrid Audio Assist is enabled, fill quiet gaps on any trigger side
+                    // where the game's DualSense trigger is currently idle.
+                    DriveNativeDualSenseSide(session, sides, 0, FlydigiTriggerSide.Left, left, haveLeft, nowMs,
+                        devCfg.ApexFluxAudioAssistInDualSense ? audioLeftTrigger : null);
+                    DriveNativeDualSenseSide(session, sides, 1, FlydigiTriggerSide.Right, right, haveRight, nowMs,
+                        devCfg.ApexFluxAudioAssistInDualSense ? audioRightTrigger : null);
                     return true;
 
                 case ApexFluxArbiterState.DsHoldover:
@@ -219,6 +223,28 @@ namespace PadForge.Common.Input
                 default:
                     return false;
             }
+        }
+
+        private static void DriveNativeDualSenseSide(FlydigiApexSession session, FlydigiSides sides, int index,
+            FlydigiTriggerSide side, ReadOnlySpan<byte> inbound, bool have, long nowMs,
+            FlydigiTriggerCommand? audioAssistTrigger)
+        {
+            if (FlydigiTakesInbound(sides.External, sides.OffSince, index, inbound, have, nowMs, out bool held))
+            {
+                session.SetTriggerBlock(side, inbound, ours: false);
+                return;
+            }
+            if (held) return;
+
+            if (audioAssistTrigger.HasValue && !audioAssistTrigger.Value.IsOff)
+            {
+                session.SetDirectTriggerCommand(audioAssistTrigger.Value);
+                return;
+            }
+
+            // Explicit DualSense Off (0x05) or sustained 0x00 past hold window:
+            // ForceClear guarantees a clean General/Normal release with zero stuck L2/R2.
+            session.Triggers?.ForceClear(side);
         }
 
         private static bool IsDesktopOrSelfExe(string exePath)

@@ -1291,6 +1291,15 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _apexFluxTelemetryLogEnabled, value);
         }
 
+        private bool _apexFluxAudioAssistInDualSense;
+        /// <summary>Optional Hybrid Audio Assist: fills quiet gaps (e.g. melee attacks with no
+        /// DualSense trigger/rumble) using gated audio while native DualSense triggers are idle.</summary>
+        public bool ApexFluxAudioAssistInDualSense
+        {
+            get => _apexFluxAudioAssistInDualSense;
+            set => SetProperty(ref _apexFluxAudioAssistInDualSense, value);
+        }
+
         // Battery-mode endpoint colors. Defaults to red @ 0% → green @ 100%
         // matching the canonical "low fuel = red, full = green" convention.
         // The synthesizer linearly interpolates between Low and High using
@@ -2614,6 +2623,7 @@ namespace PadForge.ViewModels
         [XmlAttribute] public int ApexFluxMaxTriggerForcePercent { get; set; } = 85;
         [XmlAttribute] public int ApexFluxGripGainPercent { get; set; } = 75;
         [XmlAttribute] public bool ApexFluxTelemetryLogEnabled { get; set; } = false;
+        [XmlAttribute] public bool ApexFluxAudioAssistInDualSense { get; set; } = false;
         [XmlAttribute] public byte LightbarBatteryLowR  { get; set; } = 0xFF;
         [XmlAttribute] public byte LightbarBatteryLowG  { get; set; } = 0x00;
         [XmlAttribute] public byte LightbarBatteryLowB  { get; set; } = 0x00;
