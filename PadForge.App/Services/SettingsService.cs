@@ -3818,6 +3818,9 @@ namespace PadForge.Services
                     cfg.ScreenColorBrightness = cfgData.ScreenColorBrightness;
                     cfg.ScreenColorSmoothing = cfgData.ScreenColorSmoothing;
                     cfg.ScreenColorSpread = cfgData.ScreenColorSpread;
+                    cfg.ApexFluxHybridEnabled = cfgData.ApexFluxHybridEnabled;
+                    cfg.ApexFluxHoldoverMs = cfgData.ApexFluxHoldoverMs;
+                    cfg.ApexFluxManualMute = cfgData.ApexFluxManualMute;
                     cfg.LightbarBatteryLowR  = cfgData.LightbarBatteryLowR;
                     cfg.LightbarBatteryLowG  = cfgData.LightbarBatteryLowG;
                     cfg.LightbarBatteryLowB  = cfgData.LightbarBatteryLowB;
@@ -5843,6 +5846,9 @@ namespace PadForge.Services
                 ScreenColorBrightness = cfg.ScreenColorBrightness,
                 ScreenColorSmoothing = cfg.ScreenColorSmoothing,
                 ScreenColorSpread = cfg.ScreenColorSpread,
+                ApexFluxHybridEnabled = cfg.ApexFluxHybridEnabled,
+                ApexFluxHoldoverMs = cfg.ApexFluxHoldoverMs,
+                ApexFluxManualMute = cfg.ApexFluxManualMute,
                 LightbarBatteryLowR  = cfg.LightbarBatteryLowR,
                 LightbarBatteryLowG  = cfg.LightbarBatteryLowG,
                 LightbarBatteryLowB  = cfg.LightbarBatteryLowB,

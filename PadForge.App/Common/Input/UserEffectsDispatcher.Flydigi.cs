@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using PadForge.Common.Input.Flydigi;
+using PadForge.Engine.ApexFlux;
 using PadForge.Engine.Data;
 using PadForge.Engine.Flydigi;
+using PadForge.Services;
 using PadForge.ViewModels;
 
 namespace PadForge.Common.Input
@@ -40,6 +42,8 @@ namespace PadForge.Common.Input
         }
 
         private readonly Dictionary<Guid, FlydigiSides> _flydigiSides = new();
+        private readonly Dictionary<Guid, ApexFluxArbiter> _apexFluxArbiters = new();
+        private long _lastSpaceStationWarnMs;
 
         /// <summary>A Flydigi pad on this slot shows a game's, a mod's or
         /// a macro's effect, so the writer keeps running: the effect ends
@@ -100,11 +104,96 @@ namespace PadForge.Common.Input
             if (!_flydigiSides.TryGetValue(ud.InstanceGuid, out var sides))
                 _flydigiSides[ud.InstanceGuid] = sides = new FlydigiSides();
 
+            // Opt-in ApexFlux hybrid arbiter for Flydigi Apex 5.
+            if (devCfg.ApexFluxHybridEnabled && session.Identity.Model == FlydigiApexModel.Apex5)
+            {
+                return DriveApexFluxTriggers(ud, session, devCfg, left, right, haveLeft, haveRight, nowMs);
+            }
+
             bool held = DriveFlydigiSide(session, sides, 1, FlydigiTriggerSide.Right, right, haveRight,
                 impulseRight, rightLinger, steerVib, steerRes, devCfg, nowMs);
             held |= DriveFlydigiSide(session, sides, 0, FlydigiTriggerSide.Left, left, haveLeft,
                 impulseLeft, leftLinger, steerVib, steerRes, devCfg, nowMs);
             return held;
+        }
+
+        private bool DriveApexFluxTriggers(UserDevice ud, FlydigiApexSession session, DeviceSlotConfig devCfg,
+            ReadOnlySpan<byte> left, ReadOnlySpan<byte> right, bool haveLeft, bool haveRight, long nowMs)
+        {
+            if (!_apexFluxArbiters.TryGetValue(ud.InstanceGuid, out var arbiter))
+                _apexFluxArbiters[ud.InstanceGuid] = arbiter = new ApexFluxArbiter();
+
+            arbiter.UpdateConfig(new ApexFluxArbiterConfig(HoldoverGraceMs: devCfg.ApexFluxHoldoverMs));
+
+            string matchedProfile = ForegroundMonitorService.CurrentMatchedProfileId;
+            string fgExe = ForegroundMonitorService.CurrentForegroundExePath;
+            bool trackedRunning = !string.IsNullOrEmpty(matchedProfile);
+            bool trackedForeground = trackedRunning && ForegroundMonitorService.CurrentForegroundPid != 0;
+            bool hasStaticPreset = devCfg.LeftTriggerMode != AdaptiveTriggerMode.Off
+                || devCfg.RightTriggerMode != AdaptiveTriggerMode.Off;
+            bool vendorConflict = session.Failed && !string.IsNullOrEmpty(FlydigiServiceWatch.Running);
+
+            var input = new ApexFluxArbiterInput(
+                TrackedGameRunning: trackedRunning,
+                TrackedGameForeground: trackedForeground,
+                GameSessionKey: matchedProfile ?? fgExe,
+                ControllerConnected: !session.Failed,
+                ManualMute: devCfg.ApexFluxManualMute,
+                VendorConflictDetected: vendorConflict,
+                HasStaticPreset: hasStaticPreset,
+                DualSenseReportReceivedThisTick: haveLeft || haveRight,
+                DualSenseBridgeReconnected: false);
+
+            var decision = arbiter.Evaluate(in input, nowMs);
+
+            if (decision.PauseReason == ApexFluxPauseReason.VendorInterfaceConflict
+                && nowMs - _lastSpaceStationWarnMs > 10_000)
+            {
+                _lastSpaceStationWarnMs = nowMs;
+                PadForge.Engine.SdlDiagLog.WriteLine(
+                    $"APEXFLUX fail-closed: vendor HID conflict while Space Station is running ({FlydigiServiceWatch.Running}). Close Space Station / stop SpaceStationService.exe.");
+            }
+
+            if (decision.RequiresCleanTeardown)
+                session.FlushCleanTeardown();
+
+            switch (decision.State)
+            {
+                case ApexFluxArbiterState.PausedSuspended:
+                case ApexFluxArbiterState.IdlePassthrough:
+                    return false;
+
+                case ApexFluxArbiterState.StaticPreset:
+                {
+                    Span<byte> ownL = stackalloc byte[11];
+                    Span<byte> ownR = stackalloc byte[11];
+                    Ds5EffectSynthesizer.EncodeUserTrigger(devCfg, right: false, ownL);
+                    Ds5EffectSynthesizer.EncodeUserTrigger(devCfg, right: true, ownR);
+                    session.SetTriggerBlock(FlydigiTriggerSide.Left, ownL, ours: true);
+                    session.SetTriggerBlock(FlydigiTriggerSide.Right, ownR, ours: true);
+                    return false;
+                }
+
+                case ApexFluxArbiterState.NativeDualSense:
+                    // Stream presence vs zero force: stay locked in NativeDualSense,
+                    // forwarding Off/Normal cleanly when commanded by the game.
+                    if (haveLeft)
+                        session.SetTriggerBlock(FlydigiTriggerSide.Left, left, ours: left[0] == 0x00 || left[0] == 0x05);
+                    if (haveRight)
+                        session.SetTriggerBlock(FlydigiTriggerSide.Right, right, ours: right[0] == 0x00 || right[0] == 0x05);
+                    return true;
+
+                case ApexFluxArbiterState.DsHoldover:
+                    // Hold safe state during grace window to prevent flapping.
+                    return true;
+
+                case ApexFluxArbiterState.AudioFallback:
+                    // Phase 3 will wire gated audio-haptic trigger commands here.
+                    return false;
+
+                default:
+                    return false;
+            }
         }
 
         private static bool DriveFlydigiSide(FlydigiApexSession session, FlydigiSides sides, int index,

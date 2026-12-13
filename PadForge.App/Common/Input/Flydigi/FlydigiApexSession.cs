@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 using PadForge.Engine;
+using PadForge.Engine.ApexFlux;
 using PadForge.Engine.Flydigi;
 using Proto = PadForge.Engine.Flydigi.FlydigiApexProtocol;
 
@@ -344,7 +345,9 @@ namespace PadForge.Common.Input.Flydigi
         {
             public static readonly Policy ForApex4 = new(10, 0, true, true);
             public static readonly Policy ForApex5Receiver = new(10, 30, false, false);
-            public static readonly Policy ForApex5Wired = new(0, 0, false, false);
+            /// <summary>Wired USB relaxes dongle inter-packet waits (0 ms rumble holdoff)
+            /// while retaining a 4 ms software write cap to protect the trigger servos.</summary>
+            public static readonly Policy ForApex5Wired = new(ApexFluxArbiterConfig.DefaultWiredTriggerCapMs, 0, false, false);
         }
 
         private readonly Policy _policy;
@@ -374,6 +377,16 @@ namespace PadForge.Common.Input.Flydigi
                 if (command.Side == FlydigiTriggerSide.Left) _wantLeft = command;
                 else _wantRight = command;
                 Monitor.PulseAll(_queue);
+            }
+        }
+
+        /// <summary>True when a trigger command is currently queued for transmission.
+        /// Used by low-priority RGB lighting writes to yield so LEDs never starve triggers.</summary>
+        public bool HasPendingTriggerWrite
+        {
+            get
+            {
+                lock (_queue) return _wantLeft.HasValue || _wantRight.HasValue;
             }
         }
 
@@ -452,6 +465,27 @@ namespace PadForge.Common.Input.Flydigi
                 Triggers.Clear(FlydigiTriggerSide.Left);
                 Triggers.Clear(FlydigiTriggerSide.Right);
                 SetRumble(0, 0);
+                return;
+            }
+            lock (_stream) ClearStreamLocked();
+        }
+
+        /// <summary>Unconditionally flushes one explicit General (zero-force) trigger
+        /// packet per side and one zero-rumble packet through the single writer thread
+        /// on arbiter state transitions (Alt-Tab, idle, audio fallback entry).</summary>
+        public void FlushCleanTeardown()
+        {
+            if (_disposed || _failed) return;
+            if (Triggers != null)
+            {
+                Triggers.ForceClear(FlydigiTriggerSide.Left);
+                Triggers.ForceClear(FlydigiTriggerSide.Right);
+                lock (_queue)
+                {
+                    _wantRumble = (0, 0);
+                    _rumblePendingSince = Clock();
+                    Monitor.PulseAll(_queue);
+                }
                 return;
             }
             lock (_stream) ClearStreamLocked();

@@ -37,6 +37,19 @@ namespace PadForge.Services
         /// <summary>Profile id the last foreground exe matched, or null.</summary>
         public string LastMatchedProfileId => _lastMatchedProfileId;
 
+        /// <summary>Last foreground process ID observed across the process (0 if unknown).</summary>
+        public static uint CurrentForegroundPid => (uint)System.Threading.Volatile.Read(ref _sharedFgPid);
+
+        /// <summary>Last foreground executable path observed across the process.</summary>
+        public static string CurrentForegroundExePath => System.Threading.Volatile.Read(ref _sharedFgExePath);
+
+        /// <summary>Last matched profile ID observed by foreground monitoring, or null.</summary>
+        public static string CurrentMatchedProfileId => System.Threading.Volatile.Read(ref _sharedMatchedProfileId);
+
+        private static int _sharedFgPid;
+        private static string _sharedFgExePath;
+        private static string _sharedMatchedProfileId;
+
         /// <summary>The program in front now and the profile whose list
         /// names it, for the Profiles page's In front now line. The line
         /// reads for itself, once a second: <see cref="CheckForegroundWindow"/>
@@ -105,6 +118,7 @@ namespace PadForge.Services
             }
 
             // Only fire if the matched profile changed.
+            System.Threading.Volatile.Write(ref _sharedMatchedProfileId, matchedId);
             if (matchedId != _lastMatchedProfileId)
             {
                 _lastMatchedProfileId = matchedId;
@@ -181,6 +195,8 @@ namespace PadForge.Services
                 _lastFgHwnd = hwnd;
                 _lastFgPid = pid;
                 _lastFgPath = path;
+                System.Threading.Volatile.Write(ref _sharedFgPid, unchecked((int)pid));
+                System.Threading.Volatile.Write(ref _sharedFgExePath, path);
                 return path;
             }
             catch

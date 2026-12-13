@@ -196,6 +196,18 @@ namespace PadForge.Engine.Flydigi
             }
         }
 
+        /// <summary>Disarms and unconditionally emits one explicit General (Normal)
+        /// release frame for state-transition teardowns so stale resistance never sticks.</summary>
+        public void ForceClear(FlydigiTriggerSide side)
+        {
+            lock (_gate)
+            {
+                var s = Of(side);
+                s.Disarm();
+                SendLocked(s, FlydigiTriggerCommand.Off(side), dedupe: false);
+            }
+        }
+
         /// <summary>The triggers' positions, 0 to 255. A bow or a zone
         /// curve armed on a trigger follows them
         /// (updateTriggerPositions).</summary>

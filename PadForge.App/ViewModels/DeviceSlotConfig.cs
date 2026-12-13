@@ -1224,6 +1224,33 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _screenColorSpread, value);
         }
 
+        // ── ApexFlux Opt-In Hybrid Trigger/Haptic Arbiter (Apex 5) ────
+        private bool _apexFluxHybridEnabled;
+        /// <summary>Opt-in hybrid DualSense + audio-fallback arbiter for Flydigi Apex 5.</summary>
+        public bool ApexFluxHybridEnabled
+        {
+            get => _apexFluxHybridEnabled;
+            set => SetProperty(ref _apexFluxHybridEnabled, value);
+        }
+
+        private int _apexFluxHoldoverMs = (int)PadForge.Engine.ApexFlux.ApexFluxArbiterConfig.DefaultHoldoverGraceMs;
+        /// <summary>DualSense stream-drop holdover grace window in ms (1500–3000).</summary>
+        public int ApexFluxHoldoverMs
+        {
+            get => _apexFluxHoldoverMs;
+            set => SetProperty(ref _apexFluxHoldoverMs, Math.Clamp(value,
+                (int)PadForge.Engine.ApexFlux.ApexFluxArbiterConfig.MinHoldoverGraceMs,
+                (int)PadForge.Engine.ApexFlux.ApexFluxArbiterConfig.MaxHoldoverGraceMs));
+        }
+
+        private bool _apexFluxManualMute;
+        /// <summary>Manual mute override for ApexFlux (forces PAUSED_SUSPENDED + General teardown).</summary>
+        public bool ApexFluxManualMute
+        {
+            get => _apexFluxManualMute;
+            set => SetProperty(ref _apexFluxManualMute, value);
+        }
+
         // Battery-mode endpoint colors. Defaults to red @ 0% → green @ 100%
         // matching the canonical "low fuel = red, full = green" convention.
         // The synthesizer linearly interpolates between Low and High using
@@ -2539,6 +2566,9 @@ namespace PadForge.ViewModels
         [XmlAttribute] public int ScreenColorBrightness { get; set; } = 100;
         [XmlAttribute] public int ScreenColorSmoothing { get; set; } = 30;
         [XmlAttribute] public bool ScreenColorSpread { get; set; } = true;
+        [XmlAttribute] public bool ApexFluxHybridEnabled { get; set; } = false;
+        [XmlAttribute] public int ApexFluxHoldoverMs { get; set; } = (int)PadForge.Engine.ApexFlux.ApexFluxArbiterConfig.DefaultHoldoverGraceMs;
+        [XmlAttribute] public bool ApexFluxManualMute { get; set; } = false;
         [XmlAttribute] public byte LightbarBatteryLowR  { get; set; } = 0xFF;
         [XmlAttribute] public byte LightbarBatteryLowG  { get; set; } = 0x00;
         [XmlAttribute] public byte LightbarBatteryLowB  { get; set; } = 0x00;
