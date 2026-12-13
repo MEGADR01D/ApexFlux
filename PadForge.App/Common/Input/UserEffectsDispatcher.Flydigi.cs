@@ -227,7 +227,10 @@ namespace PadForge.Common.Input
             {
                 case ApexFluxArbiterState.PausedSuspended:
                 case ApexFluxArbiterState.IdlePassthrough:
-                    return false;
+                    // Keep the Flydigi dispatcher lane awake while ApexFluxHybridEnabled is ON
+                    // so Alt-Tabbing back into the game immediately clears ForceSilence and
+                    // resumes audio fallback without needing a bow/DualSense packet to wake it.
+                    return true;
 
                 case ApexFluxArbiterState.StaticPreset:
                 {
@@ -237,7 +240,7 @@ namespace PadForge.Common.Input
                     Ds5EffectSynthesizer.EncodeUserTrigger(devCfg, right: true, ownR);
                     session.SetTriggerBlock(FlydigiTriggerSide.Left, ownL, ours: true);
                     session.SetTriggerBlock(FlydigiTriggerSide.Right, ownR, ours: true);
-                    return false;
+                    return true;
                 }
 
                 case ApexFluxArbiterState.NativeDualSense:
@@ -262,10 +265,10 @@ namespace PadForge.Common.Input
                         session.SetDirectTriggerCommand(audioLeftTrigger.Value);
                     if (audioRightTrigger.HasValue)
                         session.SetDirectTriggerCommand(audioRightTrigger.Value);
-                    return false;
+                    return true;
 
                 default:
-                    return false;
+                    return true;
             }
         }
 

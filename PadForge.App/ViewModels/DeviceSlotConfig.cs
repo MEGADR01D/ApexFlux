@@ -1328,7 +1328,10 @@ namespace PadForge.ViewModels
             _identifyApex5Led ??= new RelayCommand<string>(param =>
             {
                 if (!string.IsNullOrEmpty(param) && int.TryParse(param, out int led))
+                {
                     PadForge.Common.Input.ScreenColor.Apex5TwelveZoneSampler.TriggerIdentifyLed(led, Environment.TickCount64);
+                    PadForge.Common.Input.UserEffectsDispatcher.RequestPeripheralRefreshAll(evenUnlit: true);
+                }
             });
         private RelayCommand<string> _identifyApex5Led;
 

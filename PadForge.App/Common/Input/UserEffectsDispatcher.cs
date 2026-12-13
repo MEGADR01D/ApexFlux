@@ -3439,6 +3439,7 @@ namespace PadForge.Common.Input
             bool baseModeShows = fresh == null && devCfg.ComputeMacroOverrideIntensity() <= 0f && pulseIntensity <= 0f;
             if (devCfg.LightbarMode == LightbarMode.ScreenColor && devCfg.Apex5Custom12ZoneEnabled && baseModeShows)
             {
+                t_unsettled = true;
                 var z12 = ScreenColor.Apex5TwelveZoneSampler.FrameFor(devCfg, nowMs);
                 if (z12 != null) keys = z12;
             }

@@ -158,7 +158,14 @@ namespace PadForge.Engine.ApexFlux
                     slowCoeff *= 0.65f;
                 _slowFloor += (combinedRms - _slowFloor) * slowCoeff;
 
-                float floor = MathF.Max(_slowFloor, _config.NoiseFloor);
+                // Sensitivity scales effective noise floor inversely so raising Transient Sensitivity
+                // in the UI allows quieter weapon hits to cross the gate (at default 2.5 => exact NoiseFloor).
+                float effectiveNoiseFloor = Math.Clamp(
+                    _config.NoiseFloor * (2.5f / _config.ClampedSensitivity),
+                    0.002f,
+                    0.05f);
+
+                float floor = MathF.Max(_slowFloor, effectiveNoiseFloor);
                 float ratio = _fastEnv / MathF.Max(floor, 1e-6f);
 
                 float openRatio = _config.ClampedOpenRatio;
@@ -167,7 +174,7 @@ namespace PadForge.Engine.ApexFlux
                 // Schmitt-trigger hysteresis + minimum hold window.
                 if (!_gateOpen)
                 {
-                    if (_fastEnv >= _config.NoiseFloor && ratio >= openRatio)
+                    if (_fastEnv >= effectiveNoiseFloor && ratio >= openRatio)
                     {
                         _gateOpen = true;
                         _gateHoldRemainingMs = _config.ClampedMinHoldMs;
@@ -175,7 +182,7 @@ namespace PadForge.Engine.ApexFlux
                 }
                 else
                 {
-                    if (_fastEnv >= _config.NoiseFloor && ratio >= openRatio)
+                    if (_fastEnv >= effectiveNoiseFloor && ratio >= openRatio)
                     {
                         // Refresh hold while transient remains clearly above open threshold.
                         _gateHoldRemainingMs = _config.ClampedMinHoldMs;
@@ -183,7 +190,7 @@ namespace PadForge.Engine.ApexFlux
                     else
                     {
                         _gateHoldRemainingMs = MathF.Max(0f, _gateHoldRemainingMs - blockMs);
-                        if (_gateHoldRemainingMs <= 0f && (ratio < closeRatio || _fastEnv < _config.NoiseFloor * 0.7f))
+                        if (_gateHoldRemainingMs <= 0f && (ratio < closeRatio || _fastEnv < effectiveNoiseFloor * 0.7f))
                         {
                             _gateOpen = false;
                         }
