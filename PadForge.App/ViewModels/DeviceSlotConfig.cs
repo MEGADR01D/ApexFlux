@@ -1300,6 +1300,127 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _apexFluxAudioAssistInDualSense, value);
         }
 
+        // ── Phase 5: Genre/Game Presets, Library Scanner, Multi-Pass Auto-Calibrate & Space Station Yield ──
+        private bool _apexFluxAutoMatchCuratedGames = true;
+        public bool ApexFluxAutoMatchCuratedGames
+        {
+            get => _apexFluxAutoMatchCuratedGames;
+            set => SetProperty(ref _apexFluxAutoMatchCuratedGames, value);
+        }
+
+        private bool _apexFluxYieldToSpaceStation;
+        public bool ApexFluxYieldToSpaceStation
+        {
+            get => _apexFluxYieldToSpaceStation;
+            set => SetProperty(ref _apexFluxYieldToSpaceStation, value);
+        }
+
+        private string _apexFluxSelectedPresetId = "genre:balanced";
+        public string ApexFluxSelectedPresetId
+        {
+            get => _apexFluxSelectedPresetId;
+            set => SetProperty(ref _apexFluxSelectedPresetId, string.IsNullOrWhiteSpace(value) ? "genre:balanced" : value);
+        }
+
+        public System.Collections.Generic.IReadOnlyList<PadForge.Engine.ApexFlux.ApexFluxPreset> ApexFluxPresetChoices
+            => PadForge.Engine.ApexFlux.ApexFluxPresets.All;
+
+        private string _apexFluxCustomLibraryFolders = string.Empty;
+        public string ApexFluxCustomLibraryFolders
+        {
+            get => _apexFluxCustomLibraryFolders;
+            set => SetProperty(ref _apexFluxCustomLibraryFolders, value ?? string.Empty);
+        }
+
+        private string _apexFluxLibraryScanSummary = "Click Scan Libraries to discover Steam, Epic, and custom-folder games.";
+        public string ApexFluxLibraryScanSummary
+        {
+            get => _apexFluxLibraryScanSummary;
+            private set => SetProperty(ref _apexFluxLibraryScanSummary, value);
+        }
+
+        public string ApexFluxCalibrationStatus => PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.StatusSummary;
+        public string ApexFluxCalibrationButtonText => PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsRecording
+            ? "Stop & Apply Pass"
+            : "Start Calibration Pass";
+
+        public void ApplyApexFluxPreset(PadForge.Engine.ApexFlux.ApexFluxPreset preset)
+        {
+            if (preset == null) return;
+            void DoApply()
+            {
+                ApexFluxSelectedPresetId = preset.Id;
+                ApexFluxTransientSensitivity = preset.TransientSensitivity;
+                ApexFluxPullDeadzonePercent = preset.PullDeadzonePercent;
+                ApexFluxMaxTriggerForcePercent = preset.MaxTriggerForcePercent;
+                ApexFluxGripGainPercent = preset.GripGainPercent;
+                ApexFluxHoldoverMs = preset.HoldoverMs;
+                ApexFluxAudioAssistInDualSense = preset.RecommendedAudioAssist;
+            }
+            var app = System.Windows.Application.Current;
+            if (app != null && !app.Dispatcher.CheckAccess())
+                app.Dispatcher.BeginInvoke(DoApply);
+            else
+                DoApply();
+        }
+
+        public RelayCommand ApplySelectedApexFluxPresetCommand =>
+            _applySelectedApexFluxPreset ??= new RelayCommand(() =>
+            {
+                var preset = PadForge.Engine.ApexFlux.ApexFluxPresets.FindById(ApexFluxSelectedPresetId);
+                if (preset != null) ApplyApexFluxPreset(preset);
+            });
+        private RelayCommand _applySelectedApexFluxPreset;
+
+        public RelayCommand ScanApexFluxLibrariesCommand =>
+            _scanApexFluxLibraries ??= new RelayCommand(() =>
+            {
+                var found = PadForge.Engine.ApexFlux.ApexFluxGameLibraryScanner.ScanAll(ApexFluxCustomLibraryFolders);
+                int curatedMatches = 0;
+                foreach (var g in found)
+                    if (!string.IsNullOrEmpty(g.MatchedPresetId)) curatedMatches++;
+                ApexFluxLibraryScanSummary = found.Count == 0
+                    ? "No games found in Steam/Epic/custom folders."
+                    : $"Found {found.Count} game{(found.Count == 1 ? "" : "s")} ({curatedMatches} matched curated presets).";
+            });
+        private RelayCommand _scanApexFluxLibraries;
+
+        private bool _calHooked;
+        private void HookCalibrationEvents()
+        {
+            if (_calHooked) return;
+            _calHooked = true;
+            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.StatusChanged += () =>
+            {
+                var app = System.Windows.Application.Current;
+                void Raise()
+                {
+                    OnPropertyChanged(nameof(ApexFluxCalibrationStatus));
+                    OnPropertyChanged(nameof(ApexFluxCalibrationButtonText));
+                }
+                if (app != null && !app.Dispatcher.CheckAccess())
+                    app.Dispatcher.BeginInvoke(Raise);
+                else
+                    Raise();
+            };
+        }
+
+        public RelayCommand ToggleApexFluxCalibrationCommand =>
+            _toggleApexFluxCalibration ??= new RelayCommand(() =>
+            {
+                HookCalibrationEvents();
+                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.TogglePass(this);
+            });
+        private RelayCommand _toggleApexFluxCalibration;
+
+        public RelayCommand ResetApexFluxCalibrationCommand =>
+            _resetApexFluxCalibration ??= new RelayCommand(() =>
+            {
+                HookCalibrationEvents();
+                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.Reset();
+            });
+        private RelayCommand _resetApexFluxCalibration;
+
         // ── Phase 4: Apex 5 12-Zone Custom Screen Mirroring RGB ──────
         private bool _apex5Custom12ZoneEnabled;
         /// <summary>Opt-in 12-zone custom screen mirroring sub-mode under Screen Color for Apex 5.</summary>
@@ -2676,6 +2797,10 @@ namespace PadForge.ViewModels
         [XmlAttribute] public int ApexFluxGripGainPercent { get; set; } = 75;
         [XmlAttribute] public bool ApexFluxTelemetryLogEnabled { get; set; } = false;
         [XmlAttribute] public bool ApexFluxAudioAssistInDualSense { get; set; } = false;
+        [XmlAttribute] public bool ApexFluxAutoMatchCuratedGames { get; set; } = true;
+        [XmlAttribute] public bool ApexFluxYieldToSpaceStation { get; set; } = false;
+        [XmlAttribute] public string ApexFluxSelectedPresetId { get; set; } = "genre:balanced";
+        [XmlAttribute] public string ApexFluxCustomLibraryFolders { get; set; } = string.Empty;
         [XmlAttribute] public bool Apex5Custom12ZoneEnabled { get; set; } = false;
         [XmlAttribute] public string Apex5Custom12ZoneLayout { get; set; } = string.Empty;
         [XmlAttribute] public int Apex5DockFastRetries { get; set; } = 12;

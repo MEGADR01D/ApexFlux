@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using PadForge.Engine.ApexFlux;
+using PadForge.ViewModels;
+using Xunit;
+
+namespace PadForge.Tests
+{
+    public sealed class ApexFluxPhase5Tests
+    {
+        [Fact]
+        public void CuratedGamePresetsMatchKnownExecutablesAndSetAudioAssistByDualSenseTier()
+        {
+            Assert.True(ApexFluxPresets.TryMatchExecutable(@"D:\Games\WWM\wwm.exe", out var wwm));
+            Assert.Equal("game:where-winds-meet", wwm.Id);
+            Assert.Equal(DualSenseSupportTier.Partial, wwm.DualSenseTier);
+            Assert.True(wwm.RecommendedAudioAssist);
+
+            Assert.True(ApexFluxPresets.TryMatchExecutable(@"C:\Games\Cyberpunk 2077\bin\x64\Cyberpunk2077.exe", out var cp77));
+            Assert.Equal(DualSenseSupportTier.Full, cp77.DualSenseTier);
+            Assert.False(cp77.RecommendedAudioAssist);
+
+            Assert.True(ApexFluxPresets.TryMatchExecutable(@"D:\SteamLibrary\steamapps\common\Silksong\Silksong.exe", out var silksong));
+            Assert.Equal(DualSenseSupportTier.None, silksong.DualSenseTier);
+            Assert.True(silksong.RecommendedAudioAssist);
+
+            Assert.True(ApexFluxPresets.TryMatchExecutable("PBZero-Win64-Shipping.exe", out var pb0));
+            Assert.Equal("game:phantom-blade-zero", pb0.Id);
+
+            Assert.False(ApexFluxPresets.TryMatchExecutable("notepad.exe", out _));
+        }
+
+        [Fact]
+        public void SteamVdfAndEpicManifestParsersExtractLibraryPathsAndLaunchExes()
+        {
+            const string vdf = @"
+""libraryfolders""
+{
+    ""0""
+    {
+        ""path""        ""C:\\Program Files (x86)\\Steam""
+    }
+    ""1""
+    {
+        ""path""        ""D:\\SteamLibrary""
+    }
+}";
+            var paths = ApexFluxGameLibraryScanner.ParseSteamLibraryPaths(vdf);
+            Assert.Equal(2, paths.Count);
+            Assert.Equal(@"C:\Program Files (x86)\Steam", paths[0]);
+            Assert.Equal(@"D:\SteamLibrary", paths[1]);
+
+            const string epicJson = @"{
+                ""DisplayName"": ""Cyberpunk 2077"",
+                ""InstallLocation"": ""D:\\EpicGames\\Cyberpunk2077"",
+                ""LaunchExecutable"": ""bin/x64/Cyberpunk2077.exe""
+            }";
+            Assert.True(ApexFluxGameLibraryScanner.TryParseEpicManifestJson(epicJson, out string name, out string exe));
+            Assert.Equal("Cyberpunk 2077", name);
+            Assert.EndsWith("Cyberpunk2077.exe", exe, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void CustomFolderScannerIgnoresUtilityExesAndMatchesCuratedGamePreset()
+        {
+            string tempRoot = Path.Combine(Path.GetTempPath(), "apexflux_scan_test_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string gameDir = Path.Combine(tempRoot, "WhereWindsMeet");
+                Directory.CreateDirectory(gameDir);
+                File.WriteAllBytes(Path.Combine(gameDir, "unins000.exe"), new byte[1024]);
+                File.WriteAllBytes(Path.Combine(gameDir, "UnityCrashHandler64.exe"), new byte[2048]);
+                File.WriteAllBytes(Path.Combine(gameDir, "wwm.exe"), new byte[512]);
+
+                var results = new List<DiscoveredGame>();
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                ApexFluxGameLibraryScanner.ScanCustomRootFolder(tempRoot, "GOG/Custom", results, seen);
+
+                Assert.Single(results);
+                Assert.Equal("game:where-winds-meet", results[0].MatchedPresetId);
+                Assert.EndsWith("wwm.exe", results[0].ExecutablePath, StringComparison.OrdinalIgnoreCase);
+            }
+            finally
+            {
+                try { Directory.Delete(tempRoot, recursive: true); } catch { }
+            }
+        }
+
+        [Fact]
+        public void AutoCalibratorAccumulatesMultiplePassesAndDifferentiatesQuietVsLoudMixes()
+        {
+            var quietCal = new ApexFluxAutoCalibrator();
+            quietCal.StartPass(1000);
+            for (int i = 0; i < 40; i++)
+            {
+                var frame = new AudioHapticDspFrame(
+                    TimestampMs: 1000 + i * 20,
+                    SubBassEnergy: 0.008f, MidBassEnergy: 0.012f,
+                    FastEnvelope: i % 5 == 0 ? 0.014f : 0.004f,
+                    SlowFloor: 0.004f,
+                    TransientRatio: i % 5 == 0 ? 2.2f : 1.0f,
+                    GateOpen: i % 5 == 0,
+                    GateGain: i % 5 == 0 ? 0.4f : 0f,
+                    MenuAttenuation: 1f,
+                    LeftGripTarget: 0f, RightGripTarget: 0f,
+                    TriggerTensionTarget: 0f, TriggerRattleTarget: 0f);
+                quietCal.RecordFrame(in frame);
+            }
+            var pass1 = quietCal.StopPass(2000);
+            Assert.True(pass1.HasEnoughData);
+            Assert.Equal(1, pass1.PassCount);
+
+            // Second incremental pass adds more frames rather than wiping Pass 1.
+            quietCal.StartPass(3000);
+            for (int i = 0; i < 30; i++)
+            {
+                var frame = new AudioHapticDspFrame(
+                    TimestampMs: 3000 + i * 20,
+                    SubBassEnergy: 0.01f, MidBassEnergy: 0.014f,
+                    FastEnvelope: i % 4 == 0 ? 0.016f : 0.005f,
+                    SlowFloor: 0.005f,
+                    TransientRatio: i % 4 == 0 ? 2.4f : 1.0f,
+                    GateOpen: i % 4 == 0,
+                    GateGain: i % 4 == 0 ? 0.5f : 0f,
+                    MenuAttenuation: 1f,
+                    LeftGripTarget: 0f, RightGripTarget: 0f,
+                    TriggerTensionTarget: 0f, TriggerRattleTarget: 0f);
+                quietCal.RecordFrame(in frame);
+            }
+            var pass2 = quietCal.StopPass(4000);
+            Assert.Equal(2, pass2.PassCount);
+            Assert.Equal(70, pass2.TotalFrames);
+            Assert.True(pass2.RecommendedSensitivity >= 4.0, $"Expected quiet combat sensitivity >= 4.0, got {pass2.RecommendedSensitivity}");
+            Assert.Equal(85, pass2.RecommendedGripGainPercent);
+
+            // Loud booming mix should recommend lower sensitivity and lower grip gain.
+            var loudCal = new ApexFluxAutoCalibrator();
+            loudCal.StartPass(1000);
+            for (int i = 0; i < 60; i++)
+            {
+                var frame = new AudioHapticDspFrame(
+                    TimestampMs: 1000 + i * 20,
+                    SubBassEnergy: 0.12f, MidBassEnergy: 0.09f,
+                    FastEnvelope: i % 4 == 0 ? 0.16f : 0.03f,
+                    SlowFloor: 0.03f,
+                    TransientRatio: i % 4 == 0 ? 3.8f : 1.0f,
+                    GateOpen: i % 4 == 0,
+                    GateGain: i % 4 == 0 ? 0.9f : 0f,
+                    MenuAttenuation: 1f,
+                    LeftGripTarget: 0f, RightGripTarget: 0f,
+                    TriggerTensionTarget: 0f, TriggerRattleTarget: 0f);
+                loudCal.RecordFrame(in frame);
+            }
+            var loudRes = loudCal.StopPass(2500);
+            Assert.True(loudRes.RecommendedSensitivity < pass2.RecommendedSensitivity);
+            Assert.Equal(65, loudRes.RecommendedGripGainPercent);
+
+            quietCal.Reset();
+            Assert.Equal(0, quietCal.PassCount);
+            Assert.Equal(0, quietCal.TotalFrames);
+        }
+
+        [Fact]
+        public void DeviceSlotConfigAppliesPresetParametersCleanly()
+        {
+            var cfg = new DeviceSlotConfig();
+            var wwm = ApexFluxPresets.FindById("game:where-winds-meet");
+            Assert.NotNull(wwm);
+
+            cfg.ApplyApexFluxPreset(wwm);
+
+            Assert.Equal("game:where-winds-meet", cfg.ApexFluxSelectedPresetId);
+            Assert.Equal(wwm.TransientSensitivity, cfg.ApexFluxTransientSensitivity);
+            Assert.Equal(wwm.PullDeadzonePercent, cfg.ApexFluxPullDeadzonePercent);
+            Assert.Equal(wwm.MaxTriggerForcePercent, cfg.ApexFluxMaxTriggerForcePercent);
+            Assert.Equal(wwm.GripGainPercent, cfg.ApexFluxGripGainPercent);
+            Assert.Equal(wwm.HoldoverMs, cfg.ApexFluxHoldoverMs);
+            Assert.Equal(wwm.RecommendedAudioAssist, cfg.ApexFluxAudioAssistInDualSense);
+        }
+    }
+}

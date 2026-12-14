@@ -106,7 +106,7 @@ namespace PadForge.Common.Input.ApexFlux
             bool wantAudio = foregroundPid != 0 && (
                 decision.State == ApexFluxArbiterState.AudioFallback
                 || (decision.State == ApexFluxArbiterState.NativeDualSense && cfg.ApexFluxAudioAssistInDualSense));
-            bool wantDryRun = cfg.ApexFluxTelemetryLogEnabled
+            bool wantDryRun = (cfg.ApexFluxTelemetryLogEnabled || ApexFluxCalibrationService.IsRecording)
                 && !decision.ShouldHoldSilent
                 && foregroundPid != 0;
 

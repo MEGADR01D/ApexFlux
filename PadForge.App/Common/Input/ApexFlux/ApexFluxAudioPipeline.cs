@@ -53,6 +53,7 @@ namespace PadForge.Common.Input.ApexFlux
             long nowMs = _clock();
             var frame = _dsp.ProcessInterleavedFloat(samples, channels, sampleRate, nowMs);
             _telemetry.Record(pid, in frame);
+            ApexFluxCalibrationService.RecordFrame(in frame);
         }
 
         public void Dispose()

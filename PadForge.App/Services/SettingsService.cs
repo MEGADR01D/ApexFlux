@@ -3827,6 +3827,11 @@ namespace PadForge.Services
                     cfg.ApexFluxGripGainPercent = cfgData.ApexFluxGripGainPercent;
                     cfg.ApexFluxTelemetryLogEnabled = cfgData.ApexFluxTelemetryLogEnabled;
                     cfg.ApexFluxAudioAssistInDualSense = cfgData.ApexFluxAudioAssistInDualSense;
+                    cfg.ApexFluxAutoMatchCuratedGames = cfgData.ApexFluxAutoMatchCuratedGames;
+                    cfg.ApexFluxYieldToSpaceStation = cfgData.ApexFluxYieldToSpaceStation;
+                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxSelectedPresetId))
+                        cfg.ApexFluxSelectedPresetId = cfgData.ApexFluxSelectedPresetId;
+                    cfg.ApexFluxCustomLibraryFolders = cfgData.ApexFluxCustomLibraryFolders ?? string.Empty;
                     cfg.Apex5Custom12ZoneEnabled = cfgData.Apex5Custom12ZoneEnabled;
                     if (!string.IsNullOrWhiteSpace(cfgData.Apex5Custom12ZoneLayout))
                         cfg.Apex5Custom12ZoneLayout = cfgData.Apex5Custom12ZoneLayout;
@@ -5865,6 +5870,10 @@ namespace PadForge.Services
                 ApexFluxGripGainPercent = cfg.ApexFluxGripGainPercent,
                 ApexFluxTelemetryLogEnabled = cfg.ApexFluxTelemetryLogEnabled,
                 ApexFluxAudioAssistInDualSense = cfg.ApexFluxAudioAssistInDualSense,
+                ApexFluxAutoMatchCuratedGames = cfg.ApexFluxAutoMatchCuratedGames,
+                ApexFluxYieldToSpaceStation = cfg.ApexFluxYieldToSpaceStation,
+                ApexFluxSelectedPresetId = cfg.ApexFluxSelectedPresetId,
+                ApexFluxCustomLibraryFolders = cfg.ApexFluxCustomLibraryFolders,
                 Apex5Custom12ZoneEnabled = cfg.Apex5Custom12ZoneEnabled,
                 Apex5Custom12ZoneLayout = cfg.Apex5Custom12ZoneLayout,
                 Apex5DockFastRetries = cfg.Apex5DockFastRetries,

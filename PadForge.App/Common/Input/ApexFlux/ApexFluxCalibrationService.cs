@@ -1,0 +1,159 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Threading;
+using PadForge.Engine.ApexFlux;
+using PadForge.ViewModels;
+using PadForge.Views;
+
+namespace PadForge.Common.Input.ApexFlux
+{
+    /// <summary>
+    /// Coordinates Phase 5 multi-pass incremental audio calibration, the click-through topmost
+    /// corner overlay, and the <c>Ctrl+Shift+F9</c> global toggle hotkey (zero hooks/injection).
+    /// </summary>
+    internal static class ApexFluxCalibrationService
+    {
+        private const int VK_CONTROL = 0x11;
+        private const int VK_SHIFT = 0x10;
+        private const int VK_F9 = 0x78;
+
+        [DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int vKey);
+
+        private static readonly ApexFluxAutoCalibrator s_calibrator = new();
+        private static readonly object s_uiGate = new();
+        private static ApexFluxCalibrationOverlay s_overlay;
+        private static DispatcherTimer s_timer;
+        private static DeviceSlotConfig s_activeConfig;
+        private static bool s_hotkeyWasDown;
+
+        public static event Action StatusChanged;
+
+        public static bool IsRecording => s_calibrator.IsRecording;
+
+        public static string StatusSummary => s_calibrator.ComputeRecommendation().Summary;
+
+        public static void RecordFrame(in AudioHapticDspFrame frame)
+        {
+            if (s_calibrator.IsRecording)
+                s_calibrator.RecordFrame(in frame);
+        }
+
+        public static void EnsureHotkeyMonitor(DeviceSlotConfig config)
+        {
+            if (config != null) s_activeConfig = config;
+            var app = Application.Current;
+            if (app == null) return;
+            app.Dispatcher.BeginInvoke(() =>
+            {
+                lock (s_uiGate)
+                {
+                    if (s_timer != null) return;
+                    s_timer = new DispatcherTimer(DispatcherPriority.Background, app.Dispatcher)
+                    {
+                        Interval = TimeSpan.FromMilliseconds(100),
+                    };
+                    s_timer.Tick += OnTimerTick;
+                    s_timer.Start();
+                }
+            });
+        }
+
+        public static void TogglePass(DeviceSlotConfig targetConfig)
+        {
+            if (targetConfig != null) s_activeConfig = targetConfig;
+            EnsureHotkeyMonitor(s_activeConfig);
+
+            long now = Environment.TickCount64;
+            if (!s_calibrator.IsRecording)
+            {
+                s_calibrator.StartPass(now);
+                ShowOverlay();
+            }
+            else
+            {
+                var result = s_calibrator.StopPass(now);
+                HideOverlay();
+                if (result.HasEnoughData && s_activeConfig != null)
+                {
+                    var cfg = s_activeConfig;
+                    var app = Application.Current;
+                    void Apply()
+                    {
+                        cfg.ApexFluxTransientSensitivity = result.RecommendedSensitivity;
+                        cfg.ApexFluxGripGainPercent = result.RecommendedGripGainPercent;
+                    }
+                    if (app != null && !app.Dispatcher.CheckAccess())
+                        app.Dispatcher.BeginInvoke(Apply);
+                    else
+                        Apply();
+                }
+            }
+            StatusChanged?.Invoke();
+        }
+
+        public static void Reset()
+        {
+            s_calibrator.Reset();
+            HideOverlay();
+            StatusChanged?.Invoke();
+        }
+
+        private static void OnTimerTick(object sender, EventArgs e)
+        {
+            bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+            bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+            bool f9 = (GetAsyncKeyState(VK_F9) & 0x8000) != 0;
+            bool down = ctrl && shift && f9;
+            if (down && !s_hotkeyWasDown)
+            {
+                s_hotkeyWasDown = true;
+                TogglePass(s_activeConfig);
+                return;
+            }
+            if (!down) s_hotkeyWasDown = false;
+
+            if (s_calibrator.IsRecording && s_overlay != null)
+            {
+                long elapsedMs = s_calibrator.ElapsedRecordingMs(Environment.TickCount64);
+                var rec = s_calibrator.ComputeRecommendation();
+                string sensPart = rec.HasEnoughData ? $" | Rec Sens: {rec.RecommendedSensitivity:F1}" : string.Empty;
+                s_overlay.UpdateStatus(
+                    $"● REC [Pass {rec.PassCount}]  {elapsedMs / 1000.0:F1}s | Peaks: {rec.PeakCount}{sensPart}",
+                    "Press Ctrl+Shift+F9 to Stop & Apply");
+                StatusChanged?.Invoke();
+            }
+        }
+
+        private static void ShowOverlay()
+        {
+            var app = Application.Current;
+            if (app == null) return;
+            app.Dispatcher.BeginInvoke(() =>
+            {
+                lock (s_uiGate)
+                {
+                    if (s_overlay == null)
+                        s_overlay = new ApexFluxCalibrationOverlay();
+                    s_overlay.UpdateStatus($"● REC [Pass {s_calibrator.PassCount}]  0.0s", "Press Ctrl+Shift+F9 to Stop & Apply");
+                    s_overlay.Show();
+                }
+            });
+        }
+
+        private static void HideOverlay()
+        {
+            var app = Application.Current;
+            if (app == null) return;
+            app.Dispatcher.BeginInvoke(() =>
+            {
+                lock (s_uiGate)
+                {
+                    if (s_overlay != null)
+                        s_overlay.Hide();
+                }
+            });
+        }
+    }
+}

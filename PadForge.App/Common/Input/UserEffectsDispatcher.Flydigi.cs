@@ -54,6 +54,8 @@ namespace PadForge.Common.Input
         private readonly Dictionary<Guid, FlydigiSides> _flydigiSides = new();
         private readonly Dictionary<Guid, ApexFluxArbiter> _apexFluxArbiters = new();
         private readonly Dictionary<Guid, uint> _pinnedGamePid = new();
+        private readonly Dictionary<Guid, string> _lastAutoMatchedExe = new();
+        private readonly Dictionary<Guid, bool> _yieldedToSpaceStation = new();
         private long _lastSpaceStationWarnMs;
 
         /// <summary>A Flydigi pad on this slot shows a game's, a mod's or
@@ -115,6 +117,20 @@ namespace PadForge.Common.Input
             if (!_flydigiSides.TryGetValue(ud.InstanceGuid, out var sides))
                 _flydigiSides[ud.InstanceGuid] = sides = new FlydigiSides();
 
+            // Opt-in per-game Yield to Space Station: cleanly release Apex 5 triggers/rumble
+            // so Flydigi Space Station can drive its official profile for this specific game.
+            if (devCfg.ApexFluxYieldToSpaceStation && session.Identity.Model == FlydigiApexModel.Apex5)
+            {
+                ApexFluxRuntime.ClearHybridState(ud.InstanceGuid);
+                if (!_yieldedToSpaceStation.TryGetValue(ud.InstanceGuid, out bool wasYielded) || !wasYielded)
+                {
+                    _yieldedToSpaceStation[ud.InstanceGuid] = true;
+                    session.FlushCleanTeardown();
+                }
+                return false;
+            }
+            _yieldedToSpaceStation[ud.InstanceGuid] = false;
+
             // Opt-in ApexFlux hybrid arbiter for Flydigi Apex 5.
             if (devCfg.ApexFluxHybridEnabled && session.Identity.Model == FlydigiApexModel.Apex5)
             {
@@ -143,6 +159,19 @@ namespace PadForge.Common.Input
             string fgExe = ForegroundMonitorService.CurrentForegroundExePath;
             uint fgPid = ForegroundMonitorService.CurrentForegroundPid;
             bool fgIsShellOrSelf = fgPid == 0 || IsDesktopOrSelfExe(fgExe);
+
+            // Phase 5: Auto-match foreground game .exe against curated DualSense support presets
+            // (runs once per foreground executable transition so user manual tweaks are preserved).
+            if (devCfg.ApexFluxAutoMatchCuratedGames && !fgIsShellOrSelf && !string.IsNullOrEmpty(fgExe))
+            {
+                if (!_lastAutoMatchedExe.TryGetValue(ud.InstanceGuid, out string prevExe)
+                    || !string.Equals(prevExe, fgExe, StringComparison.OrdinalIgnoreCase))
+                {
+                    _lastAutoMatchedExe[ud.InstanceGuid] = fgExe;
+                    if (ApexFluxPresets.TryMatchExecutable(fgExe, out var curated))
+                        devCfg.ApplyApexFluxPreset(curated);
+                }
+            }
 
             // Tracked game detection (zero hardcoded desktop app lists):
             // - When Auto-Profile Switching has configured profiles, the matched profile owns focus.

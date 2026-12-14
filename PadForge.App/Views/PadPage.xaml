@@ -8199,6 +8199,57 @@
                                         <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
                                                   IsChecked="{Binding DeviceConfig.ApexFluxTelemetryLogEnabled, Mode=TwoWay}"/>
                                     </controls:SettingRow>
+
+                                    <!-- Phase 5: Genre & Curated Game Presets, Multi-Pass Auto-Calibrate, Library Scanner & Space Station Yield -->
+                                    <Separator Margin="0,8,0,8" Opacity="0.25"/>
+
+                                    <controls:SettingRow Grow="True" MinHeight="44">
+                                        <TextBlock Text="Genre / Game Preset" Style="{StaticResource DzSubLabel}"/>
+                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxPresetChoices}"
+                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Id"
+                                                  SelectedValue="{Binding DeviceConfig.ApexFluxSelectedPresetId, Mode=TwoWay}"
+                                                  MinWidth="220" VerticalAlignment="Center"/>
+                                        <ui:Button Content="Apply Preset" Command="{Binding DeviceConfig.ApplySelectedApexFluxPresetCommand}"
+                                                   Margin="8,0,0,0" Padding="10,4"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
+                                        <TextBlock Text="Auto-Match Curated Games (DualSense Support DB)" Style="{StaticResource EndsLabel}"/>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.ApexFluxAutoMatchCuratedGames, Mode=TwoWay}"/>
+                                    </controls:SettingRow>
+
+                                    <StackPanel Margin="0,6,0,6">
+                                        <WrapPanel Margin="0,0,0,4">
+                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxCalibrationButtonText}"
+                                                       Command="{Binding DeviceConfig.ToggleApexFluxCalibrationCommand}"
+                                                       Margin="0,0,8,4" Padding="12,5"/>
+                                            <ui:Button Content="Reset Calibration Passes"
+                                                       Command="{Binding DeviceConfig.ResetApexFluxCalibrationCommand}"
+                                                       Margin="0,0,8,4" Padding="10,5"/>
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding DeviceConfig.ApexFluxCalibrationStatus}"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="Hotkey: Ctrl+Shift+F9 toggles recording in-game (click-through corner overlay, zero hooks). Run multiple passes to cover different weapons/abilities."
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+
+                                    <controls:SettingRow Grow="True" MinHeight="44">
+                                        <TextBlock Text="Custom Game Folders (;)" Style="{StaticResource DzSubLabel}"/>
+                                        <TextBox Text="{Binding DeviceConfig.ApexFluxCustomLibraryFolders, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 ToolTip="Optional semicolon-separated folders (e.g. D:\Games;E:\GOG Games) scanned alongside Steam and Epic."
+                                                 MinWidth="200"/>
+                                        <ui:Button Content="Scan Libraries" Command="{Binding DeviceConfig.ScanApexFluxLibrariesCommand}"
+                                                   Margin="8,0,0,0" Padding="10,4"/>
+                                    </controls:SettingRow>
+                                    <TextBlock Text="{Binding DeviceConfig.ApexFluxLibraryScanSummary}"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" Margin="0,0,0,6" TextWrapping="Wrap"/>
+
+                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
+                                        <TextBlock Text="Yield Apex 5 to Space Station (Use Official Profile)" Style="{StaticResource EndsLabel}"/>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.ApexFluxYieldToSpaceStation, Mode=TwoWay}"/>
+                                    </controls:SettingRow>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
