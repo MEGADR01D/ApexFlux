@@ -42,6 +42,16 @@ namespace PadForge.Engine.ApexFlux
             "unitycrashhandler", "crashreport", "crashhandler", "eac_", "easyanticheat",
             "battleye", "beclient", "beservice", "redist", "dotnet", "ndp", "physx",
             "directx", "openal", "uninstall", "updater", "patcher", "bootstrapper",
+            "vbsp", "vvis", "vrad", "hammer", "hlmv", "scarab", "lumafly",
+        };
+
+        private static readonly HashSet<string> s_ignoredFolderNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "content", "assets", "mods", "mod", "logs", "saves", "savegames",
+            "movies", "videos", "shaders", "shadercache", "localization", "locales",
+            "textures", "audio", "sound", "sounds", "music", "redist", "_commonredist",
+            "directx", "vcredist", "dotnet", "support", "crashpad", "sdk", "workshop",
+            "node_modules", "__pycache__", ".git",
         };
 
         private static readonly ConcurrentDictionary<string, DiscoveredGame> s_scannedByExe =
@@ -277,7 +287,7 @@ namespace PadForge.Engine.ApexFlux
             foreach (string sub in subDirs)
             {
                 string gameFolderName = Path.GetFileName(sub);
-                string exe = PickBestGameExecutable(sub, maxDepth: 2);
+                string exe = PickBestGameExecutable(sub, maxDepth: 6);
                 if (exe != null)
                     AddIfNew(gameFolderName, gameFolderName, exe, storeSource, rootFolder, results, seenExe);
             }
@@ -285,12 +295,15 @@ namespace PadForge.Engine.ApexFlux
 
         /// <summary>
         /// Selects the most likely main game executable inside <paramref name="gameDir"/>
-        /// (prefers curated preset hints first, then largest non-utility .exe within depth limit).
+        /// (walks up to <paramref name="maxDepth"/> skipping asset/mod/redist folders; prefers
+        /// curated preset hints first, then game-name-matching / root-level binaries, then largest .exe).
         /// </summary>
-        public static string PickBestGameExecutable(string gameDir, int maxDepth = 2)
+        public static string PickBestGameExecutable(string gameDir, int maxDepth = 6)
         {
             string bestExe = null;
-            long bestSize = -1;
+            long bestScore = -1;
+            string folderNorm = NormalizeAlphaNum(Path.GetFileName(
+                gameDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
 
             void Walk(string dir, int depth)
             {
@@ -306,35 +319,63 @@ namespace PadForge.Engine.ApexFlux
                     if (ApexFluxPresets.TryMatchExecutable(name, out _))
                     {
                         bestExe = f;
-                        bestSize = long.MaxValue;
+                        bestScore = long.MaxValue;
                         return;
                     }
 
                     try
                     {
                         long len = new FileInfo(f).Length;
-                        if (len > bestSize)
+                        long score = len;
+                        string exeNorm = NormalizeAlphaNum(Path.GetFileNameWithoutExtension(name));
+                        if (!string.IsNullOrEmpty(folderNorm) && !string.IsNullOrEmpty(exeNorm)
+                            && (exeNorm.Equals(folderNorm, StringComparison.Ordinal)
+                                || folderNorm.Contains(exeNorm, StringComparison.Ordinal)
+                                || exeNorm.Contains(folderNorm, StringComparison.Ordinal)))
                         {
-                            bestSize = len;
+                            score += 500_000_000L; // Strong preference for executable matching game folder name
+                        }
+                        if (depth == 0)
+                            score += 100_000_000L; // Prefer root-level game executable over nested helper tools
+
+                        if (score > bestScore)
+                        {
+                            bestScore = score;
                             bestExe = f;
                         }
                     }
                     catch { }
                 }
 
-                if (depth >= maxDepth || bestSize == long.MaxValue) return;
+                if (depth >= maxDepth || bestScore == long.MaxValue) return;
                 IEnumerable<string> subs;
                 try { subs = Directory.EnumerateDirectories(dir); }
                 catch { return; }
                 foreach (string s in subs)
                 {
+                    string subName = Path.GetFileName(s);
+                    if (s_ignoredFolderNames.Contains(subName)) continue;
                     Walk(s, depth + 1);
-                    if (bestSize == long.MaxValue) return;
+                    if (bestScore == long.MaxValue) return;
                 }
             }
 
             Walk(gameDir, 0);
             return bestExe;
+        }
+
+        private static string NormalizeAlphaNum(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return string.Empty;
+            Span<char> buf = stackalloc char[text.Length];
+            int n = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (char.IsLetterOrDigit(c))
+                    buf[n++] = char.ToLowerInvariant(c);
+            }
+            return new string(buf.Slice(0, n));
         }
 
         private static void AddIfNew(

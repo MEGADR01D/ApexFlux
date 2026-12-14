@@ -105,10 +105,10 @@ namespace PadForge.Tests
             string tempRoot = Path.Combine(Path.GetTempPath(), "apexflux_scan_test_" + Guid.NewGuid().ToString("N"));
             try
             {
-                string gameDir = Path.Combine(tempRoot, "WhereWindsMeet");
+                string gameDir = Path.Combine(tempRoot, "Where Winds Meet", "Engine", "Binaries", "Win64r");
                 Directory.CreateDirectory(gameDir);
-                File.WriteAllBytes(Path.Combine(gameDir, "unins000.exe"), new byte[1024]);
-                File.WriteAllBytes(Path.Combine(gameDir, "UnityCrashHandler64.exe"), new byte[2048]);
+                File.WriteAllBytes(Path.Combine(tempRoot, "Where Winds Meet", "unins000.exe"), new byte[1024]);
+                File.WriteAllBytes(Path.Combine(tempRoot, "Where Winds Meet", "UnityCrashHandler64.exe"), new byte[2048]);
                 File.WriteAllBytes(Path.Combine(gameDir, "wwm.exe"), new byte[512]);
 
                 var results = new List<DiscoveredGame>();
