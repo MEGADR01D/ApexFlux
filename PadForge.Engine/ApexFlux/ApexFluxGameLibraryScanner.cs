@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
 
 namespace PadForge.Engine.ApexFlux
 {
@@ -10,13 +12,15 @@ namespace PadForge.Engine.ApexFlux
         string DisplayName,
         string ExecutablePath,
         string StoreSource,
+        string LibraryFolder,
         string MatchedPresetId);
 
     /// <summary>
     /// Read-only multi-store &amp; custom-folder game executable scanner (Phase 5).
-    /// Supports Steam (<c>libraryfolders.vdf</c> + <c>appmanifest_*.acf</c>),
-    /// Epic Games Store (<c>Manifests/*.item</c>), and user-defined library folders
-    /// (GOG, Xbox, standalone installs). Never injects DLLs or reads process memory.
+    /// Supports Steam (Windows Registry <c>SteamPath</c> + <c>libraryfolders.vdf</c> +
+    /// <c>appmanifest_*.acf</c>), Epic Games Store (<c>Manifests/*.item</c>), and user-defined
+    /// library folders (GOG, Xbox, standalone installs). Uses 3-tier matching (store manifest
+    /// display name → folder name → executable filename) with zero memory hooks.
     /// </summary>
     public static class ApexFluxGameLibraryScanner
     {
@@ -40,8 +44,20 @@ namespace PadForge.Engine.ApexFlux
             "directx", "openal", "uninstall", "updater", "patcher", "bootstrapper",
         };
 
+        private static readonly ConcurrentDictionary<string, DiscoveredGame> s_scannedByExe =
+            new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Looks up a previously scanned game by its running executable path.</summary>
+        public static bool TryLookupScannedGame(string exePath, out DiscoveredGame game)
+        {
+            game = null;
+            if (string.IsNullOrWhiteSpace(exePath)) return false;
+            return s_scannedByExe.TryGetValue(exePath, out game);
+        }
+
         /// <summary>
-        /// Scans Steam, Epic Games Store, and optional semicolon-separated user folders.
+        /// Scans Steam, Epic Games Store, and optional semicolon-separated user folders,
+        /// refreshing the live runtime lookup cache.
         /// </summary>
         public static IReadOnlyList<DiscoveredGame> ScanAll(string customFoldersSemicolonSeparated = null)
         {
@@ -59,11 +75,16 @@ namespace PadForge.Engine.ApexFlux
                 foreach (string dir in dirs)
                 {
                     if (Directory.Exists(dir))
-                        ScanCustomRootFolder(dir, "Custom Folder", results, seenExe);
+                        ScanCustomRootFolder(dir, "User Libraries", results, seenExe);
                 }
             }
 
             results.Sort((a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase));
+
+            s_scannedByExe.Clear();
+            foreach (var g in results)
+                s_scannedByExe[g.ExecutablePath] = g;
+
             return results;
         }
 
@@ -83,10 +104,11 @@ namespace PadForge.Engine.ApexFlux
         }
 
         /// <summary>Parses a single Epic Games Launcher <c>.item</c> JSON manifest.</summary>
-        public static bool TryParseEpicManifestJson(string json, out string displayName, out string fullExePath)
+        public static bool TryParseEpicManifestJson(string json, out string displayName, out string fullExePath, out string installLocation)
         {
             displayName = null;
             fullExePath = null;
+            installLocation = null;
             if (string.IsNullOrWhiteSpace(json)) return false;
 
             try
@@ -105,7 +127,8 @@ namespace PadForge.Engine.ApexFlux
                     return false;
 
                 displayName = name.Trim();
-                fullExePath = Path.Combine(loc.Trim(), exe.Trim().Replace('/', Path.DirectorySeparatorChar));
+                installLocation = loc.Trim();
+                fullExePath = Path.Combine(installLocation, exe.Trim().Replace('/', Path.DirectorySeparatorChar));
                 return true;
             }
             catch
@@ -129,18 +152,40 @@ namespace PadForge.Engine.ApexFlux
             return false;
         }
 
+        private static IEnumerable<string> GetCandidateSteamVdfs()
+        {
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            // Registry lookup first: finds Steam installed on ANY custom drive/path.
+            TryAddRegistrySteamVdf(Registry.CurrentUser, @"Software\Valve\Steam", "SteamPath", set);
+            TryAddRegistrySteamVdf(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath", set);
+            TryAddRegistrySteamVdf(Registry.LocalMachine, @"SOFTWARE\Valve\Steam", "InstallPath", set);
+
+            set.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam", "steamapps", "libraryfolders.vdf"));
+            set.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Steam", "steamapps", "libraryfolders.vdf"));
+            set.Add(@"D:\Steam\steamapps\libraryfolders.vdf");
+            set.Add(@"D:\SteamLibrary\steamapps\libraryfolders.vdf");
+            return set;
+        }
+
+        private static void TryAddRegistrySteamVdf(RegistryKey hive, string subKey, string valueName, HashSet<string> set)
+        {
+            try
+            {
+                using var key = hive.OpenSubKey(subKey);
+                if (key?.GetValue(valueName) is string steamRoot && !string.IsNullOrWhiteSpace(steamRoot))
+                {
+                    string normalized = steamRoot.Replace('/', Path.DirectorySeparatorChar).Trim();
+                    set.Add(Path.Combine(normalized, "steamapps", "libraryfolders.vdf"));
+                }
+            }
+            catch { }
+        }
+
         private static void TryScanSteam(List<DiscoveredGame> results, HashSet<string> seenExe)
         {
-            var candidateVdfs = new[]
-            {
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam", "steamapps", "libraryfolders.vdf"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Steam", "steamapps", "libraryfolders.vdf"),
-                @"D:\Steam\steamapps\libraryfolders.vdf",
-                @"D:\SteamLibrary\steamapps\libraryfolders.vdf",
-            };
-
             var libraryRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string vdf in candidateVdfs)
+            foreach (string vdf in GetCandidateSteamVdfs())
             {
                 if (!File.Exists(vdf)) continue;
                 try
@@ -169,12 +214,13 @@ namespace PadForge.Engine.ApexFlux
                         if (!nameM.Success || !dirM.Success) continue;
 
                         string gameName = nameM.Groups[1].Value.Trim();
-                        string installDir = Path.Combine(steamApps, "common", dirM.Groups[1].Value.Trim());
+                        string installDirName = dirM.Groups[1].Value.Trim();
+                        string installDir = Path.Combine(steamApps, "common", installDirName);
                         if (!Directory.Exists(installDir)) continue;
 
                         string exe = PickBestGameExecutable(installDir);
                         if (exe != null)
-                            AddIfNew(gameName, exe, "Steam", results, seenExe);
+                            AddIfNew(gameName, installDirName, exe, "Steam", root, results, seenExe);
                     }
                     catch { }
                 }
@@ -196,10 +242,12 @@ namespace PadForge.Engine.ApexFlux
             {
                 try
                 {
-                    if (TryParseEpicManifestJson(File.ReadAllText(file), out string name, out string exe)
+                    if (TryParseEpicManifestJson(File.ReadAllText(file), out string name, out string exe, out string installLoc)
                         && File.Exists(exe))
                     {
-                        AddIfNew(name, exe, "Epic Games", results, seenExe);
+                        string parentFolder = Path.GetDirectoryName(installLoc) ?? installLoc;
+                        string folderName = Path.GetFileName(installLoc.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                        AddIfNew(name, folderName, exe, "Epic Games", parentFolder, results, seenExe);
                     }
                 }
                 catch { }
@@ -215,10 +263,12 @@ namespace PadForge.Engine.ApexFlux
         {
             if (string.IsNullOrWhiteSpace(rootFolder) || !Directory.Exists(rootFolder)) return;
 
-            // Check if rootFolder itself directly contains a game exe.
+            string rootLabel = Path.GetFileName(rootFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (string.IsNullOrEmpty(rootLabel)) rootLabel = rootFolder;
+
             string directExe = PickBestGameExecutable(rootFolder, maxDepth: 0);
             if (directExe != null)
-                AddIfNew(Path.GetFileName(rootFolder), directExe, storeSource, results, seenExe);
+                AddIfNew(rootLabel, rootLabel, directExe, storeSource, rootFolder, results, seenExe);
 
             IEnumerable<string> subDirs;
             try { subDirs = Directory.EnumerateDirectories(rootFolder); }
@@ -226,9 +276,10 @@ namespace PadForge.Engine.ApexFlux
 
             foreach (string sub in subDirs)
             {
+                string gameFolderName = Path.GetFileName(sub);
                 string exe = PickBestGameExecutable(sub, maxDepth: 2);
                 if (exe != null)
-                    AddIfNew(Path.GetFileName(sub), exe, storeSource, results, seenExe);
+                    AddIfNew(gameFolderName, gameFolderName, exe, storeSource, rootFolder, results, seenExe);
             }
         }
 
@@ -252,7 +303,6 @@ namespace PadForge.Engine.ApexFlux
                     string name = Path.GetFileName(f);
                     if (IsIgnoredUtilityExecutable(name)) continue;
 
-                    // Immediate match if it matches a curated game preset hint.
                     if (ApexFluxPresets.TryMatchExecutable(name, out _))
                     {
                         bestExe = f;
@@ -289,16 +339,18 @@ namespace PadForge.Engine.ApexFlux
 
         private static void AddIfNew(
             string displayName,
+            string folderName,
             string exePath,
             string storeSource,
+            string libraryFolder,
             List<DiscoveredGame> results,
             HashSet<string> seenExe)
         {
             if (string.IsNullOrWhiteSpace(exePath) || !seenExe.Add(exePath)) return;
-            string matchedPresetId = ApexFluxPresets.TryMatchExecutable(exePath, out var preset)
+            string matchedPresetId = ApexFluxPresets.TryMatchGame(displayName, folderName, exePath, out var preset)
                 ? preset.Id
                 : null;
-            results.Add(new DiscoveredGame(displayName, exePath, storeSource, matchedPresetId));
+            results.Add(new DiscoveredGame(displayName, exePath, storeSource, libraryFolder ?? string.Empty, matchedPresetId));
         }
     }
 }

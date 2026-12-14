@@ -24,7 +24,7 @@ namespace PadForge.Engine.ApexFlux
     /// <summary>
     /// Starter genre preset or curated game preset for the ApexFlux Hybrid Engine (Phase 5).
     /// Provides offline DualSense support metadata (auto-toggling Hybrid Audio Assist) and
-    /// read-only executable filename hints (zero memory hooks).
+    /// 3-tier matching hints (manifest title, folder name, executable filename — zero memory hooks).
     /// </summary>
     public sealed record ApexFluxPreset(
         string Id,
@@ -39,6 +39,7 @@ namespace PadForge.Engine.ApexFlux
         int GripGainPercent,
         int HoldoverMs,
         string[] ExecutableHints,
+        string[] TitleKeywords,
         string Notes);
 
     public static class ApexFluxPresets
@@ -47,22 +48,23 @@ namespace PadForge.Engine.ApexFlux
         {
             new ApexFluxPreset(
                 Id: "genre:balanced",
-                DisplayName: "Genre: Balanced (Default)",
+                DisplayName: "Balanced (Default)",
                 IsGenreStarter: true,
                 Genre: ApexFluxGenre.Balanced,
                 DualSenseTier: DualSenseSupportTier.Unknown,
-                RecommendedAudioAssist: false,
+                RecommendedAudioAssist: true,
                 TransientSensitivity: 3.0,
                 PullDeadzonePercent: 8,
                 MaxTriggerForcePercent: 85,
                 GripGainPercent: 75,
                 HoldoverMs: 2000,
                 ExecutableHints: Array.Empty<string>(),
-                Notes: "General-purpose starting point for most games."),
+                TitleKeywords: Array.Empty<string>(),
+                Notes: "General-purpose starting point with Hybrid Audio Assist enabled by default."),
 
             new ApexFluxPreset(
                 Id: "genre:action-rpg",
-                DisplayName: "Genre: Action RPG / Melee",
+                DisplayName: "Action RPG / Melee",
                 IsGenreStarter: true,
                 Genre: ApexFluxGenre.ActionRpgMelee,
                 DualSenseTier: DualSenseSupportTier.Partial,
@@ -73,11 +75,12 @@ namespace PadForge.Engine.ApexFlux
                 GripGainPercent: 80,
                 HoldoverMs: 2000,
                 ExecutableHints: Array.Empty<string>(),
+                TitleKeywords: new[] { "souls", "elden", "sekiro", "wukong", "lies of p", "nioh", "monster hunter", "devil may cry", "ninja gaiden", "god of war", "ghost of", "witcher", "dragon", "assassin" },
                 Notes: "Higher transient sensitivity to catch crisp light-weapon slashes, parries, and combos."),
 
             new ApexFluxPreset(
                 Id: "genre:fps",
-                DisplayName: "Genre: FPS / Shooter",
+                DisplayName: "FPS / Shooter",
                 IsGenreStarter: true,
                 Genre: ApexFluxGenre.FpsShooter,
                 DualSenseTier: DualSenseSupportTier.Unknown,
@@ -88,11 +91,12 @@ namespace PadForge.Engine.ApexFlux
                 GripGainPercent: 75,
                 HoldoverMs: 1800,
                 ExecutableHints: Array.Empty<string>(),
+                TitleKeywords: new[] { "doom", "halo", "call of duty", "battlefield", "borderlands", "metro", "bioshock", "wolfenstein", "far cry", "resident evil", "helldivers", "warframe", "destiny", "apex", "titanfall", "sniper" },
                 Notes: "Low pull deadzone for crisp semi-auto/recoil shots while rejecting background ambience."),
 
             new ApexFluxPreset(
                 Id: "genre:platformer-2d",
-                DisplayName: "Genre: 2D Platformer / Metroidvania",
+                DisplayName: "2D Platformer / Metroidvania",
                 IsGenreStarter: true,
                 Genre: ApexFluxGenre.Platformer2D,
                 DualSenseTier: DualSenseSupportTier.None,
@@ -103,11 +107,12 @@ namespace PadForge.Engine.ApexFlux
                 GripGainPercent: 65,
                 HoldoverMs: 1500,
                 ExecutableHints: Array.Empty<string>(),
+                TitleKeywords: new[] { "hollow knight", "ori and the", "celeste", "dead cells", "blasphemous", "nine sols", "metroid", "cuphead", "hades", "castlevania", "prince of persia" },
                 Notes: "Snappy light-hit rumble with gentler trigger force for fast dash/parry inputs."),
 
             new ApexFluxPreset(
                 Id: "genre:racing",
-                DisplayName: "Genre: Racing / Sim",
+                DisplayName: "Racing / Sim",
                 IsGenreStarter: true,
                 Genre: ApexFluxGenre.RacingSim,
                 DualSenseTier: DualSenseSupportTier.Unknown,
@@ -118,6 +123,7 @@ namespace PadForge.Engine.ApexFlux
                 GripGainPercent: 85,
                 HoldoverMs: 2200,
                 ExecutableHints: Array.Empty<string>(),
+                TitleKeywords: new[] { "forza", "f1 ", "assetto", "dirt", "rally", "gran turismo", "need for speed", "motorsport", "wreckfest", "beamng", "iracing", "grid" },
                 Notes: "Lower sensitivity so continuous engine drone stays calm while curbs, gear shifts, and impacts punch through."),
         };
 
@@ -136,6 +142,7 @@ namespace PadForge.Engine.ApexFlux
                 GripGainPercent: 75,
                 HoldoverMs: 2000,
                 ExecutableHints: new[] { "wwm.exe", "WhereWindsMeet.exe", "YYSLS.exe" },
+                TitleKeywords: new[] { "where winds meet", "yysls" },
                 Notes: "Native DualSense bow triggers + Hybrid Audio Assist fills quiet sword/melee gaps."),
 
             new ApexFluxPreset(
@@ -151,6 +158,7 @@ namespace PadForge.Engine.ApexFlux
                 GripGainPercent: 75,
                 HoldoverMs: 1800,
                 ExecutableHints: new[] { "Cyberpunk2077.exe" },
+                TitleKeywords: new[] { "cyberpunk 2077", "cyberpunk2077" },
                 Notes: "Strong native PC DualSense adaptive triggers; audio fallback stays dormant unless native goes silent."),
 
             new ApexFluxPreset(
@@ -166,6 +174,7 @@ namespace PadForge.Engine.ApexFlux
                 GripGainPercent: 80,
                 HoldoverMs: 2000,
                 ExecutableHints: new[] { "MonsterHunterWilds.exe", "MHWilds.exe" },
+                TitleKeywords: new[] { "monster hunter wilds", "monsterhunterwilds", "mhwilds" },
                 Notes: "Native DualSense support with optional Audio Assist for lighter weapon hits."),
 
             new ApexFluxPreset(
@@ -181,6 +190,7 @@ namespace PadForge.Engine.ApexFlux
                 GripGainPercent: 70,
                 HoldoverMs: 1500,
                 ExecutableHints: new[] { "Hollow Knight Silksong.exe", "Silksong.exe" },
+                TitleKeywords: new[] { "silksong" },
                 Notes: "Pure audio-gated haptics tuned for crisp needle strikes, parries, and boss slams."),
 
             new ApexFluxPreset(
@@ -196,6 +206,7 @@ namespace PadForge.Engine.ApexFlux
                 GripGainPercent: 80,
                 HoldoverMs: 2000,
                 ExecutableHints: new[] { "PhantomBladeZero.exe", "PBZero-Win64-Shipping.exe", "SGame-Win64-Shipping.exe" },
+                TitleKeywords: new[] { "phantom blade zero", "phantombladezero", "pbzero" },
                 Notes: "Fast kung-fu blade combos with Hybrid Audio Assist; also supports Yield to Space Station if desired."),
 
             new ApexFluxPreset(
@@ -211,6 +222,7 @@ namespace PadForge.Engine.ApexFlux
                 GripGainPercent: 80,
                 HoldoverMs: 2000,
                 ExecutableHints: new[] { "CrimsonDesert.exe", "CrimsonDesert64.exe" },
+                TitleKeywords: new[] { "crimson desert", "crimsondesert" },
                 Notes: "Heavy melee & archery hybrid tuned for open-world combat."),
 
             new ApexFluxPreset(
@@ -225,7 +237,8 @@ namespace PadForge.Engine.ApexFlux
                 MaxTriggerForcePercent: 95,
                 GripGainPercent: 75,
                 HoldoverMs: 1800,
-                ExecutableHints: new[] { "007FirstLight.exe", "Project007.exe" },
+                ExecutableHints: new[] { "007FirstLight.exe", "FirstLight.exe", "Project007.exe" },
+                TitleKeywords: new[] { "007 first light", "first light", "project 007", "007firstlight" },
                 Notes: "Action-espionage gunplay & gadgets with crisp trigger pull response."),
 
             new ApexFluxPreset(
@@ -241,6 +254,7 @@ namespace PadForge.Engine.ApexFlux
                 GripGainPercent: 80,
                 HoldoverMs: 2000,
                 ExecutableHints: new[] { "Onimusha.exe", "OnimushaWotS.exe" },
+                TitleKeywords: new[] { "onimusha" },
                 Notes: "High-sensitivity melee tuning for Issen counter-slashes and sword clashes."),
         };
 
@@ -275,8 +289,35 @@ namespace PadForge.Engine.ApexFlux
         }
 
         /// <summary>
-        /// Matches a foreground executable path or filename against curated game presets
-        /// (case-insensitive basename match, zero memory inspection).
+        /// 3-tier curated game matcher (zero memory hooks):
+        /// 1. Store manifest display name (highest accuracy even for generic Win64-Shipping binaries)
+        /// 2. Game install folder name
+        /// 3. Executable filename hints
+        /// </summary>
+        public static bool TryMatchGame(string displayName, string folderName, string exePathOrName, out ApexFluxPreset preset)
+        {
+            preset = null;
+
+            // Tier 1: Store app manifest DisplayName
+            if (TryMatchByTitle(displayName, out preset)) return true;
+
+            // Tier 2: Game folder name
+            if (TryMatchByTitle(folderName, out preset)) return true;
+
+            // Tier 3: Executable basename hints (and full path folder fallback)
+            if (TryMatchExecutable(exePathOrName, out preset)) return true;
+
+            if (!string.IsNullOrWhiteSpace(exePathOrName))
+            {
+                string dir = Path.GetDirectoryName(exePathOrName);
+                if (!string.IsNullOrEmpty(dir) && TryMatchByTitle(dir, out preset))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Matches a foreground executable path or filename against curated game presets.
         /// </summary>
         public static bool TryMatchExecutable(string exePathOrName, out ApexFluxPreset preset)
         {
@@ -291,6 +332,48 @@ namespace PadForge.Engine.ApexFlux
                 for (int h = 0; h < hints.Length; h++)
                 {
                     if (string.Equals(name, hints[h], StringComparison.OrdinalIgnoreCase))
+                    {
+                        preset = CuratedGames[i];
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Resolves the best fallback Genre Starter preset from a game's title/folder/exe,
+        /// defaulting to <see cref="ApexFluxGenre.Balanced"/> (with Hybrid Audio Assist ON).
+        /// </summary>
+        public static ApexFluxPreset InferGenrePreset(string displayName, string folderName, string exePathOrName)
+        {
+            string combined = $"{displayName} {folderName} {Path.GetFileNameWithoutExtension(exePathOrName ?? string.Empty)}".ToLowerInvariant();
+            if (!string.IsNullOrWhiteSpace(combined))
+            {
+                for (int i = 1; i < GenreStarters.Count; i++)
+                {
+                    var kw = GenreStarters[i].TitleKeywords;
+                    for (int k = 0; k < kw.Length; k++)
+                    {
+                        if (combined.Contains(kw[k], StringComparison.Ordinal))
+                            return GenreStarters[i];
+                    }
+                }
+            }
+            return ForGenre(ApexFluxGenre.Balanced);
+        }
+
+        private static bool TryMatchByTitle(string text, out ApexFluxPreset preset)
+        {
+            preset = null;
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            string norm = text.ToLowerInvariant().Replace('_', ' ').Replace('-', ' ');
+            for (int i = 0; i < CuratedGames.Count; i++)
+            {
+                var kw = CuratedGames[i].TitleKeywords;
+                for (int k = 0; k < kw.Length; k++)
+                {
+                    if (norm.Contains(kw[k], StringComparison.Ordinal))
                     {
                         preset = CuratedGames[i];
                         return true;

@@ -56,9 +56,47 @@ namespace PadForge.Tests
                 ""InstallLocation"": ""D:\\EpicGames\\Cyberpunk2077"",
                 ""LaunchExecutable"": ""bin/x64/Cyberpunk2077.exe""
             }";
-            Assert.True(ApexFluxGameLibraryScanner.TryParseEpicManifestJson(epicJson, out string name, out string exe));
+            Assert.True(ApexFluxGameLibraryScanner.TryParseEpicManifestJson(epicJson, out string name, out string exe, out string installLoc));
             Assert.Equal("Cyberpunk 2077", name);
+            Assert.Equal(@"D:\EpicGames\Cyberpunk2077", installLoc);
             Assert.EndsWith("Cyberpunk2077.exe", exe, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void ThreeTierMatchingMatchesGenericUnrealExeByManifestOrFolderAndBalancedDefaultsAudioAssistOn()
+        {
+            // Generic Unreal binary matched via Tier 1 (store manifest DisplayName)
+            Assert.True(ApexFluxPresets.TryMatchGame("007 First Light", "007FL", @"D:\SteamLibrary\common\007FL\Game-Win64-Shipping.exe", out var bond));
+            Assert.Equal("game:007-first-light", bond.Id);
+
+            // Matched via Tier 2 (folder name)
+            Assert.True(ApexFluxPresets.TryMatchGame(null, "Hollow Knight Silksong", @"E:\Games\Hollow Knight Silksong\game.exe", out var silk));
+            Assert.Equal("game:silksong", silk.Id);
+
+            // Genre inference + Balanced fallback with Hybrid Audio Assist ON by default
+            var racing = ApexFluxPresets.InferGenrePreset("Forza Horizon 5", "ForzaHorizon5", "ForzaHorizon5.exe");
+            Assert.Equal(ApexFluxGenre.RacingSim, racing.Genre);
+
+            var unknown = ApexFluxPresets.InferGenrePreset("My Indie Game", "MyIndie", "indie.exe");
+            Assert.Equal(ApexFluxGenre.Balanced, unknown.Genre);
+            Assert.True(unknown.RecommendedAudioAssist);
+        }
+
+        [Fact]
+        public void HotkeyParserDefaultsToCtrlShiftF12AndParsesCustomShortcuts()
+        {
+            var def = ApexFluxHotkeyParser.ParseOrDefault(null);
+            Assert.Equal("Ctrl+Shift+F12", def.DisplayText);
+            Assert.True(def.Ctrl && def.Shift && !def.Alt);
+            Assert.Equal(0x7B, def.VirtualKey);
+
+            var custom = ApexFluxHotkeyParser.ParseOrDefault("alt + f10");
+            Assert.Equal("Alt+F10", custom.DisplayText);
+            Assert.True(!custom.Ctrl && !custom.Shift && custom.Alt);
+            Assert.Equal(0x79, custom.VirtualKey);
+
+            var invalid = ApexFluxHotkeyParser.ParseOrDefault("not-a-key");
+            Assert.Equal("Ctrl+Shift+F12", invalid.DisplayText);
         }
 
         [Fact]

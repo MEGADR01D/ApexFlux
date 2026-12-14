@@ -8208,13 +8208,25 @@
                                         <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxPresetChoices}"
                                                   DisplayMemberPath="DisplayName" SelectedValuePath="Id"
                                                   SelectedValue="{Binding DeviceConfig.ApexFluxSelectedPresetId, Mode=TwoWay}"
-                                                  MinWidth="220" VerticalAlignment="Center"/>
+                                                  MinWidth="230" VerticalAlignment="Center">
+                                            <ComboBox.ItemContainerStyle>
+                                                <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                                    <Setter Property="IsEnabled" Value="{Binding IsSelectable}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                            <Setter Property="Opacity" Value="0.65"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ComboBox.ItemContainerStyle>
+                                        </ComboBox>
                                         <ui:Button Content="Apply Preset" Command="{Binding DeviceConfig.ApplySelectedApexFluxPresetCommand}"
                                                    Margin="8,0,0,0" Padding="10,4"/>
                                     </controls:SettingRow>
 
                                     <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
-                                        <TextBlock Text="Auto-Match Curated Games (DualSense Support DB)" Style="{StaticResource EndsLabel}"/>
+                                        <TextBlock Text="Auto-Apply Preset for Running Game (Custom → Game → Genre → Balanced)" Style="{StaticResource EndsLabel}"/>
                                         <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
                                                   IsChecked="{Binding DeviceConfig.ApexFluxAutoMatchCuratedGames, Mode=TwoWay}"/>
                                     </controls:SettingRow>
@@ -8228,22 +8240,68 @@
                                                        Command="{Binding DeviceConfig.ResetApexFluxCalibrationCommand}"
                                                        Margin="0,0,8,4" Padding="10,5"/>
                                         </WrapPanel>
+                                        <controls:SettingRow Grow="True" MinHeight="40">
+                                            <TextBlock Text="Calibration Shortcut" Style="{StaticResource DzSubLabel}"/>
+                                            <TextBox Text="{Binding DeviceConfig.ApexFluxCalibrationHotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="Custom global shortcut (e.g. Ctrl+Shift+F12, Alt+F10, Ctrl+Alt+C). Default: Ctrl+Shift+F12."
+                                                     MinWidth="150"/>
+                                            <ui:Button Command="{Binding DeviceConfig.ResetApexFluxCalibrationHotkeyCommand}"
+                                                       Style="{StaticResource ResetButton}"
+                                                       ToolTip="Reset shortcut to default (Ctrl+Shift+F12)"/>
+                                        </controls:SettingRow>
                                         <TextBlock Text="{Binding DeviceConfig.ApexFluxCalibrationStatus}"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap"/>
-                                        <TextBlock Text="Hotkey: Ctrl+Shift+F9 toggles recording in-game (click-through corner overlay, zero hooks). Run multiple passes to cover different weapons/abilities."
+                                        <TextBlock Text="Click-through corner overlay (zero hooks) + tactile confirmation (750 ms Start pulse, 2x 400 ms Stop double-tap). Run multiple passes for different weapons/abilities."
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
 
-                                    <controls:SettingRow Grow="True" MinHeight="44">
-                                        <TextBlock Text="Custom Game Folders (;)" Style="{StaticResource DzSubLabel}"/>
-                                        <TextBox Text="{Binding DeviceConfig.ApexFluxCustomLibraryFolders, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                 ToolTip="Optional semicolon-separated folders (e.g. D:\Games;E:\GOG Games) scanned alongside Steam and Epic."
-                                                 MinWidth="200"/>
-                                        <ui:Button Content="Scan Libraries" Command="{Binding DeviceConfig.ScanApexFluxLibrariesCommand}"
-                                                   Margin="8,0,0,0" Padding="10,4"/>
-                                    </controls:SettingRow>
-                                    <TextBlock Text="{Binding DeviceConfig.ApexFluxLibraryScanSummary}"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <StackPanel Margin="0,4,0,6">
+                                        <WrapPanel Margin="0,0,0,6">
+                                            <ui:Button Content="Add Folders…" Command="{Binding DeviceConfig.AddApexFluxLibraryFoldersCommand}"
+                                                       ToolTip="Select one or more custom game library folders (GOG, Xbox, standalone)."
+                                                       Margin="0,0,8,4" Padding="12,5"/>
+                                            <ui:Button Content="Scan Libraries" Command="{Binding DeviceConfig.ScanApexFluxLibrariesCommand}"
+                                                       ToolTip="Rescan Steam, Epic Games, and User Libraries (also auto-scans on app launch)."
+                                                       Margin="0,0,8,4" Padding="10,5"/>
+                                            <ui:Button Content="Clear User Folders" Command="{Binding DeviceConfig.ClearApexFluxUserFoldersCommand}"
+                                                       ToolTip="Remove manually added user library folders."
+                                                       Margin="0,0,8,4" Padding="10,5"/>
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding DeviceConfig.ApexFluxLibraryScanSummary}"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" Margin="0,0,0,6" TextWrapping="Wrap"/>
+
+                                        <!-- Expandable/Retractable Store & Library Tree -->
+                                        <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxLibraryStores}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Expander Header="{Binding StoreHeader}" IsExpanded="False" Margin="0,0,0,4">
+                                                        <ItemsControl ItemsSource="{Binding Folders}" Margin="12,4,0,4">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Expander Header="{Binding FolderHeader}" IsExpanded="False" Margin="0,0,0,3">
+                                                                        <ItemsControl ItemsSource="{Binding Games}" Margin="14,2,0,4">
+                                                                            <ItemsControl.ItemTemplate>
+                                                                                <DataTemplate>
+                                                                                    <TextBlock FontSize="11.5" Margin="0,1,0,1" TextTrimming="CharacterEllipsis"
+                                                                                               ToolTip="{Binding ExecutablePath}">
+                                                                                        <Run Text="{Binding DisplayName, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                                                        <Run Text=" (" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                                                        <Run Text="{Binding ExecutableName, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                                                        <Run Text=")" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                                                        <Run Text="{Binding PresetBadge, Mode=OneWay}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                                                    </TextBlock>
+                                                                                </DataTemplate>
+                                                                            </ItemsControl.ItemTemplate>
+                                                                        </ItemsControl>
+                                                                    </Expander>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </Expander>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
 
                                     <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
                                         <TextBlock Text="Yield Apex 5 to Space Station (Use Official Profile)" Style="{StaticResource EndsLabel}"/>

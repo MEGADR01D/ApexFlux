@@ -10,13 +10,14 @@ namespace PadForge.Common.Input.ApexFlux
 {
     /// <summary>
     /// Coordinates Phase 5 multi-pass incremental audio calibration, the click-through topmost
-    /// corner overlay, and the <c>Ctrl+Shift+F9</c> global toggle hotkey (zero hooks/injection).
+    /// corner overlay, the user-customisable global toggle hotkey (default <c>Ctrl+Shift+F12</c>),
+    /// and tactile grip-rumble confirmation pulses (750 ms start, 2x 400 ms stop).
     /// </summary>
     internal static class ApexFluxCalibrationService
     {
         private const int VK_CONTROL = 0x11;
         private const int VK_SHIFT = 0x10;
-        private const int VK_F9 = 0x78;
+        private const int VK_MENU = 0x12; // Alt
 
         [DllImport("user32.dll")]
         private static extern short GetAsyncKeyState(int vKey);
@@ -26,6 +27,7 @@ namespace PadForge.Common.Input.ApexFlux
         private static ApexFluxCalibrationOverlay s_overlay;
         private static DispatcherTimer s_timer;
         private static DeviceSlotConfig s_activeConfig;
+        private static ApexFluxHotkey s_hotkey = ApexFluxHotkeyParser.Default;
         private static bool s_hotkeyWasDown;
 
         public static event Action StatusChanged;
@@ -33,6 +35,14 @@ namespace PadForge.Common.Input.ApexFlux
         public static bool IsRecording => s_calibrator.IsRecording;
 
         public static string StatusSummary => s_calibrator.ComputeRecommendation().Summary;
+
+        public static string CurrentHotkeyDisplay => s_hotkey.DisplayText;
+
+        public static void SetHotkey(string hotkeyText)
+        {
+            s_hotkey = ApexFluxHotkeyParser.ParseOrDefault(hotkeyText);
+            StatusChanged?.Invoke();
+        }
 
         public static void RecordFrame(in AudioHapticDspFrame frame)
         {
@@ -42,7 +52,11 @@ namespace PadForge.Common.Input.ApexFlux
 
         public static void EnsureHotkeyMonitor(DeviceSlotConfig config)
         {
-            if (config != null) s_activeConfig = config;
+            if (config != null)
+            {
+                s_activeConfig = config;
+                s_hotkey = ApexFluxHotkeyParser.ParseOrDefault(config.ApexFluxCalibrationHotkey);
+            }
             var app = Application.Current;
             if (app == null) return;
             app.Dispatcher.BeginInvoke(() =>
@@ -62,18 +76,24 @@ namespace PadForge.Common.Input.ApexFlux
 
         public static void TogglePass(DeviceSlotConfig targetConfig)
         {
-            if (targetConfig != null) s_activeConfig = targetConfig;
+            if (targetConfig != null)
+            {
+                s_activeConfig = targetConfig;
+                s_hotkey = ApexFluxHotkeyParser.ParseOrDefault(targetConfig.ApexFluxCalibrationHotkey);
+            }
             EnsureHotkeyMonitor(s_activeConfig);
 
             long now = Environment.TickCount64;
             if (!s_calibrator.IsRecording)
             {
                 s_calibrator.StartPass(now);
+                ApexFluxRuntime.TriggerCalibrationPulse(isStop: false, now);
                 ShowOverlay();
             }
             else
             {
                 var result = s_calibrator.StopPass(now);
+                ApexFluxRuntime.TriggerCalibrationPulse(isStop: true, now);
                 HideOverlay();
                 if (result.HasEnoughData && s_activeConfig != null)
                 {
@@ -102,10 +122,12 @@ namespace PadForge.Common.Input.ApexFlux
 
         private static void OnTimerTick(object sender, EventArgs e)
         {
-            bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-            bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-            bool f9 = (GetAsyncKeyState(VK_F9) & 0x8000) != 0;
-            bool down = ctrl && shift && f9;
+            var hk = s_hotkey;
+            bool ctrlOk = !hk.Ctrl || (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+            bool shiftOk = !hk.Shift || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+            bool altOk = !hk.Alt || (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+            bool keyOk = (GetAsyncKeyState(hk.VirtualKey) & 0x8000) != 0;
+            bool down = ctrlOk && shiftOk && altOk && keyOk;
             if (down && !s_hotkeyWasDown)
             {
                 s_hotkeyWasDown = true;
@@ -121,7 +143,7 @@ namespace PadForge.Common.Input.ApexFlux
                 string sensPart = rec.HasEnoughData ? $" | Rec Sens: {rec.RecommendedSensitivity:F1}" : string.Empty;
                 s_overlay.UpdateStatus(
                     $"● REC [Pass {rec.PassCount}]  {elapsedMs / 1000.0:F1}s | Peaks: {rec.PeakCount}{sensPart}",
-                    "Press Ctrl+Shift+F9 to Stop & Apply");
+                    $"Press {hk.DisplayText} to Stop & Apply");
                 StatusChanged?.Invoke();
             }
         }
@@ -136,7 +158,9 @@ namespace PadForge.Common.Input.ApexFlux
                 {
                     if (s_overlay == null)
                         s_overlay = new ApexFluxCalibrationOverlay();
-                    s_overlay.UpdateStatus($"● REC [Pass {s_calibrator.PassCount}]  0.0s", "Press Ctrl+Shift+F9 to Stop & Apply");
+                    s_overlay.UpdateStatus(
+                        $"● REC [Pass {s_calibrator.PassCount}]  0.0s",
+                        $"Press {s_hotkey.DisplayText} to Stop & Apply");
                     s_overlay.Show();
                 }
             });

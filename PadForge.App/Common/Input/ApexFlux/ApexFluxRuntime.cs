@@ -30,6 +30,36 @@ namespace PadForge.Common.Input.ApexFlux
 
         private static readonly ConcurrentDictionary<Guid, DeviceRuntime> s_devices = new();
 
+        // Tactile calibration confirmation pulse state (750 ms Start pulse; 2x 400 ms Stop double-tap with 200 ms gap).
+        private static long s_calPulseStartMs;
+        private static int s_calPulseMode; // 0 = none, 1 = start (750 ms), 2 = stop (400 ms on, 200 ms off, 400 ms on)
+
+        internal static void TriggerCalibrationPulse(bool isStop, long nowMs)
+        {
+            System.Threading.Volatile.Write(ref s_calPulseStartMs, nowMs);
+            System.Threading.Volatile.Write(ref s_calPulseMode, isStop ? 2 : 1);
+        }
+
+        private static bool TryGetCalibrationPulse(long nowMs, out byte low, out byte high)
+        {
+            int mode = System.Threading.Volatile.Read(ref s_calPulseMode);
+            if (mode == 0) { low = 0; high = 0; return false; }
+
+            long elapsed = nowMs - System.Threading.Volatile.Read(ref s_calPulseStartMs);
+            if (mode == 1)
+            {
+                if (elapsed >= 0 && elapsed < 750) { low = 150; high = 120; return true; }
+                System.Threading.Volatile.Write(ref s_calPulseMode, 0);
+                low = 0; high = 0; return false;
+            }
+            // mode == 2: 0..400 ms ON, 400..600 ms OFF, 600..1000 ms ON
+            if (elapsed >= 0 && elapsed < 400) { low = 150; high = 120; return true; }
+            if (elapsed >= 400 && elapsed < 600) { low = 0; high = 0; return true; }
+            if (elapsed >= 600 && elapsed < 1000) { low = 150; high = 120; return true; }
+            System.Threading.Volatile.Write(ref s_calPulseMode, 0);
+            low = 0; high = 0; return false;
+        }
+
         /// <summary>
         /// Called on the input poll thread for candidate Flydigi Apex pads.
         /// Captures latest trigger travel (0-255) and detects active stick/trigger gameplay
@@ -143,6 +173,14 @@ namespace PadForge.Common.Input.ApexFlux
         {
             outLow = gameLow;
             outHigh = gameHigh;
+
+            if (TryGetCalibrationPulse(Environment.TickCount64, out byte pulseLow, out byte pulseHigh))
+            {
+                outLow = pulseLow;
+                outHigh = pulseHigh;
+                return true;
+            }
+
             if (!s_devices.TryGetValue(device, out var rt))
                 return false;
 

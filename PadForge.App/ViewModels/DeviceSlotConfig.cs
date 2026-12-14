@@ -1319,11 +1319,33 @@ namespace PadForge.ViewModels
         public string ApexFluxSelectedPresetId
         {
             get => _apexFluxSelectedPresetId;
-            set => SetProperty(ref _apexFluxSelectedPresetId, string.IsNullOrWhiteSpace(value) ? "genre:balanced" : value);
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value) || value.StartsWith("__hdr:", StringComparison.Ordinal)) return;
+                SetProperty(ref _apexFluxSelectedPresetId, value);
+            }
         }
 
-        public System.Collections.Generic.IReadOnlyList<PadForge.Engine.ApexFlux.ApexFluxPreset> ApexFluxPresetChoices
-            => PadForge.Engine.ApexFlux.ApexFluxPresets.All;
+        private static readonly System.Collections.Generic.IReadOnlyList<ApexFluxPresetMenuItem> s_presetMenu =
+            ApexFluxPresetMenuItem.BuildMenu();
+        public System.Collections.Generic.IReadOnlyList<ApexFluxPresetMenuItem> ApexFluxPresetChoices => s_presetMenu;
+
+        private string _apexFluxCalibrationHotkey = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.DefaultHotkeyText;
+        public string ApexFluxCalibrationHotkey
+        {
+            get => _apexFluxCalibrationHotkey;
+            set
+            {
+                var parsed = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.ParseOrDefault(value);
+                if (SetProperty(ref _apexFluxCalibrationHotkey, parsed.DisplayText))
+                    PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SetHotkey(parsed.DisplayText);
+            }
+        }
+
+        public RelayCommand ResetApexFluxCalibrationHotkeyCommand =>
+            _resetApexFluxCalibrationHotkey ??= new RelayCommand(() =>
+                ApexFluxCalibrationHotkey = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.DefaultHotkeyText);
+        private RelayCommand _resetApexFluxCalibrationHotkey;
 
         private string _apexFluxCustomLibraryFolders = string.Empty;
         public string ApexFluxCustomLibraryFolders
@@ -1332,11 +1354,19 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _apexFluxCustomLibraryFolders, value ?? string.Empty);
         }
 
-        private string _apexFluxLibraryScanSummary = "Click Scan Libraries to discover Steam, Epic, and custom-folder games.";
+        private string _apexFluxLibraryScanSummary = "Scanning game libraries...";
         public string ApexFluxLibraryScanSummary
         {
             get => _apexFluxLibraryScanSummary;
             private set => SetProperty(ref _apexFluxLibraryScanSummary, value);
+        }
+
+        private System.Collections.Generic.IReadOnlyList<ApexFluxLibraryStoreGroup> _apexFluxLibraryStores =
+            Array.Empty<ApexFluxLibraryStoreGroup>();
+        public System.Collections.Generic.IReadOnlyList<ApexFluxLibraryStoreGroup> ApexFluxLibraryStores
+        {
+            get => _apexFluxLibraryStores;
+            private set => SetProperty(ref _apexFluxLibraryStores, value);
         }
 
         public string ApexFluxCalibrationStatus => PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.StatusSummary;
@@ -1372,18 +1402,79 @@ namespace PadForge.ViewModels
             });
         private RelayCommand _applySelectedApexFluxPreset;
 
-        public RelayCommand ScanApexFluxLibrariesCommand =>
-            _scanApexFluxLibraries ??= new RelayCommand(() =>
+        private bool _startupLibraryScanTriggered;
+        public void TriggerStartupLibraryScanOnce()
+        {
+            if (_startupLibraryScanTriggered) return;
+            _startupLibraryScanTriggered = true;
+            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.EnsureHotkeyMonitor(this);
+            RunLibraryScanAsync();
+        }
+
+        public void RunLibraryScanAsync()
+        {
+            string folders = ApexFluxCustomLibraryFolders;
+            System.Threading.Tasks.Task.Run(() =>
             {
-                var found = PadForge.Engine.ApexFlux.ApexFluxGameLibraryScanner.ScanAll(ApexFluxCustomLibraryFolders);
+                var found = PadForge.Engine.ApexFlux.ApexFluxGameLibraryScanner.ScanAll(folders);
                 int curatedMatches = 0;
                 foreach (var g in found)
                     if (!string.IsNullOrEmpty(g.MatchedPresetId)) curatedMatches++;
-                ApexFluxLibraryScanSummary = found.Count == 0
-                    ? "No games found in Steam/Epic/custom folders."
+                var groups = ApexFluxLibraryStoreGroup.BuildFromScan(found, folders);
+                string summary = found.Count == 0
+                    ? "No games found in Steam, Epic Games, or User Libraries."
                     : $"Found {found.Count} game{(found.Count == 1 ? "" : "s")} ({curatedMatches} matched curated presets).";
+
+                void Publish()
+                {
+                    ApexFluxLibraryStores = groups;
+                    ApexFluxLibraryScanSummary = summary;
+                }
+                var app = System.Windows.Application.Current;
+                if (app != null && !app.Dispatcher.CheckAccess())
+                    app.Dispatcher.BeginInvoke(Publish);
+                else
+                    Publish();
             });
+        }
+
+        public RelayCommand ScanApexFluxLibrariesCommand =>
+            _scanApexFluxLibraries ??= new RelayCommand(RunLibraryScanAsync);
         private RelayCommand _scanApexFluxLibraries;
+
+        public RelayCommand AddApexFluxLibraryFoldersCommand =>
+            _addApexFluxLibraryFolders ??= new RelayCommand(() =>
+            {
+                var dlg = new Microsoft.Win32.OpenFolderDialog
+                {
+                    Title = "Select Game Library Folder(s) (GOG, Xbox, Standalone)",
+                    Multiselect = true,
+                };
+                if (dlg.ShowDialog() != true || dlg.FolderNames == null || dlg.FolderNames.Length == 0)
+                    return;
+
+                var existing = new System.Collections.Generic.HashSet<string>(
+                    (ApexFluxCustomLibraryFolders ?? string.Empty).Split(
+                        new[] { ';', '\r', '\n' },
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+                    StringComparer.OrdinalIgnoreCase);
+
+                foreach (string folder in dlg.FolderNames)
+                    if (!string.IsNullOrWhiteSpace(folder))
+                        existing.Add(folder.Trim());
+
+                ApexFluxCustomLibraryFolders = string.Join(";", existing);
+                RunLibraryScanAsync();
+            });
+        private RelayCommand _addApexFluxLibraryFolders;
+
+        public RelayCommand ClearApexFluxUserFoldersCommand =>
+            _clearApexFluxUserFolders ??= new RelayCommand(() =>
+            {
+                ApexFluxCustomLibraryFolders = string.Empty;
+                RunLibraryScanAsync();
+            });
+        private RelayCommand _clearApexFluxUserFolders;
 
         private bool _calHooked;
         private void HookCalibrationEvents()
@@ -2800,6 +2891,7 @@ namespace PadForge.ViewModels
         [XmlAttribute] public bool ApexFluxAutoMatchCuratedGames { get; set; } = true;
         [XmlAttribute] public bool ApexFluxYieldToSpaceStation { get; set; } = false;
         [XmlAttribute] public string ApexFluxSelectedPresetId { get; set; } = "genre:balanced";
+        [XmlAttribute] public string ApexFluxCalibrationHotkey { get; set; } = "Ctrl+Shift+F12";
         [XmlAttribute] public string ApexFluxCustomLibraryFolders { get; set; } = string.Empty;
         [XmlAttribute] public bool Apex5Custom12ZoneEnabled { get; set; } = false;
         [XmlAttribute] public string Apex5Custom12ZoneLayout { get; set; } = string.Empty;

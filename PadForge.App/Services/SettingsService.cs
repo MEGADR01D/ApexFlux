@@ -3831,7 +3831,11 @@ namespace PadForge.Services
                     cfg.ApexFluxYieldToSpaceStation = cfgData.ApexFluxYieldToSpaceStation;
                     if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxSelectedPresetId))
                         cfg.ApexFluxSelectedPresetId = cfgData.ApexFluxSelectedPresetId;
+                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxCalibrationHotkey))
+                        cfg.ApexFluxCalibrationHotkey = cfgData.ApexFluxCalibrationHotkey;
                     cfg.ApexFluxCustomLibraryFolders = cfgData.ApexFluxCustomLibraryFolders ?? string.Empty;
+                    if (cfg.ApexFluxHybridEnabled)
+                        cfg.TriggerStartupLibraryScanOnce();
                     cfg.Apex5Custom12ZoneEnabled = cfgData.Apex5Custom12ZoneEnabled;
                     if (!string.IsNullOrWhiteSpace(cfgData.Apex5Custom12ZoneLayout))
                         cfg.Apex5Custom12ZoneLayout = cfgData.Apex5Custom12ZoneLayout;
@@ -5873,6 +5877,7 @@ namespace PadForge.Services
                 ApexFluxAutoMatchCuratedGames = cfg.ApexFluxAutoMatchCuratedGames,
                 ApexFluxYieldToSpaceStation = cfg.ApexFluxYieldToSpaceStation,
                 ApexFluxSelectedPresetId = cfg.ApexFluxSelectedPresetId,
+                ApexFluxCalibrationHotkey = cfg.ApexFluxCalibrationHotkey,
                 ApexFluxCustomLibraryFolders = cfg.ApexFluxCustomLibraryFolders,
                 Apex5Custom12ZoneEnabled = cfg.Apex5Custom12ZoneEnabled,
                 Apex5Custom12ZoneLayout = cfg.Apex5Custom12ZoneLayout,

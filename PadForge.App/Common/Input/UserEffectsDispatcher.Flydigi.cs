@@ -160,16 +160,24 @@ namespace PadForge.Common.Input
             uint fgPid = ForegroundMonitorService.CurrentForegroundPid;
             bool fgIsShellOrSelf = fgPid == 0 || IsDesktopOrSelfExe(fgExe);
 
-            // Phase 5: Auto-match foreground game .exe against curated DualSense support presets
-            // (runs once per foreground executable transition so user manual tweaks are preserved).
+            // Phase 5: Auto-apply preset cascade on foreground game transition (zero memory hooks):
+            // 1. User's custom saved PadForge profile (matchedProfile) -> never overwritten.
+            // 2. Scanned library 3-tier match (manifest title -> folder name -> exe) -> curated game preset.
+            // 3. Inferred Genre Starter preset -> fallback to Balanced (Hybrid Audio Assist ON).
             if (devCfg.ApexFluxAutoMatchCuratedGames && !fgIsShellOrSelf && !string.IsNullOrEmpty(fgExe))
             {
                 if (!_lastAutoMatchedExe.TryGetValue(ud.InstanceGuid, out string prevExe)
                     || !string.Equals(prevExe, fgExe, StringComparison.OrdinalIgnoreCase))
                 {
                     _lastAutoMatchedExe[ud.InstanceGuid] = fgExe;
-                    if (ApexFluxPresets.TryMatchExecutable(fgExe, out var curated))
-                        devCfg.ApplyApexFluxPreset(curated);
+                    if (string.IsNullOrEmpty(matchedProfile))
+                    {
+                        ApexFluxGameLibraryScanner.TryLookupScannedGame(fgExe, out var scanned);
+                        if (ApexFluxPresets.TryMatchGame(scanned?.DisplayName, scanned?.LibraryFolder, fgExe, out var curated))
+                            devCfg.ApplyApexFluxPreset(curated);
+                        else
+                            devCfg.ApplyApexFluxPreset(ApexFluxPresets.InferGenrePreset(scanned?.DisplayName, scanned?.LibraryFolder, fgExe));
+                    }
                 }
             }
 
