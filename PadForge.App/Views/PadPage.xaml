@@ -8294,7 +8294,9 @@
                                         </controls:SettingRow>
                                         <TextBlock Text="{Binding DeviceConfig.ApexFluxCalibrationStatus}"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap"/>
-                                        <TextBlock Text="Click-through corner overlay (zero hooks) + tactile confirmation (750 ms Start pulse, 2x 400 ms Stop double-tap). Run multiple passes for different weapons/abilities."
+                                        <TextBlock Text="Tip: Calibrate 1–2 passes starting with your lightest/quietest weapon or attacks, then add passes for heavier skills or other weapons."
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        <TextBlock Text="Click-through corner overlay (zero hooks) + tactile confirmation (750 ms Start pulse, 2x 400 ms Stop double-tap)."
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
 

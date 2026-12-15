@@ -27,6 +27,7 @@ namespace PadForge.Engine.ApexFlux
 
         private readonly object _gate = new();
         private readonly long[] _energyHist = new long[EnergyBins];
+        private readonly long[] _peakEnergyHist = new long[EnergyBins];
         private readonly long[] _ratioHist = new long[RatioBins];
 
         private bool _recording;
@@ -88,6 +89,7 @@ namespace PadForge.Engine.ApexFlux
                 _currentPassStartMs = 0;
                 _accumulatedDurationMs = 0;
                 Array.Clear(_energyHist, 0, _energyHist.Length);
+                Array.Clear(_peakEnergyHist, 0, _peakEnergyHist.Length);
                 Array.Clear(_ratioHist, 0, _ratioHist.Length);
             }
         }
@@ -120,7 +122,10 @@ namespace PadForge.Engine.ApexFlux
                 _ratioHist[rBin]++;
 
                 if (frame.TransientRatio >= 1.25f && energy >= 0.003f)
+                {
                     _peakCount++;
+                    _peakEnergyHist[eBin]++;
+                }
             }
         }
 
@@ -153,11 +158,15 @@ namespace PadForge.Engine.ApexFlux
             float p92Energy = BinToEnergy(PercentileBin(_energyHist, _totalFrames, 0.92));
             float p90Ratio = BinToRatio(PercentileBin(_ratioHist, _totalFrames, 0.90));
 
-            // Target typical combat hits (p70) rather than only the loudest 8% boss slams (p92)
-            // so light melee hits remain responsive instead of being crushed down to ~1.6.
-            double sensFromTypical = p70Energy <= 0.0005f
+            // When enough combat peaks are captured, target the lower-third (p35) of detected
+            // transient peaks so light attacks are caught even in a single mixed light+heavy pass.
+            float targetHitEnergy = _peakCount >= 10
+                ? BinToEnergy(PercentileBin(_peakEnergyHist, _peakCount, 0.35))
+                : p70Energy;
+
+            double sensFromTypical = targetHitEnergy <= 0.0005f
                 ? 5.5
-                : 2.8 * Math.Clamp(0.022 / p70Energy, 0.90, 2.15);
+                : 2.8 * Math.Clamp(0.022 / targetHitEnergy, 0.90, 2.15);
 
             if (p90Ratio < 1.6f)
                 sensFromTypical *= 1.12;
