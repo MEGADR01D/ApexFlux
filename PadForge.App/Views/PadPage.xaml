@@ -8223,7 +8223,50 @@
                                         </ComboBox>
                                         <ui:Button Content="Apply Preset" Command="{Binding DeviceConfig.ApplySelectedApexFluxPresetCommand}"
                                                    Margin="8,0,0,0" Padding="10,4"/>
+                                        <ui:Button Content="{Binding DeviceConfig.ApexFluxCalibratedHistoryButtonText}"
+                                                   Command="{Binding DeviceConfig.ToggleApexFluxCalibratedHistoryCommand}"
+                                                   ToolTip="View and apply saved timestamped calibration runs for the selected preset."
+                                                   Margin="6,0,0,0" Padding="10,4"/>
                                     </controls:SettingRow>
+
+                                    <Border Visibility="{Binding DeviceConfig.ApexFluxCalibratedHistoryOpen, Converter={StaticResource BoolToVisibilityConverter}}"
+                                            Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                            BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,2,0,8">
+                                        <StackPanel>
+                                            <TextBlock Text="Saved Calibrated Runs for Selected Preset" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6"/>
+                                            <TextBlock Text="No calibrated runs saved for this preset yet. Run a calibration pass to save one automatically."
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding DeviceConfig.HasApexFluxCalibratedHistory}" Value="False">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxCalibratedHistory}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,2,0,2">
+                                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                                <ui:Button Content="Apply" Padding="8,2" Margin="6,0,0,0"
+                                                                           Command="{Binding DataContext.DeviceConfig.ApplyCalibratedSnapshotCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                           CommandParameter="{Binding}"/>
+                                                                <ui:Button Content="Delete" Padding="8,2" Margin="4,0,0,0"
+                                                                           Command="{Binding DataContext.DeviceConfig.DeleteCalibratedSnapshotCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                           CommandParameter="{Binding}"/>
+                                                            </StackPanel>
+                                                            <TextBlock Text="{Binding SummaryLine}" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
 
                                     <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
                                         <TextBlock Text="Auto-Apply Preset for Running Game (Custom → Game → Genre → Balanced)" Style="{StaticResource EndsLabel}"/>

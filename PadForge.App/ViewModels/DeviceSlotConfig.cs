@@ -1322,9 +1322,86 @@ namespace PadForge.ViewModels
             set
             {
                 if (string.IsNullOrWhiteSpace(value) || value.StartsWith("__hdr:", StringComparison.Ordinal)) return;
-                SetProperty(ref _apexFluxSelectedPresetId, value);
+                if (SetProperty(ref _apexFluxSelectedPresetId, value))
+                    RefreshCalibratedHistory();
             }
         }
+
+        private bool _apexFluxCalibratedHistoryOpen;
+        public bool ApexFluxCalibratedHistoryOpen
+        {
+            get => _apexFluxCalibratedHistoryOpen;
+            set => SetProperty(ref _apexFluxCalibratedHistoryOpen, value);
+        }
+
+        private System.Collections.Generic.IReadOnlyList<PadForge.Engine.ApexFlux.CalibratedPresetEntry> _apexFluxCalibratedHistory =
+            Array.Empty<PadForge.Engine.ApexFlux.CalibratedPresetEntry>();
+        public System.Collections.Generic.IReadOnlyList<PadForge.Engine.ApexFlux.CalibratedPresetEntry> ApexFluxCalibratedHistory
+        {
+            get => _apexFluxCalibratedHistory;
+            private set
+            {
+                if (SetProperty(ref _apexFluxCalibratedHistory, value))
+                {
+                    OnPropertyChanged(nameof(ApexFluxCalibratedHistoryButtonText));
+                    OnPropertyChanged(nameof(HasApexFluxCalibratedHistory));
+                }
+            }
+        }
+
+        public bool HasApexFluxCalibratedHistory => _apexFluxCalibratedHistory != null && _apexFluxCalibratedHistory.Count > 0;
+        public string ApexFluxCalibratedHistoryButtonText =>
+            $"Calibrated ({_apexFluxCalibratedHistory?.Count ?? 0})";
+
+        public void RefreshCalibratedHistory()
+        {
+            var list = PadForge.Engine.ApexFlux.ApexFluxCalibrationStore.Default.GetForPreset(_apexFluxSelectedPresetId);
+            var app = System.Windows.Application.Current;
+            if (app != null && !app.Dispatcher.CheckAccess())
+                app.Dispatcher.BeginInvoke(() => ApexFluxCalibratedHistory = list);
+            else
+                ApexFluxCalibratedHistory = list;
+        }
+
+        public void ApplyCalibratedSnapshot(PadForge.Engine.ApexFlux.CalibratedPresetEntry entry)
+        {
+            if (entry == null) return;
+            void DoApply()
+            {
+                ApexFluxSelectedPresetId = entry.PresetId;
+                ApexFluxTransientSensitivity = entry.Sensitivity;
+                ApexFluxGripGainPercent = entry.GripGainPercent;
+                ApexFluxPullDeadzonePercent = entry.PullDeadzonePercent;
+                ApexFluxMaxTriggerForcePercent = entry.MaxTriggerForcePercent;
+                ApexFluxAudioAssistInDualSense = entry.AudioAssist;
+            }
+            var app = System.Windows.Application.Current;
+            if (app != null && !app.Dispatcher.CheckAccess())
+                app.Dispatcher.BeginInvoke(DoApply);
+            else
+                DoApply();
+        }
+
+        public RelayCommand ToggleApexFluxCalibratedHistoryCommand =>
+            _toggleApexFluxCalibratedHistory ??= new RelayCommand(() =>
+            {
+                RefreshCalibratedHistory();
+                ApexFluxCalibratedHistoryOpen = !ApexFluxCalibratedHistoryOpen;
+            });
+        private RelayCommand _toggleApexFluxCalibratedHistory;
+
+        public RelayCommand<PadForge.Engine.ApexFlux.CalibratedPresetEntry> ApplyCalibratedSnapshotCommand =>
+            _applyCalibratedSnapshot ??= new RelayCommand<PadForge.Engine.ApexFlux.CalibratedPresetEntry>(entry =>
+                ApplyCalibratedSnapshot(entry));
+        private RelayCommand<PadForge.Engine.ApexFlux.CalibratedPresetEntry> _applyCalibratedSnapshot;
+
+        public RelayCommand<PadForge.Engine.ApexFlux.CalibratedPresetEntry> DeleteCalibratedSnapshotCommand =>
+            _deleteCalibratedSnapshot ??= new RelayCommand<PadForge.Engine.ApexFlux.CalibratedPresetEntry>(entry =>
+            {
+                if (entry != null && PadForge.Engine.ApexFlux.ApexFluxCalibrationStore.Default.DeleteSnapshot(entry.Id))
+                    RefreshCalibratedHistory();
+            });
+        private RelayCommand<PadForge.Engine.ApexFlux.CalibratedPresetEntry> _deleteCalibratedSnapshot;
 
         private static readonly System.Collections.Generic.IReadOnlyList<ApexFluxPresetMenuItem> s_presetMenu =
             ApexFluxPresetMenuItem.BuildMenu();
@@ -1407,6 +1484,7 @@ namespace PadForge.ViewModels
         {
             if (_startupLibraryScanTriggered) return;
             _startupLibraryScanTriggered = true;
+            RefreshCalibratedHistory();
             PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.EnsureHotkeyMonitor(this);
             RunLibraryScanAsync();
         }

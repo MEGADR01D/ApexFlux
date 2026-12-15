@@ -149,22 +149,22 @@ namespace PadForge.Engine.ApexFlux
             }
 
             float p50Energy = BinToEnergy(PercentileBin(_energyHist, _totalFrames, 0.50));
+            float p70Energy = BinToEnergy(PercentileBin(_energyHist, _totalFrames, 0.70));
             float p92Energy = BinToEnergy(PercentileBin(_energyHist, _totalFrames, 0.92));
             float p90Ratio = BinToRatio(PercentileBin(_ratioHist, _totalFrames, 0.90));
 
-            // Quieter combat peaks (e.g. crisp sword slashes around 0.008-0.025) need higher sensitivity (4.2-6.0);
-            // booming bassy peaks (e.g. 0.08-0.25 explosions/gunshots) need lower sensitivity (2.2-3.4).
-            double sensFromPeak = p92Energy <= 0.0005f
-                ? 6.0
-                : 2.5 * Math.Clamp(0.032 / p92Energy, 0.65, 2.8);
+            // Target typical combat hits (p70) rather than only the loudest 8% boss slams (p92)
+            // so light melee hits remain responsive instead of being crushed down to ~1.6.
+            double sensFromTypical = p70Energy <= 0.0005f
+                ? 5.5
+                : 2.8 * Math.Clamp(0.022 / p70Energy, 0.90, 2.15);
 
-            // If transient ratio spikes are modest (compressed game mix), nudge sensitivity up slightly.
             if (p90Ratio < 1.6f)
-                sensFromPeak *= 1.15;
-            else if (p90Ratio > 3.2f)
-                sensFromPeak *= 0.90;
+                sensFromTypical *= 1.12;
+            else if (p90Ratio > 3.5f)
+                sensFromTypical *= 0.92;
 
-            double recSens = Math.Round(Math.Clamp(sensFromPeak, 1.5, 7.5), 1);
+            double recSens = Math.Round(Math.Clamp(sensFromTypical, 2.5, 6.0), 1);
 
             // Recommend grip gain inversely with peak loudness so quiet games feel punchy without clipping loud ones.
             int recGrip = p92Energy < 0.025f ? 85 : (p92Energy < 0.07f ? 75 : 65);

@@ -102,6 +102,15 @@ namespace PadForge.Common.Input.ApexFlux
                     {
                         cfg.ApexFluxTransientSensitivity = result.RecommendedSensitivity;
                         cfg.ApexFluxGripGainPercent = result.RecommendedGripGainPercent;
+                        ApexFluxCalibrationStore.Default.AddSnapshot(
+                            cfg.ApexFluxSelectedPresetId,
+                            result.PassCount,
+                            result.RecommendedSensitivity,
+                            result.RecommendedGripGainPercent,
+                            cfg.ApexFluxPullDeadzonePercent,
+                            cfg.ApexFluxMaxTriggerForcePercent,
+                            cfg.ApexFluxAudioAssistInDualSense);
+                        cfg.RefreshCalibratedHistory();
                     }
                     if (app != null && !app.Dispatcher.CheckAccess())
                         app.Dispatcher.BeginInvoke(Apply);

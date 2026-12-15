@@ -208,6 +208,18 @@ namespace PadForge.Engine.Flydigi
             }
         }
 
+        /// <summary>Applies a direct trigger command while keeping the engine's last-sent state
+        /// in sync, so a subsequent <see cref="Clear"/> always emits Normal when returning to idle.</summary>
+        public void ApplyDirectCommand(FlydigiTriggerCommand command)
+        {
+            lock (_gate)
+            {
+                var s = Of(command.Side);
+                s.Disarm();
+                SendLocked(s, command);
+            }
+        }
+
         /// <summary>The triggers' positions, 0 to 255. A bow or a zone
         /// curve armed on a trigger follows them
         /// (updateTriggerPositions).</summary>

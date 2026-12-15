@@ -238,5 +238,51 @@ namespace PadForge.Tests
             Assert.True(PadForge.Common.Input.UserEffectsDispatcher.IsDesktopOrNonGameExe(@"C:\Program Files (x86)\Steam\steam.exe"));
             Assert.False(PadForge.Common.Input.UserEffectsDispatcher.IsDesktopOrNonGameExe(@"C:\Program Files (x86)\Steam\steamapps\common\Where Winds Meet\Engine\Binaries\Win64r\wwm.exe"));
         }
+
+        [Fact]
+        public void ApplyDirectCommandKeepsTriggerEngineStateInSyncSoClearAlwaysEmitsNormal()
+        {
+            var sent = new List<PadForge.Engine.Flydigi.FlydigiTriggerCommand>();
+            var engine = new PadForge.Engine.Flydigi.FlydigiTriggerEngine(true, c => sent.Add(c));
+
+            engine.ApplyDirectCommand(new PadForge.Engine.Flydigi.FlydigiTriggerCommand(
+                PadForge.Engine.Flydigi.FlydigiTriggerSide.Left,
+                PadForge.Engine.Flydigi.FlydigiTriggerMode.Race,
+                60, 120));
+            Assert.Single(sent);
+            Assert.Equal(PadForge.Engine.Flydigi.FlydigiTriggerMode.Race, sent[0].Mode);
+
+            // Subsequent Clear must NOT be deduplicated away — it must emit Normal (zero force).
+            engine.Clear(PadForge.Engine.Flydigi.FlydigiTriggerSide.Left);
+            Assert.Equal(2, sent.Count);
+            Assert.Equal(PadForge.Engine.Flydigi.FlydigiTriggerMode.Normal, sent[1].Mode);
+        }
+
+        [Fact]
+        public void CalibrationStorePersistsAndRetrievesTimestampedSnapshotsPerPreset()
+        {
+            string tempFile = Path.Combine(Path.GetTempPath(), $"apexflux_cal_{Guid.NewGuid():N}.json");
+            try
+            {
+                var store = new ApexFluxCalibrationStore(tempFile);
+                var s1 = store.AddSnapshot("game:where-winds-meet", 1, 4.2, 80, 8, 100, true, new DateTime(2026, 12, 15, 18, 0, 0));
+                var s2 = store.AddSnapshot("game:where-winds-meet", 2, 4.5, 75, 8, 100, true, new DateTime(2026, 12, 15, 18, 10, 0));
+
+                var reloaded = new ApexFluxCalibrationStore(tempFile);
+                var list = reloaded.GetForPreset("game:where-winds-meet");
+                Assert.Equal(2, list.Count);
+                Assert.Equal(s2.Id, list[0].Id); // Newest first
+                Assert.Equal("2026-12-15 18:10", list[0].TimestampDisplay);
+                Assert.Equal(4.5, reloaded.GetLatestForPreset("game:where-winds-meet").Sensitivity);
+
+                Assert.True(reloaded.DeleteSnapshot(s2.Id));
+                Assert.Single(reloaded.GetForPreset("game:where-winds-meet"));
+                Assert.Equal(s1.Id, reloaded.GetLatestForPreset("game:where-winds-meet").Id);
+            }
+            finally
+            {
+                try { File.Delete(tempFile); } catch { }
+            }
+        }
     }
 }

@@ -173,10 +173,20 @@ namespace PadForge.Common.Input
                     _lastAutoMatchedExe[ud.InstanceGuid] = fgExe;
                     if (string.IsNullOrEmpty(matchedProfile))
                     {
+                        ApexFluxPreset chosen = null;
                         if (ApexFluxPresets.TryMatchGame(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, out var curated))
-                            devCfg.ApplyApexFluxPreset(curated);
+                            chosen = curated;
                         else if (fgIsKnownGame)
-                            devCfg.ApplyApexFluxPreset(ApexFluxPresets.InferGenrePreset(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe));
+                            chosen = ApexFluxPresets.InferGenrePreset(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe);
+
+                        if (chosen != null)
+                        {
+                            var latestCal = ApexFluxCalibrationStore.Default.GetLatestForPreset(chosen.Id);
+                            if (latestCal != null)
+                                devCfg.ApplyCalibratedSnapshot(latestCal);
+                            else
+                                devCfg.ApplyApexFluxPreset(chosen);
+                        }
                     }
                 }
             }
