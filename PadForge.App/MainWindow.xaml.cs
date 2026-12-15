@@ -2650,6 +2650,17 @@ namespace PadForge
             {
                 if (e.PropertyName == nameof(MainViewModel.StatusText))
                 {
+                    if (!Dispatcher.CheckAccess())
+                    {
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            StatusMessageLine.BeginAnimation(UIElement.OpacityProperty, null);
+                            StatusMessageLine.Opacity = 1.0;
+                            if (!string.IsNullOrEmpty(_viewModel.StatusText))
+                                AnnounceStatus();
+                        }));
+                        return;
+                    }
                     StatusMessageLine.BeginAnimation(UIElement.OpacityProperty, null);
                     StatusMessageLine.Opacity = 1.0;
                     // A screen reader hears a new message once the binding
