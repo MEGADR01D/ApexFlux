@@ -39,7 +39,8 @@ namespace PadForge.Common
         private static Uri FontsFolder()
         {
             _ = PackUriHelper.UriSchemePack;
-            return new Uri("pack://application:,,,/PadForge;component/Resources/Fonts/");
+            var asm = typeof(TextFaces).Assembly.GetName().Name;
+            return new Uri($"pack://application:,,,/{asm};component/Resources/Fonts/");
         }
 
         private static readonly Lazy<FontFamily> _aurebeshBody =

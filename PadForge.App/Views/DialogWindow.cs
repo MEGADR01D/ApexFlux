@@ -44,7 +44,7 @@ namespace PadForge.Views
 
         internal static ResourceDictionary Looks => _looks ??= new ResourceDictionary
         {
-            Source = new Uri("pack://application:,,,/PadForge;component/Resources/Dialogs.xaml", UriKind.Absolute),
+            Source = new Uri($"pack://application:,,,/{typeof(DialogWindow).Assembly.GetName().Name};component/Resources/Dialogs.xaml", UriKind.Absolute),
         };
 
         private ButtonBase _close;

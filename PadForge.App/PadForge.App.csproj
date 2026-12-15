@@ -7,6 +7,7 @@
     <WindowsSdkPackageVersion>10.0.26100.57</WindowsSdkPackageVersion>
     <RootNamespace>PadForge</RootNamespace>
     <AssemblyName>PadForge</AssemblyName>
+    <AssemblyName Condition="'$(Configuration)' == 'Debug'">PadForge_Debug</AssemblyName>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

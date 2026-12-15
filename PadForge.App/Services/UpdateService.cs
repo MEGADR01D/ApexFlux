@@ -444,6 +444,8 @@ namespace PadForge.Services
                     preReleaseChannel ? DevEndpoint(BuildIdentity.Version) : StableEndpoint, ct).ConfigureAwait(false);
                 if (answer.RateLimited)
                     return (UpdateCheckOutcome.RateLimited, null, null);
+                if (answer.Status == HttpStatusCode.NotFound)
+                    return (UpdateCheckOutcome.UpToDate, null, null);
                 if (!answer.Ok)
                     return (UpdateCheckOutcome.Failed, null, answer.StatusText);
                 bool arm64 = PadForge.Engine.PlatformSupport.IsArm64Machine;
