@@ -56,6 +56,6 @@ dotnet publish PadForge.App/PadForge.App.csproj -c Release -r win-x64
 
 ## Attribution and license
 
-ApexFlux is built on [PadForge](https://github.com/hifihedgehog/PadForge) by hifihedgehog. The original upstream README is kept in [README.PadForge.md](README.PadForge.md).
+ApexFlux is an independent, unofficial fork of [PadForge](https://github.com/hifihedgehog/PadForge) (Copyright PadForge Contributors / hifihedgehog) and is not affiliated with or endorsed by PadForge or Flydigi. Changes made in this fork are summarized above; the original upstream README is kept in [README.PadForge.md](README.PadForge.md).
 
-Licensed under [CC BY-NC-SA 4.0](LICENSE), matching upstream PadForge. See [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES) for third-party licenses.
+Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (see [LICENSE](LICENSE) for the full license text and all third-party notices and attributions). Non-commercial use only.
