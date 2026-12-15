@@ -64,5 +64,64 @@ namespace PadForge.Engine.Data
             }
             return sb.ToString();
         }
+
+        /// <summary>The text with layer <paramref name="oldMask"/>'s entry
+        /// keyed <paramref name="newMask"/> in its place, for a renamed
+        /// layer. Every other entry keeps its text and order. An entry
+        /// already keyed by the new mask stays and the old mask's entry is
+        /// left alone, unless <paramref name="replace"/> says the new mask's
+        /// entry is a leftover of a layer gone before: then it is dropped,
+        /// with or without an old mask's entry to take its place. Unchanged
+        /// when either mask is Base or empty, or when the new mask cannot be
+        /// a key (it holds ";" or "=").</summary>
+        public static string RenameLayer(string text, string oldMask, string newMask, bool replace = false)
+        {
+            if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(oldMask) || string.IsNullOrEmpty(newMask)
+                || oldMask == "Base" || newMask == "Base"
+                || string.Equals(oldMask, newMask, StringComparison.Ordinal)
+                || newMask.IndexOfAny(KeyBreakers) >= 0)
+                return text;
+            string[] entries = text.Split(';');
+            bool found = false, taken = false;
+            foreach (string entry in entries)
+            {
+                string key = KeyOf(entry);
+                if (string.Equals(key, newMask, StringComparison.Ordinal)) taken = true;
+                else if (string.Equals(key, oldMask, StringComparison.Ordinal)) found = true;
+            }
+            if (taken ? !replace : !found) return text;
+            var renamed = new List<string>(entries.Length);
+            foreach (string entry in entries)
+            {
+                string key = KeyOf(entry);
+                if (string.Equals(key, newMask, StringComparison.Ordinal)) continue;
+                renamed.Add(string.Equals(key, oldMask, StringComparison.Ordinal)
+                    ? newMask + entry.Substring(oldMask.Length) : entry);
+            }
+            return string.Join(";", renamed);
+        }
+
+        /// <summary>The text without layer <paramref name="mask"/>'s entry,
+        /// for a deleted layer. Every other entry keeps its text and order.
+        /// Base's entry is never removed.</summary>
+        public static string RemoveLayer(string text, string mask)
+        {
+            if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(mask) || mask == "Base") return text;
+            string[] entries = text.Split(';');
+            var kept = new List<string>(entries.Length);
+            foreach (string entry in entries)
+                if (!string.Equals(KeyOf(entry), mask, StringComparison.Ordinal)) kept.Add(entry);
+            return kept.Count == entries.Length ? text : string.Join(";", kept);
+        }
+
+        private static readonly char[] KeyBreakers = { ';', '=' };
+
+        /// <summary>An entry's layer mask, as <see cref="Parse"/> reads it:
+        /// the text before the first "=", or null when there is none.</summary>
+        private static string KeyOf(string entry)
+        {
+            int eq = entry.IndexOf('=');
+            return eq <= 0 ? null : entry.Substring(0, eq);
+        }
     }
 }

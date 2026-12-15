@@ -172,6 +172,44 @@ namespace PadForge.Common.Input.Peripherals
             return new KeyLightingSettings(layers);
         }
 
+        /// <summary>These settings with layer <paramref name="oldMask"/>'s
+        /// colors under <paramref name="newMask"/>, for a renamed shift
+        /// layer. Colors already under the new mask stay and the old layer's
+        /// are left alone, unless <paramref name="replace"/> says the new
+        /// mask's colors are a leftover of a layer gone before: then they are
+        /// dropped, with or without an old layer's colors to take their
+        /// place. Unchanged when either mask is Base or when the new mask
+        /// cannot be saved (<see cref="ValidMask"/>).</summary>
+        public KeyLightingSettings WithLayerRenamed(string oldMask, string newMask, bool replace = false)
+        {
+            if (oldMask == null || oldMask == BaseMask || newMask == BaseMask || !ValidMask(newMask)
+                || string.Equals(oldMask, newMask, StringComparison.Ordinal))
+                return this;
+            bool found = Layers.TryGetValue(oldMask, out var layer);
+            bool taken = Layers.ContainsKey(newMask);
+            if (taken ? !replace : !found) return this;
+            var layers = new Dictionary<string, KeyLightingLayer>(Layers, StringComparer.Ordinal);
+            layers.Remove(newMask);
+            if (found)
+            {
+                layers.Remove(oldMask);
+                // The constructor gives the layer its new mask.
+                layers[newMask] = layer;
+            }
+            return new KeyLightingSettings(layers);
+        }
+
+        /// <summary>These settings without layer <paramref name="mask"/>'s
+        /// colors, for a deleted shift layer. Base's are never
+        /// removed.</summary>
+        public KeyLightingSettings WithoutLayer(string mask)
+        {
+            if (mask == null || mask == BaseMask || !Layers.ContainsKey(mask)) return this;
+            var layers = new Dictionary<string, KeyLightingLayer>(Layers, StringComparer.Ordinal);
+            layers.Remove(mask);
+            return new KeyLightingSettings(layers);
+        }
+
         /// <summary>These settings with no single-light colors, for a copy
         /// onto another device, whose light numbers mean other lights.</summary>
         public KeyLightingSettings WithoutLights()

@@ -3273,6 +3273,27 @@ namespace PadForge.Views
             // Splice the new activator into the slot's MappingSet, rebuild
             // the layer chips, switch to the new layer, mark settings dirty.
             slotMs = GetOrCreateSlotMappingSet(_currentPadVm.PadIndex);
+            AddLayer(slotMs, _currentPadVm.PadIndex, dlg.Result, AllPadViewModels());
+            _currentPadVm.RebuildLayerTabs(slotMs.ShiftActivators);
+            _currentPadVm.ActiveLayerMask = dlg.Result.LayerMask;
+            _currentPadVm.ConfigItemDirtyCallback?.Invoke();
+        }
+
+        /// <summary>The data half of Add Layer: the new activator joins the
+        /// slot's set. A name no layer on the slot has can still key gyro
+        /// activations and key colors that a layer gone before left on the
+        /// slot's devices, saved by a build whose delete or rename did not
+        /// take them along, and the new layer would take them over. They are
+        /// dropped first. Internal static so it is testable without the
+        /// dialog.</summary>
+        internal static void AddLayer(
+            PadForge.Engine.Data.MappingSet slotMs,
+            int slotIndex,
+            PadForge.Engine.Data.ShiftActivator added,
+            System.Collections.Generic.IEnumerable<PadViewModel> padVms)
+        {
+            if (!SlotDeclaresLayer(slotMs, added.LayerMask))
+                DropLayerSettings(slotMs, slotIndex, added.LayerMask, padVms);
             // Build a new list and swap the reference, never Add in place.
             // The poll thread enumerates slotMs.ShiftActivators every frame
             // without our lock (ApplyMappingSetToGamepad and
@@ -3284,10 +3305,7 @@ namespace PadForge.Views
             slotMs.ShiftActivators = new System.Collections.Generic.List<Engine.Data.ShiftActivator>(
                 slotMs.ShiftActivators ?? (System.Collections.Generic.IEnumerable<Engine.Data.ShiftActivator>)
                     System.Array.Empty<Engine.Data.ShiftActivator>())
-                { dlg.Result };
-            _currentPadVm.RebuildLayerTabs(slotMs.ShiftActivators);
-            _currentPadVm.ActiveLayerMask = dlg.Result.LayerMask;
-            _currentPadVm.ConfigItemDirtyCallback?.Invoke();
+                { added };
         }
 
         /// <summary>Whether the Shift Layer Flyout is on under Extras,
@@ -3484,11 +3502,12 @@ namespace PadForge.Views
                     // split-brained: its ring stepped onto the dead mask while
                     // the globally-retagged macros waited on the new one. The
                     // rename therefore follows the mask EVERYWHERE: activators,
-                    // cycle rings, rows, menus, and macros on every slot. For
+                    // cycle rings, rows, menus, gyro activations, key colors
+                    // and macros on every slot. For
                     // two independently hand-authored same-named layers this
                     // co-renames both, which is visible and non-lossy; the
                     // half-global alternative silently broke imports.
-                    RenameMaskEverywhere(oldMask, existing.LayerMask, existing);
+                    RenameMaskEverywhere(oldMask, existing.LayerMask, existing, AllPadViewModels());
 
                     // Drop engagement so nothing stays parked on a mask that no
                     // longer exists (R12). Scoped to the slots the rename
@@ -3551,7 +3570,6 @@ namespace PadForge.Views
                 || existing.ChordSecondDescriptor != replacement.ChordSecondDescriptor
                 || existing.AxisThreshold != replacement.AxisThreshold
                 || existing.HostLayerMask != replacement.HostLayerMask
-                || existing.JumpToLayer != replacement.JumpToLayer
                 || existing.CycleLayers != replacement.CycleLayers
                 || existing.CyclePrevDeviceGuid != replacement.CyclePrevDeviceGuid
                 || existing.CyclePrevDescriptor != replacement.CyclePrevDescriptor
@@ -3574,7 +3592,6 @@ namespace PadForge.Views
                 existing.ChordSecondDescriptor = replacement.ChordSecondDescriptor;
                 existing.AxisThreshold = replacement.AxisThreshold;
                 existing.HostLayerMask = replacement.HostLayerMask;
-                existing.JumpToLayer = replacement.JumpToLayer;
                 existing.CycleLayers = replacement.CycleLayers;
                 existing.CyclePrevDeviceGuid = replacement.CyclePrevDeviceGuid;
                 existing.CyclePrevDescriptor = replacement.CyclePrevDescriptor;
@@ -4076,6 +4093,11 @@ namespace PadForge.Views
                     }
                     // Keep the menu's authored layer gate after deletion.
                 }
+
+                // The layer's gyro activation and key colors on this slot go
+                // with it, as its rows do. Left behind, a layer added later
+                // under the same name took them over.
+                DropLayerSettings(slotMs, slotIndex, mask, padVms);
             }
             finally
             {
@@ -4085,6 +4107,106 @@ namespace PadForge.Views
                     PadForge.Services.InputService.ClearMenuRuntimeForSlot(slotIndex);
                 }
             }
+        }
+
+        /// <summary>Drops the gyro activation and key colors the devices on
+        /// slot <paramref name="slotIndex"/> keep for layer
+        /// <paramref name="mask"/>, and the import stamp for it in
+        /// <paramref name="slotMs"/> when one is given. A delete calls it as
+        /// the layer's rows go, and Add Layer, Paste and Copy From before a
+        /// new layer takes a name no layer on the slot has, so the new layer
+        /// starts as empty as its rows. Another slot's layer of the same name
+        /// keeps its own. Base's are never dropped.</summary>
+        internal static void DropLayerSettings(
+            PadForge.Engine.Data.MappingSet slotMs,
+            int slotIndex,
+            string mask,
+            System.Collections.Generic.IEnumerable<PadViewModel> padVms)
+        {
+            if (slotMs != null)
+                slotMs.WorkshopGyroActivation = PadForge.Engine.Data.GyroActivation.RemoveLayer(
+                    slotMs.WorkshopGyroActivation, mask);
+            if (slotIndex < 0) return;
+            var settings = PadForge.Common.Input.SettingsManager.UserSettings;
+            if (settings != null)
+            {
+                lock (settings.SyncRoot)
+                {
+                    foreach (var us in settings.Items)
+                    {
+                        if (us == null || us.MapTo != slotIndex) continue;
+                        var ps = us.GetPadSetting();
+                        if (ps != null)
+                            ps.GyroActivation = PadForge.Engine.Data.GyroActivation.RemoveLayer(ps.GyroActivation, mask);
+                    }
+                }
+            }
+            if (padVms == null) return;
+            foreach (var padVm in padVms)
+            {
+                if (padVm == null || padVm.PadIndex != slotIndex) continue;
+                padVm.GyroActivation = PadForge.Engine.Data.GyroActivation.RemoveLayer(padVm.GyroActivation, mask);
+                foreach (var cfg in padVm.PerDeviceSlotConfigs.Values)
+                    if (cfg != null)
+                        cfg.KeyLighting = PadForge.Common.Input.Peripherals.KeyLightingSettings.Parse(cfg.KeyLighting)
+                            .WithoutLayer(mask).Format();
+            }
+        }
+
+        /// <summary>The masks of the layers slot <paramref name="slotIndex"/>
+        /// has: each activator's own and every stop of its ring.</summary>
+        internal static System.Collections.Generic.HashSet<string> DeclaredLayers(int slotIndex)
+        {
+            var masks = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            var sets = PadForge.Common.Input.SettingsManager.SlotMappingSets;
+            if (sets == null || slotIndex < 0 || slotIndex >= sets.Length || sets[slotIndex]?.ShiftActivators == null)
+                return masks;
+            foreach (var a in sets[slotIndex].ShiftActivators)
+            {
+                if (a == null) continue;
+                if (!string.IsNullOrEmpty(a.LayerMask)) masks.Add(a.LayerMask);
+                if (!string.IsNullOrEmpty(a.CycleLayers))
+                    foreach (string stop in a.CycleLayers.Split('|', StringSplitOptions.RemoveEmptyEntries))
+                        masks.Add(stop);
+            }
+            return masks;
+        }
+
+        /// <summary>A Paste or a Copy From that brings another slot's layers
+        /// onto slot <paramref name="slotIndex"/>, after the layers land:
+        /// drops what a layer gone before left on the slot's devices under
+        /// the name of a layer the slot did not have
+        /// (<paramref name="before"/>), as Add Layer does. The copy writes its
+        /// own gyro activation and key colors after this, onto the devices it
+        /// carries them for. The slot's import stamp is left as the copy made
+        /// it.</summary>
+        internal static void DropLeftoversOfNewLayers(int slotIndex,
+            System.Collections.Generic.ISet<string> before,
+            System.Collections.Generic.IEnumerable<PadViewModel> padVms)
+        {
+            foreach (string mask in DeclaredLayers(slotIndex))
+                if (before == null || !before.Contains(mask))
+                    DropLayerSettings(null, slotIndex, mask, padVms);
+        }
+
+        /// <summary>True when an activator of <paramref name="set"/> engages
+        /// <paramref name="mask"/>, as its own layer or as a stop of its
+        /// ring, which is how the engine reads a slot's layers
+        /// (InputManager.SlotDeclaresMask). <paramref name="except"/>'s own
+        /// layer does not count, for a rename that has already given it the
+        /// mask.</summary>
+        private static bool SlotDeclaresLayer(PadForge.Engine.Data.MappingSet set, string mask,
+            PadForge.Engine.Data.ShiftActivator except = null)
+        {
+            if (set?.ShiftActivators == null || string.IsNullOrEmpty(mask)) return false;
+            foreach (var a in set.ShiftActivators)
+            {
+                if (a == null) continue;
+                if (!ReferenceEquals(a, except) && string.Equals(a.LayerMask, mask, StringComparison.Ordinal))
+                    return true;
+                if (PadForge.Common.Input.InputManager.PipeListContains(a.CycleLayers, mask)) return true;
+            }
+            return false;
         }
 
         /// <summary>True when a slot RELATED to <paramref name="ownSet"/>
@@ -4123,7 +4245,9 @@ namespace PadForge.Views
         /// <summary>Renames a layer mask across the persisted
         /// configuration: every slot activators list, cycle rings,
         /// mapping rows, and layer-scoped menus (audit 2026-07-25 round
-        /// four, R10/R19/R28). Mask equality is layer identity across
+        /// four, R10/R19/R28), and the gyro activation and key colors
+        /// the devices on the layer's slots keep by layer, in the stored pad
+        /// settings and in <paramref name="padVms"/>. Mask equality is layer identity across
         /// slots; see the Configure caller for the policy note.
         /// MACROS ARE DELIBERATELY NOT HERE (round six, R2): their masks
         /// feed the editor's Layer picker through a SelectedValue
@@ -4134,13 +4258,52 @@ namespace PadForge.Views
         /// selection, so every rename blanked the picker over intact
         /// data. <see cref="RetagMacrosEverywhere"/> runs AFTER all tab
         /// rebuilds instead.</summary>
-        private void RenameMaskEverywhere(string oldMask, string newMask, PadForge.Engine.Data.ShiftActivator renamed)
+        internal static void RenameMaskEverywhere(string oldMask, string newMask, PadForge.Engine.Data.ShiftActivator renamed,
+            System.Collections.Generic.IEnumerable<PadViewModel> padVms)
         {
             var sets = PadForge.Common.Input.SettingsManager.SlotMappingSets;
+            // Read per slot before anything is renamed: whether the slot has
+            // the layer being renamed, and whether it already has a layer of
+            // the new name, which the renamed one joins and whose gyro
+            // activation and key colors stay. Settings a slot keeps under a
+            // name it has no layer of are a leftover of a layer gone before
+            // (deleted, or renamed by a build that left its settings behind).
+            // A slot without the renamed layer keeps its settings as they
+            // are, or a leftover under the old name would land on its own
+            // layer of the new name. Where the renamed layer takes a name the
+            // slot has no layer of, its settings replace a leftover there.
+            int slotCount = sets?.Length ?? 0;
+            var oldIsLive = new bool[slotCount];
+            var newIsLive = new bool[slotCount];
+            bool anyNewLive = false;
+            for (int s = 0; s < slotCount; s++)
+            {
+                oldIsLive[s] = SlotDeclaresLayer(sets[s], oldMask)
+                    || (renamed != null && sets[s]?.ShiftActivators?.Exists(a => ReferenceEquals(a, renamed)) == true);
+                newIsLive[s] = SlotDeclaresLayer(sets[s], newMask, renamed);
+                anyNewLive |= newIsLive[s];
+            }
+            // Whether the settings on a slot follow the rename, and whether
+            // they replace what is already under the new name. A device
+            // parked off every slot may come back to any of them: its
+            // settings follow, and replace only when no slot has a layer of
+            // the new name.
+            bool Follows(int slot, out bool replace)
+            {
+                if (slot < 0 || slot >= slotCount)
+                {
+                    replace = !anyNewLive;
+                    return true;
+                }
+                replace = !newIsLive[slot];
+                return oldIsLive[slot];
+            }
+
             if (sets != null)
             {
-                foreach (var set in sets)
+                for (int slot = 0; slot < sets.Length; slot++)
                 {
+                    var set = sets[slot];
                     if (set == null) continue;
                     if (set.ShiftActivators != null)
                     {
@@ -4194,7 +4357,43 @@ namespace PadForge.Views
                             if (mn != null && string.Equals(mn.LayerMask, oldMask, StringComparison.Ordinal))
                                 mn.LayerMask = newMask;
                     }
+                    // An import's gyro activation that no device has taken yet.
+                    if (Follows(slot, out bool replaceStamp))
+                        set.WorkshopGyroActivation = PadForge.Engine.Data.GyroActivation.RenameLayer(
+                            set.WorkshopGyroActivation, oldMask, newMask, replaceStamp);
                 }
+            }
+
+            // The settings keyed by the layer's mask follow it too: the Gyro
+            // card's activation by layer on each device of a slot with the
+            // layer and on its pad's view of the selected device, and the Key
+            // Colors card's colors by layer. Left behind, the renamed layer
+            // fell back to Base's gyro activation and colors, and a layer
+            // given the old name later took them over.
+            var settings = PadForge.Common.Input.SettingsManager.UserSettings;
+            if (settings != null)
+            {
+                lock (settings.SyncRoot)
+                {
+                    foreach (var us in settings.Items)
+                    {
+                        var ps = us?.GetPadSetting();
+                        if (ps != null && Follows(us.MapTo, out bool replaceSetting))
+                            ps.GyroActivation = PadForge.Engine.Data.GyroActivation.RenameLayer(
+                                ps.GyroActivation, oldMask, newMask, replaceSetting);
+                    }
+                }
+            }
+            if (padVms == null) return;
+            foreach (var padVm in padVms)
+            {
+                if (padVm == null || !Follows(padVm.PadIndex, out bool replace)) continue;
+                padVm.GyroActivation = PadForge.Engine.Data.GyroActivation.RenameLayer(
+                    padVm.GyroActivation, oldMask, newMask, replace);
+                foreach (var cfg in padVm.PerDeviceSlotConfigs.Values)
+                    if (cfg != null)
+                        cfg.KeyLighting = PadForge.Common.Input.Peripherals.KeyLightingSettings.Parse(cfg.KeyLighting)
+                            .WithLayerRenamed(oldMask, newMask, replace).Format();
             }
         }
 
@@ -6453,12 +6652,13 @@ namespace PadForge.Views
             if (_currentPadVm?.DeviceConfig is { } cfg)
             {
                 // RefreshMicLedDevices replaces the ItemsSource, which triggers a WPF
-                // Selector Reset: MicLedDeviceItem has reference equality, so the
-                // previously-selected item isn't found in the new list and the Selector
-                // pushes SelectedValue=null back through the TwoWay binding, ERASING the
-                // saved MicLedFollowDeviceId (the DS5 mic LED then stops following the
-                // endpoint). Capture and restore it across the refresh so a user who
-                // just opens the picker to look doesn't lose their saved device.
+                // Selector Reset. MicLedDeviceItem is equal by endpoint id, so a saved
+                // device that is still listed stays picked. One that is gone, such as an
+                // unplugged headset, is not in the new list, and the Selector pushes
+                // SelectedValue=null back through the TwoWay binding, ERASING the saved
+                // MicLedFollowDeviceId (the DS5 mic LED then follows no endpoint).
+                // Capture and restore it across the refresh so a user who just opens
+                // the picker to look doesn't lose their saved device.
                 var keep = cfg.MicLedFollowDeviceId;
                 cfg.RefreshMicLedDevices();
                 if (!string.IsNullOrEmpty(keep) && cfg.MicLedFollowDeviceId != keep)
