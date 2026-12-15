@@ -105,24 +105,84 @@ namespace PadForge.Common
             return RunSchtasks($"/Query /TN \"{TaskName}\"") == 0;
         }
 
+        internal static string BuildTaskXml(string exePath, string userId)
+        {
+            string workDir = System.IO.Path.GetDirectoryName(exePath) ?? string.Empty;
+            string escExe = System.Security.SecurityElement.Escape(exePath);
+            string escDir = System.Security.SecurityElement.Escape(workDir);
+            string escUser = System.Security.SecurityElement.Escape(userId ?? string.Empty);
+            string userTriggerLine = string.IsNullOrEmpty(escUser)
+                ? string.Empty
+                : $"\r\n      <UserId>{escUser}</UserId>";
+            string principalUserLine = string.IsNullOrEmpty(escUser)
+                ? string.Empty
+                : $"\r\n      <UserId>{escUser}</UserId>";
+
+            return
+                "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
+                "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
+                "  <Triggers>\r\n" +
+                "    <LogonTrigger>\r\n" +
+                "      <Enabled>true</Enabled>" +
+                userTriggerLine + "\r\n" +
+                "      <Delay>PT3S</Delay>\r\n" +
+                "    </LogonTrigger>\r\n" +
+                "  </Triggers>\r\n" +
+                "  <Principals>\r\n" +
+                "    <Principal id=\"Author\">" +
+                principalUserLine + "\r\n" +
+                "      <LogonType>InteractiveToken</LogonType>\r\n" +
+                "      <RunLevel>HighestAvailable</RunLevel>\r\n" +
+                "    </Principal>\r\n" +
+                "  </Principals>\r\n" +
+                "  <Settings>\r\n" +
+                "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n" +
+                "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n" +
+                "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n" +
+                "    <AllowHardTerminate>true</AllowHardTerminate>\r\n" +
+                "    <StartWhenAvailable>true</StartWhenAvailable>\r\n" +
+                "    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>\r\n" +
+                "    <AllowStartOnDemand>true</AllowStartOnDemand>\r\n" +
+                "    <Enabled>true</Enabled>\r\n" +
+                "    <Hidden>false</Hidden>\r\n" +
+                "    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n" +
+                "    <Priority>7</Priority>\r\n" +
+                "  </Settings>\r\n" +
+                "  <Actions Context=\"Author\">\r\n" +
+                "    <Exec>\r\n" +
+                $"      <Command>\"{escExe}\"</Command>\r\n" +
+                $"      <WorkingDirectory>{escDir}</WorkingDirectory>\r\n" +
+                "    </Exec>\r\n" +
+                "  </Actions>\r\n" +
+                "</Task>\r\n";
+        }
+
         private static void CreateScheduledTask()
         {
             string exePath = Process.GetCurrentProcess().MainModule?.FileName;
             if (string.IsNullOrEmpty(exePath)) return;
 
-            // /SC ONLOGON: trigger whenever a user logs on. /RL HIGHEST: run
-            // with the highest privileges the principal is granted (gives
-            // elevation without a UAC prompt because Task Scheduler is a
-            // trusted launcher). /F: overwrite any existing task with the
-            // same name so re-toggling startup on always picks up the
-            // current exe path (matters when the user moves PadForge.exe
-            // between deploys / manual reinstalls).
-            //
-            // /TR's value embeds the exe path inside double quotes so
-            // Task Scheduler treats it as a single argument even when the
-            // path contains spaces. The outer quotes belong to schtasks
-            // argument parsing; the inner escaped quotes are the literal
-            // quotes Windows passes to CreateProcess at trigger time.
+            string userId = string.Empty;
+            try { userId = System.Security.Principal.WindowsIdentity.GetCurrent().Name; } catch { }
+
+            string xmlPath = null;
+            try
+            {
+                xmlPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"PadForge_startup_{Guid.NewGuid():N}.xml");
+                System.IO.File.WriteAllText(xmlPath, BuildTaskXml(exePath, userId), System.Text.Encoding.Unicode);
+                if (RunSchtasks($"/Create /TN \"{TaskName}\" /XML \"{xmlPath}\" /F") == 0)
+                    return;
+            }
+            catch { }
+            finally
+            {
+                if (!string.IsNullOrEmpty(xmlPath))
+                {
+                    try { System.IO.File.Delete(xmlPath); } catch { }
+                }
+            }
+
+            // Fallback to simple command-line creation if XML import was rejected.
             string taskRun = $"\\\"{exePath}\\\"";
             string args = $"/Create /TN \"{TaskName}\" /TR \"{taskRun}\" /SC ONLOGON /RL HIGHEST /F";
             RunSchtasks(args);

@@ -216,5 +216,18 @@ namespace PadForge.Tests
             Assert.Equal(wwm.HoldoverMs, cfg.ApexFluxHoldoverMs);
             Assert.Equal(wwm.RecommendedAudioAssist, cfg.ApexFluxAudioAssistInDualSense);
         }
+
+        [Fact]
+        public void StartupHelperBuildsValidTaskSchedulerXmlWithWorkingDirAndNoBatteryBlock()
+        {
+            string xml = PadForge.Common.StartupHelper.BuildTaskXml(@"D:\Apps\ApexFlux\PadForge.exe", @"MEGA\pc");
+            Assert.Contains("<WorkingDirectory>D:\\Apps\\ApexFlux</WorkingDirectory>", xml);
+            Assert.Contains("<Delay>PT3S</Delay>", xml);
+            Assert.Contains("<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>", xml);
+            Assert.Contains("<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>", xml);
+            Assert.Contains("<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>", xml);
+            Assert.Contains("<RunLevel>HighestAvailable</RunLevel>", xml);
+            Assert.Contains("<UserId>MEGA\\pc</UserId>", xml);
+        }
     }
 }
