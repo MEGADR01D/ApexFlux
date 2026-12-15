@@ -9,9 +9,8 @@ using PadForge.Views;
 namespace PadForge.Common.Input.ApexFlux
 {
     /// <summary>
-    /// Coordinates Phase 5 multi-pass incremental audio calibration, the click-through topmost
-    /// corner overlay, the user-customisable global toggle hotkey (default <c>Ctrl+Shift+F12</c>),
-    /// and tactile grip-rumble confirmation pulses (750 ms start, 2x 400 ms stop).
+    /// Manages multi-pass audio calibration, the click-through corner overlay, the global
+    /// toggle hotkey (default <c>Ctrl+Shift+F12</c>), and start/stop rumble confirmation pulses.
     /// </summary>
     internal static class ApexFluxCalibrationService
     {

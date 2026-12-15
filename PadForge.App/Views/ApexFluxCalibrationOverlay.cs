@@ -8,9 +8,8 @@ using System.Windows.Media;
 namespace PadForge.Views
 {
     /// <summary>
-    /// Anti-cheat-safe, click-through topmost corner status pill for Phase 5 multi-pass
-    /// audio Auto-Calibration. Uses standard Win32 <c>WS_EX_TOPMOST | WS_EX_TRANSPARENT |
-    /// WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW</c> (zero DirectX/Vulkan hooks or DLL injection).
+    /// Click-through topmost corner status pill for audio calibration.
+    /// Uses standard Win32 extended window styles (no graphics hooks or DLL injection).
     /// </summary>
     internal sealed class ApexFluxCalibrationOverlay : Window
     {

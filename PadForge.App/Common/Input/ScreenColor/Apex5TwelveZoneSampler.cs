@@ -7,12 +7,10 @@ using PadForge.ViewModels;
 namespace PadForge.Common.Input.ScreenColor
 {
     /// <summary>
-    /// Phase 4 single-frame 12-zone screen mirroring sampler for the Flydigi Apex 5.
-    /// Samples 12 normalised rectangles from one captured <see cref="ScreenFrame"/>
-    /// (preserving DXGI/WGC HDR-to-SDR tone mapping), applies PadForge's existing
-    /// MostCommon/Average + saturation/brightness/smoothing math per zone, routes each
-    /// zone through <see cref="Apex5RgbZoneMapping.ZoneToLedIndex"/> (0..11), and
-    /// supports a temporary LED-identification blink helper.
+    /// Single-frame 12-zone screen mirroring sampler for the Flydigi Apex 5.
+    /// Samples 12 normalised rectangles from one captured <see cref="ScreenFrame"/>,
+    /// applies saturation/brightness/smoothing per zone, routes through
+    /// <see cref="Apex5RgbZoneMapping.ZoneToLedIndex"/>, and handles the LED blink helper.
     /// </summary>
     internal static class Apex5TwelveZoneSampler
     {

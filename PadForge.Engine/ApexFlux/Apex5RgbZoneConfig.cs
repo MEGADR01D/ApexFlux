@@ -18,8 +18,7 @@ namespace PadForge.Engine.ApexFlux
     }
 
     /// <summary>
-    /// Custom 12-zone screen mirroring layout and explicit <c>zoneIndex -&gt; ledIndex (0..11)</c>
-    /// routing table for the Flydigi Apex 5 (Phase 4).
+    /// 12-zone screen mirroring layout and zone-to-LED routing table for the Flydigi Apex 5.
     /// </summary>
     public sealed class Apex5RgbZoneMapping
     {

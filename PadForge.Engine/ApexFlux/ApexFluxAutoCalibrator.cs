@@ -14,10 +14,8 @@ namespace PadForge.Engine.ApexFlux
         string Summary);
 
     /// <summary>
-    /// Multi-pass incremental audio auto-calibrator (Phase 5).
-    /// Accumulates energy and transient-ratio histograms across multiple user-controlled
-    /// recording passes (e.g., sword combat in Pass 1, heavy weapon/bow in Pass 2) and
-    /// computes a balanced <c>TransientSensitivity</c> and <c>GripGainPercent</c>.
+    /// Accumulates energy and transient-ratio histograms across multiple recording passes
+    /// and suggests sensitivity and grip gain values.
     /// </summary>
     public sealed class ApexFluxAutoCalibrator
     {

@@ -6,8 +6,7 @@ using PadForge.Engine.ApexFlux;
 
 namespace PadForge.Common.Input.ApexFlux
 {
-    /// <summary>
-    /// Toggleable dry-run diagnostic CSV logger for Phase 2 audio-gating telemetry.
+    /// <summary>Optional CSV logger for audio-gate telemetry.</summary>
     /// Outputs timestamp, target PID, fast/slow envelopes, band energies, gate open/close
     /// state, menu attenuation, and normalized grip/trigger targets.
     /// </summary>

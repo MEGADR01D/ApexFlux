@@ -1300,7 +1300,7 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _apexFluxAudioAssistInDualSense, value);
         }
 
-        // ── Phase 5: Genre/Game Presets, Library Scanner, Multi-Pass Auto-Calibrate & Space Station Yield ──
+        // ApexFlux presets, library scanner, auto-calibration, and Space Station yield
         private bool _apexFluxAutoMatchCuratedGames = true;
         public bool ApexFluxAutoMatchCuratedGames
         {
@@ -1512,7 +1512,7 @@ namespace PadForge.ViewModels
             });
         private RelayCommand _resetApexFluxCalibration;
 
-        // ── Phase 4: Apex 5 12-Zone Custom Screen Mirroring RGB ──────
+        // Apex 5 12-zone custom screen mirroring RGB
         private bool _apex5Custom12ZoneEnabled;
         /// <summary>Opt-in 12-zone custom screen mirroring sub-mode under Screen Color for Apex 5.</summary>
         public bool Apex5Custom12ZoneEnabled

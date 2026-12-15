@@ -8,10 +8,7 @@ using PadForge.ViewModels;
 namespace PadForge.Common.Input.ApexFlux
 {
     /// <summary>
-    /// Per-device runtime coordinator for ApexFlux Phases 2-3:
-    /// owns each Apex 5's <see cref="ApexFluxAudioPipeline"/> (WASAPI Process Loopback + DSP + CSV logger)
-    /// and <see cref="ApexFluxServoGuard"/> (decoupled grip/trigger gating, delta deadband,
-    /// 25-50 Hz token bucket, and sustained-load duty guard).
+    /// Per-device runtime coordinator for ApexFlux audio loopback, DSP, and servo protection.
     /// </summary>
     internal static class ApexFluxRuntime
     {
@@ -104,8 +101,8 @@ namespace PadForge.Common.Input.ApexFlux
         }
 
         /// <summary>
-        /// Syncs WASAPI Process Loopback target PID + DSP/Guard config for one arbiter tick,
-        /// and evaluates Phase 3 gated trigger commands when in <see cref="ApexFluxArbiterState.AudioFallback"/>.
+        /// Syncs WASAPI loopback target PID and DSP/Guard config for one arbiter tick,
+        /// and evaluates gated trigger commands when audio fallback or assist is active.
         /// </summary>
         internal static void OnArbiterTick(
             Guid device,
@@ -164,9 +161,8 @@ namespace PadForge.Common.Input.ApexFlux
         }
 
         /// <summary>
-        /// Mixes Phase 2-3 gated grip rumble into the single-writer <see cref="Flydigi.FlydigiApexService.TakeRumble"/>
-        /// path when this Apex 5 is in <see cref="ApexFluxArbiterState.AudioFallback"/>.
-        /// Prioritizes non-zero live game rumble over audio rumble.
+        /// Mixes gated grip rumble into the single-writer <see cref="Flydigi.FlydigiApexService.TakeRumble"/>
+        /// path when audio fallback or assist is active. Live game rumble takes priority.
         /// </summary>
         internal static bool TryMixAudioGripRumble(
             Guid device, byte gameLow, byte gameHigh, out byte outLow, out byte outHigh)

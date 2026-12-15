@@ -2,10 +2,7 @@ using System;
 
 namespace PadForge.Engine.ApexFlux
 {
-    /// <summary>
-    /// Tuning parameters for the ApexFlux dual-band, dual-envelope transient
-    /// audio-haptic gate (Phase 2).
-    /// </summary>
+    /// <summary>Tuning parameters for the dual-band transient audio-haptic gate.</summary>
     public sealed record AudioHapticDspConfig
     {
         /// <summary>Sub-bass / low-mid band lower cutoff in Hz (heavy left grip + trigger tension).</summary>

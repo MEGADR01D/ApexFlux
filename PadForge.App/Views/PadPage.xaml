@@ -8117,7 +8117,7 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- ApexFlux Hybrid Engine (Phases 1-3): opt-in DualSense + WASAPI audio-gated fallback for Apex 5 -->
+                        <!-- ApexFlux Hybrid Engine: DualSense + WASAPI audio-gated fallback for Apex 5 -->
                         <Border x:Name="ApexFluxHybridCard" Style="{StaticResource CardBorder}" Margin="0,12,0,0">
                             <StackPanel>
                                 <DockPanel LastChildFill="False" Margin="0,2,0,6">
@@ -8200,7 +8200,7 @@
                                                   IsChecked="{Binding DeviceConfig.ApexFluxTelemetryLogEnabled, Mode=TwoWay}"/>
                                     </controls:SettingRow>
 
-                                    <!-- Phase 5: Genre & Curated Game Presets, Multi-Pass Auto-Calibrate, Library Scanner & Space Station Yield -->
+                                    <!-- Presets, Auto-Calibrate, Library Scanner & Space Station Yield -->
                                     <Separator Margin="0,8,0,8" Opacity="0.25"/>
 
                                     <controls:SettingRow Grow="True" MinHeight="44">
@@ -11145,7 +11145,7 @@
                                                 <reset:SettingResetButton Command="{Binding DeviceConfig.ResetScreenColorSpreadCommand}" SettingLabel="{Binding Pad_Lighting_ScreenSpread, Source={x:Static strings:Strings.Instance}}" AutomationProperties.AutomationId="Reset_DeviceSlotConfig_ScreenColorSpread_8402"/>
                                             </controls:SettingRow>
 
-                                            <!-- Phase 4: Opt-in Apex 5 12-Zone Custom Screen Mirroring + LED Identification Helper -->
+                                            <!-- Apex 5 12-Zone Custom Screen Mirroring + LED Identification -->
                                             <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
                                                 <TextBlock Text="Apex 5 Custom 12-Zone Screen Mirroring" Style="{StaticResource EndsLabel}"/>
                                                 <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"

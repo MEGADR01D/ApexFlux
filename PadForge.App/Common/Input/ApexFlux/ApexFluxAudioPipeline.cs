@@ -5,8 +5,7 @@ namespace PadForge.Common.Input.ApexFlux
 {
     /// <summary>
     /// Coordinates per-PID WASAPI Process Loopback capture, <see cref="AudioHapticDspEngine"/>,
-    /// and the dry-run <see cref="AudioGateTelemetryLogger"/> (Phase 2).
-    /// Phase 3 consumes <see cref="LatestFrame"/> through <c>ApexFluxServoGuard</c>.
+    /// and the optional <see cref="AudioGateTelemetryLogger"/>.
     /// </summary>
     internal sealed class ApexFluxAudioPipeline : IDisposable
     {

@@ -16,11 +16,9 @@ namespace PadForge.Engine.ApexFlux
         string MatchedPresetId);
 
     /// <summary>
-    /// Read-only multi-store &amp; custom-folder game executable scanner (Phase 5).
-    /// Supports Steam (Windows Registry <c>SteamPath</c> + <c>libraryfolders.vdf</c> +
-    /// <c>appmanifest_*.acf</c>), Epic Games Store (<c>Manifests/*.item</c>), and user-defined
-    /// library folders (GOG, Xbox, standalone installs). Uses 3-tier matching (store manifest
-    /// display name → folder name → executable filename) with zero memory hooks.
+    /// Scans Steam (<c>libraryfolders.vdf</c> and <c>appmanifest_*.acf</c>), Epic Games
+    /// (<c>Manifests/*.item</c>), and user-added folders for installed game executables.
+    /// Read-only filesystem and registry checks only.
     /// </summary>
     public static class ApexFluxGameLibraryScanner
     {

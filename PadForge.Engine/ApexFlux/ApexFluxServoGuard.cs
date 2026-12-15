@@ -3,9 +3,7 @@ using PadForge.Engine.Flydigi;
 
 namespace PadForge.Engine.ApexFlux
 {
-    /// <summary>
-    /// Tuning parameters for <see cref="ApexFluxServoGuard"/> (Phase 3).
-    /// </summary>
+    /// <summary>Tuning parameters for <see cref="ApexFluxServoGuard"/>.</summary>
     public sealed record ApexFluxServoGuardConfig
     {
         /// <summary>Minimum trigger travel (0.0-1.0) required before dynamic audio-trigger
@@ -64,7 +62,7 @@ namespace PadForge.Engine.ApexFlux
         float DutyMultiplier);
 
     /// <summary>
-    /// Phase 3 controller-state gating and servo-protection layer sitting between
+    /// Controller-state gating and servo protection sitting between
     /// <see cref="AudioHapticDspEngine"/> and <see cref="FlydigiTriggerCommand"/> output:
     /// <list type="bullet">
     /// <item>Decoupled grips vs. triggers (grips fire when audio gate opens; triggers require

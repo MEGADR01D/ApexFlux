@@ -3,7 +3,7 @@ using System;
 namespace PadForge.Engine.ApexFlux
 {
     /// <summary>
-    /// Pure-C# real-time audio-haptic DSP engine for ApexFlux (Phase 2).
+    /// Real-time audio-haptic DSP engine.
     ///
     /// <para>Pipeline per audio block:</para>
     /// <list type="number">

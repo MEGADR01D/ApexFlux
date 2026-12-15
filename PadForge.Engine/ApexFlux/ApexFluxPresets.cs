@@ -22,9 +22,7 @@ namespace PadForge.Engine.ApexFlux
     }
 
     /// <summary>
-    /// Starter genre preset or curated game preset for the ApexFlux Hybrid Engine (Phase 5).
-    /// Provides offline DualSense support metadata (auto-toggling Hybrid Audio Assist) and
-    /// 3-tier matching hints (manifest title, folder name, executable filename — zero memory hooks).
+    /// Genre starter or per-game tuning preset for the ApexFlux hybrid engine.
     /// </summary>
     public sealed record ApexFluxPreset(
         string Id,
