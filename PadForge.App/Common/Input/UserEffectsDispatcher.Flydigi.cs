@@ -158,10 +158,14 @@ namespace PadForge.Common.Input
             string matchedProfile = ForegroundMonitorService.CurrentMatchedProfileId;
             string fgExe = ForegroundMonitorService.CurrentForegroundExePath;
             uint fgPid = ForegroundMonitorService.CurrentForegroundPid;
-            bool fgIsShellOrSelf = fgPid == 0 || IsDesktopOrSelfExe(fgExe);
+            bool fgIsNonGame = fgPid == 0 || IsDesktopOrNonGameExe(fgExe);
+            DiscoveredGame scannedFg = null;
+            bool fgIsKnownGame = !fgIsNonGame
+                && (ApexFluxGameLibraryScanner.TryLookupScannedGame(fgExe, out scannedFg)
+                    || ApexFluxPresets.TryMatchGame(null, null, fgExe, out _));
 
             // Auto-apply preset on foreground game change: custom profile -> curated game -> genre -> balanced.
-            if (devCfg.ApexFluxAutoMatchCuratedGames && !fgIsShellOrSelf && !string.IsNullOrEmpty(fgExe))
+            if (devCfg.ApexFluxAutoMatchCuratedGames && !fgIsNonGame && !string.IsNullOrEmpty(fgExe))
             {
                 if (!_lastAutoMatchedExe.TryGetValue(ud.InstanceGuid, out string prevExe)
                     || !string.Equals(prevExe, fgExe, StringComparison.OrdinalIgnoreCase))
@@ -169,19 +173,19 @@ namespace PadForge.Common.Input
                     _lastAutoMatchedExe[ud.InstanceGuid] = fgExe;
                     if (string.IsNullOrEmpty(matchedProfile))
                     {
-                        ApexFluxGameLibraryScanner.TryLookupScannedGame(fgExe, out var scanned);
-                        if (ApexFluxPresets.TryMatchGame(scanned?.DisplayName, scanned?.LibraryFolder, fgExe, out var curated))
+                        if (ApexFluxPresets.TryMatchGame(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, out var curated))
                             devCfg.ApplyApexFluxPreset(curated);
-                        else
-                            devCfg.ApplyApexFluxPreset(ApexFluxPresets.InferGenrePreset(scanned?.DisplayName, scanned?.LibraryFolder, fgExe));
+                        else if (fgIsKnownGame)
+                            devCfg.ApplyApexFluxPreset(ApexFluxPresets.InferGenrePreset(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe));
                     }
                 }
             }
 
-            // Tracked game detection (zero hardcoded desktop app lists):
-            // - When Auto-Profile Switching has configured profiles, the matched profile owns focus.
-            // - On Default profile, once a DualSense stream latches on foreground PID P, we pin P:
-            //   switching to ANY other window (fgPid != P) immediately pauses & tears down L2/R2!
+            // Tracked game detection:
+            // - With Auto-Profile Switching configured, the matched profile owns focus.
+            // - On Default profile, focusing any scanned/curated game immediately pins its PID;
+            //   otherwise a non-desktop app receiving DualSense packets pins once. Switching to
+            //   any other window pauses & tears down L2/R2 immediately.
             bool hasAutoProfiles = SettingsManager.EnableAutoProfileSwitching
                 && SettingsManager.Profiles != null && SettingsManager.Profiles.Count > 0;
 
@@ -191,22 +195,30 @@ namespace PadForge.Common.Input
 
             if (hasAutoProfiles)
             {
-                trackedRunning = !string.IsNullOrEmpty(matchedProfile) || (!fgIsShellOrSelf && (haveLeft || haveRight));
-                trackedForeground = trackedRunning && !fgIsShellOrSelf;
+                trackedRunning = !string.IsNullOrEmpty(matchedProfile) || (!fgIsNonGame && (haveLeft || haveRight));
+                trackedForeground = trackedRunning && !fgIsNonGame;
                 sessionKey = matchedProfile ?? fgExe ?? string.Empty;
             }
             else
             {
                 _pinnedGamePid.TryGetValue(ud.InstanceGuid, out uint pinnedPid);
-                if (pinnedPid == 0 && !fgIsShellOrSelf && (haveLeft || haveRight))
+                if (fgIsKnownGame)
                 {
-                    pinnedPid = fgPid;
-                    _pinnedGamePid[ud.InstanceGuid] = pinnedPid;
+                    if (pinnedPid != fgPid)
+                    {
+                        pinnedPid = fgPid;
+                        _pinnedGamePid[ud.InstanceGuid] = pinnedPid;
+                    }
                 }
                 else if (pinnedPid != 0 && !IsProcessAlive(pinnedPid))
                 {
                     pinnedPid = 0;
                     _pinnedGamePid.Remove(ud.InstanceGuid);
+                }
+                else if (pinnedPid == 0 && !fgIsNonGame && (haveLeft || haveRight))
+                {
+                    pinnedPid = fgPid;
+                    _pinnedGamePid[ud.InstanceGuid] = pinnedPid;
                 }
 
                 if (pinnedPid != 0)
@@ -217,8 +229,8 @@ namespace PadForge.Common.Input
                 }
                 else
                 {
-                    trackedRunning = !fgIsShellOrSelf;
-                    trackedForeground = !fgIsShellOrSelf;
+                    trackedRunning = !fgIsNonGame;
+                    trackedForeground = !fgIsNonGame;
                     sessionKey = fgExe ?? string.Empty;
                 }
             }
@@ -451,15 +463,22 @@ namespace PadForge.Common.Input
             }
         }
 
-        private static bool IsDesktopOrSelfExe(string exePath)
+        private static readonly HashSet<string> s_nonGameExes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "PadForge.exe", "explorer.exe", "SearchHost.exe", "ShellExperienceHost.exe",
+            "StartMenuExperienceHost.exe", "ApplicationFrameHost.exe", "LockApp.exe",
+            "Antigravity.exe", "Code.exe", "devenv.exe", "chrome.exe", "msedge.exe",
+            "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "Discord.exe",
+            "steam.exe", "steamwebhelper.exe", "EpicGamesLauncher.exe", "GalaxyClient.exe",
+            "Taskmgr.exe", "powershell.exe", "pwsh.exe", "WindowsTerminal.exe", "cmd.exe",
+            "notepad.exe", "SignalRgb.exe", "Flydigi Space Station.exe",
+        };
+
+        internal static bool IsDesktopOrNonGameExe(string exePath)
         {
             if (string.IsNullOrEmpty(exePath)) return true;
             string name = System.IO.Path.GetFileName(exePath);
-            return string.Equals(name, "PadForge.exe", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(name, "explorer.exe", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(name, "SearchHost.exe", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(name, "ShellExperienceHost.exe", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(name, "StartMenuExperienceHost.exe", StringComparison.OrdinalIgnoreCase);
+            return string.IsNullOrEmpty(name) || s_nonGameExes.Contains(name);
         }
 
         private static bool IsProcessAlive(uint pid)

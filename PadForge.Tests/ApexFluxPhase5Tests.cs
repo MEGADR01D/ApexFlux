@@ -229,5 +229,14 @@ namespace PadForge.Tests
             Assert.Contains("<RunLevel>HighestAvailable</RunLevel>", xml);
             Assert.Contains("<UserId>MEGA\\pc</UserId>", xml);
         }
+
+        [Fact]
+        public void NonGameDesktopAppsAreRejectedFromGamePinning()
+        {
+            Assert.True(PadForge.Common.Input.UserEffectsDispatcher.IsDesktopOrNonGameExe(@"C:\Users\pc\AppData\Local\Programs\Antigravity\Antigravity.exe"));
+            Assert.True(PadForge.Common.Input.UserEffectsDispatcher.IsDesktopOrNonGameExe(@"C:\Program Files\Google\Chrome\Application\chrome.exe"));
+            Assert.True(PadForge.Common.Input.UserEffectsDispatcher.IsDesktopOrNonGameExe(@"C:\Program Files (x86)\Steam\steam.exe"));
+            Assert.False(PadForge.Common.Input.UserEffectsDispatcher.IsDesktopOrNonGameExe(@"C:\Program Files (x86)\Steam\steamapps\common\Where Winds Meet\Engine\Binaries\Win64r\wwm.exe"));
+        }
     }
 }
