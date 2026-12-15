@@ -9,7 +9,7 @@
 
     <!-- The Polling Rate list's look, shared with the Settings page. -->
     <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="/PadForge;component/Resources/PollingRateList.xaml"/>
+        <ResourceDictionary Source="PollingRateList.xaml"/>
     </ResourceDictionary.MergedDictionaries>
 
     <!-- ═══════════════════════════════════════════
