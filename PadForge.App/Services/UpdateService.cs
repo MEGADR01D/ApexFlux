@@ -293,7 +293,7 @@ namespace PadForge.Services
     /// </summary>
     internal static class UpdateService
     {
-        internal const string Repo = "hifihedgehog/PadForge";
+        internal const string Repo = "MEGADR01D/ApexFlux";
 
         /// <summary>The page where a report goes: a new Q&amp;A discussion,
         /// the first stop the issue chooser and the bug form name
