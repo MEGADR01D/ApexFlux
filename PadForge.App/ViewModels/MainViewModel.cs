@@ -137,7 +137,7 @@ namespace PadForge.ViewModels
 
         public MainViewModel()
         {
-            Title = Strings.Instance.Common_PadForge;
+            Title = GetAppTitle();
 
             // Create pad ViewModels (one per virtual controller slot).
             for (int i = 0; i < Common.Input.InputManager.MaxPads; i++)
@@ -212,9 +212,18 @@ namespace PadForge.ViewModels
                     m.RefreshTypesThrough();
         }
 
+        private static string GetAppTitle()
+        {
+#if DEBUG
+            return $"{Strings.Instance.Common_PadForge} - Debug";
+#else
+            return Strings.Instance.Common_PadForge;
+#endif
+        }
+
         protected override void OnCultureChanged()
         {
-            Title = Strings.Instance.Common_PadForge;
+            Title = GetAppTitle();
             RefreshEngineStatus();
         }
 

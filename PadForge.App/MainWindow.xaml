@@ -78,7 +78,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <controls:DecorativeImage FlowDirection="LeftToRight" Source="/Resources/PadForge-icon.png" Width="24" Height="24"
                                    RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center"/>
-                            <TextBlock Text="PadForge" FontSize="14" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"
                                        VerticalAlignment="Center" Margin="10,0,0,0"/>
                         </StackPanel>
                     </Border>

@@ -8074,7 +8074,7 @@ namespace PadForge
         private void SetupNotifyIcon()
         {
             _notifyIcon = new System.Windows.Forms.NotifyIcon();
-            _notifyIcon.Text = Strings.Instance.Common_PadForge;
+            _notifyIcon.Text = _viewModel?.Title ?? Strings.Instance.Common_PadForge;
 
             // Load icon from the running executable.
             var exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
