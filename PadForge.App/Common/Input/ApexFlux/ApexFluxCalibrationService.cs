@@ -199,10 +199,10 @@ namespace PadForge.Common.Input.ApexFlux
         {
             lock (s_uiGate)
             {
-                if (s_hotkeyTimer != null)
+                if (s_timer != null)
                 {
-                    s_hotkeyTimer.Stop();
-                    s_hotkeyTimer = null;
+                    s_timer.Stop();
+                    s_timer = null;
                 }
                 if (s_overlay != null)
                 {
