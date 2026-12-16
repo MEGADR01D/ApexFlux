@@ -3762,6 +3762,9 @@ namespace PadForge
                     _trayMenuHost = null;
                 }
 
+                // Close calibration overlay and stop its hotkey timer so no hidden WPF window blocks exit.
+                Common.Input.ApexFlux.ApexFluxCalibrationService.Shutdown();
+
                 // Unwire device service.
                 _deviceService?.UnwireEvents();
 

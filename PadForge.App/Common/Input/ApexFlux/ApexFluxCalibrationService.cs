@@ -183,9 +183,34 @@ namespace PadForge.Common.Input.ApexFlux
                 lock (s_uiGate)
                 {
                     if (s_overlay != null)
-                        s_overlay.Hide();
+                    {
+                        try { s_overlay.Close(); } catch { }
+                        s_overlay = null;
+                    }
                 }
             });
+        }
+
+        /// <summary>
+        /// Stops the calibration hotkey timer and closes any open overlay window so WPF
+        /// can exit cleanly on app shutdown.
+        /// </summary>
+        public static void Shutdown()
+        {
+            lock (s_uiGate)
+            {
+                if (s_hotkeyTimer != null)
+                {
+                    s_hotkeyTimer.Stop();
+                    s_hotkeyTimer = null;
+                }
+                if (s_overlay != null)
+                {
+                    try { s_overlay.Close(); } catch { }
+                    s_overlay = null;
+                }
+                s_activeConfig = null;
+            }
         }
     }
 }
