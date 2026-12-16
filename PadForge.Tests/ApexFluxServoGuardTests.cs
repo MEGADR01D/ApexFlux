@@ -53,6 +53,7 @@ namespace PadForge.Tests
         {
             var guard = new ApexFluxServoGuard(new ApexFluxServoGuardConfig
             {
+                EngineMode = ApexFluxTriggerEngineMode.ClassicNoLatch,
                 PullDeadzone = 0.08f,
                 IdleSpikeThreshold = 0.78f,
             });
@@ -133,6 +134,136 @@ namespace PadForge.Tests
             var res = guard.Evaluate(in dsp, 0, 0, gameRumbleLow: 60, gameRumbleHigh: 30, nowMs: 1000);
             Assert.Equal((byte)60, res.GripLow);
             Assert.Equal((byte)30, res.GripHigh);
+        }
+
+        [Fact]
+        public void EvaluateGripOnlyNeverSwallowsTriggerReleaseOffPacket()
+        {
+            var guard = new ApexFluxServoGuard(new ApexFluxServoGuardConfig
+            {
+                EngineMode = ApexFluxTriggerEngineMode.ClassicNoLatch,
+                PullDeadzone = 0.08f,
+                MaxTriggerForce = 0.9f,
+            });
+
+            var loud = MakeDsp(leftGrip: 0.6f, rightGrip: 0.6f, trigTension: 0.7f, trigRattle: 0.0f);
+            var engaged = guard.Evaluate(in loud, leftTriggerPos: 200, rightTriggerPos: 0, 0, 0, nowMs: 1000);
+            Assert.True(engaged.LeftTriggerToEmit.HasValue && !engaged.LeftTriggerToEmit.Value.IsOff);
+
+            // Simulate 1000 Hz rumble thread calling EvaluateGripOnly after finger leaves trigger.
+            var silent = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f);
+            for (int i = 0; i < 10; i++)
+                _ = guard.EvaluateGripOnly(in silent, 0, 0);
+
+            // Next 60 Hz arbiter tick must still receive the Off release command!
+            var released = guard.Evaluate(in silent, leftTriggerPos: 0, rightTriggerPos: 0, 0, 0, nowMs: 1020);
+            Assert.True(released.LeftTriggerToEmit.HasValue);
+            Assert.True(released.LeftTriggerToEmit.Value.IsOff);
+        }
+
+        [Fact]
+        public void CombatAwareEnforcesStrictSixPointWeaponAndAttackForceHierarchy()
+        {
+            var dsp = new AudioHapticDspFrame(
+                TimestampMs: 1000, SubBassEnergy: 0.02f, MidBassEnergy: 0.03f,
+                FastEnvelope: 0.04f, SlowFloor: 0.01f, TransientRatio: 2.5f,
+                GateOpen: true, GateGain: 1f, MenuAttenuation: 1f,
+                LeftGripTarget: 0.4f, RightGripTarget: 0.4f,
+                TriggerTensionTarget: 0.5f, TriggerRattleTarget: 0.5f);
+
+            float EvalForce(ApexFluxSingleTriggerRole role, float weight)
+            {
+                bool ok = ApexFluxCombatTriggerModel.ComputeCombatCommand(
+                    FlydigiTriggerSide.Left, ApexFluxTriggerEngineMode.CombatAwareRamp, role, in dsp,
+                    pullNorm: 0.6f, pullDeadzone: 0.08f, pullHoldMs: 60f, deepHoldMs: 40f,
+                    wasCharged: false, chargedRecoilRemainingMs: 0f, weaponWeight: weight,
+                    maxForce: 1.0f, dutyMultiplier: 1.0f,
+                    out var cmd, out float desiredForce, out _);
+                Assert.True(ok);
+                Assert.Equal(FlydigiTriggerMode.Race, cmd.Mode);
+                return desiredForce;
+            }
+
+            float lightW_lightA = EvalForce(ApexFluxSingleTriggerRole.LightAttack, 0.0f);
+            float medW_lightA   = EvalForce(ApexFluxSingleTriggerRole.LightAttack, 0.5f);
+            float heavyW_lightA = EvalForce(ApexFluxSingleTriggerRole.LightAttack, 1.0f);
+            float lightW_heavyA = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 0.0f);
+            float medW_heavyA   = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 0.5f);
+            float heavyW_heavyA = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 1.0f);
+
+            Assert.InRange(lightW_lightA, 0.17f, 0.24f);
+            Assert.True(lightW_lightA < medW_lightA);
+            Assert.True(medW_lightA < heavyW_lightA);
+            Assert.True(heavyW_lightA < lightW_heavyA);
+            Assert.True(lightW_heavyA < medW_heavyA);
+            Assert.True(medW_heavyA < heavyW_heavyA);
+        }
+
+        [Fact]
+        public void CombatAwareOptionBUsesBreakForHeavyAndSustainsChargedHoldThroughSilentAudio()
+        {
+            var guard = new ApexFluxServoGuard(new ApexFluxServoGuardConfig
+            {
+                EngineMode = ApexFluxTriggerEngineMode.CombatAwareBreak,
+                TriggerScheme = ApexFluxTriggerScheme.MeleeL2LightR2Heavy,
+                PullDeadzone = 0.08f,
+                MaxTriggerForce = 0.9f,
+            });
+
+            // Regular heavy attack tap (R2) -> tactile Break mode.
+            var impact = MakeDsp(trigTension: 0.5f, trigRattle: 0.6f);
+            var heavyTap = guard.Evaluate(in impact, 0, rightTriggerPos: 160, 0, 0, nowMs: 1000);
+            Assert.True(heavyTap.RightTriggerToEmit.HasValue);
+            Assert.Equal(FlydigiTriggerMode.Break, heavyTap.RightTriggerToEmit.Value.Mode);
+
+            // Continue holding R2 past 240 ms even after frontloaded audio drops to silence -> sustained Race tension!
+            var silent = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f);
+            FlydigiTriggerCommand? lastActive = null;
+            for (long t = 1050; t <= 1600; t += 50)
+            {
+                var step = guard.Evaluate(in silent, 0, rightTriggerPos: 210, 0, 0, nowMs: t);
+                if (step.RightTriggerToEmit.HasValue)
+                    lastActive = step.RightTriggerToEmit;
+            }
+            Assert.True(lastActive.HasValue);
+            Assert.Equal(FlydigiTriggerMode.Race, lastActive.Value.Mode);
+
+            // Release R2 -> immediately clears to Off.
+            var rel = guard.Evaluate(in silent, 0, rightTriggerPos: 0, 0, 0, nowMs: 1650);
+            Assert.True(rel.RightTriggerToEmit.HasValue);
+            Assert.True(rel.RightTriggerToEmit.Value.IsOff);
+        }
+
+        [Fact]
+        public void WeaponWeightEstimatorAdaptsFromLightToHeavyWeapons()
+        {
+            var est = new ApexFluxWeaponWeightEstimator();
+
+            // 5 light-sword transients (mid-bass dominant).
+            var lightHit = new AudioHapticDspFrame(
+                1000, SubBassEnergy: 0.010f, MidBassEnergy: 0.025f,
+                FastEnvelope: 0.028f, SlowFloor: 0.008f, TransientRatio: 3.0f,
+                GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0f, 0f, 0f, 0f);
+            for (int i = 0; i < 5; i++)
+                est.ObserveTransient(in lightHit, attackTriggerActiveRecently: true);
+            Assert.True(est.CurrentWeight < 0.30f, $"Expected light weight < 0.30, got {est.CurrentWeight}");
+
+            // 5 heavy-weapon transients (sub-bass dominant & louder).
+            var heavyHit = new AudioHapticDspFrame(
+                2000, SubBassEnergy: 0.075f, MidBassEnergy: 0.030f,
+                FastEnvelope: 0.095f, SlowFloor: 0.015f, TransientRatio: 4.0f,
+                GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0f, 0f, 0f, 0f);
+            for (int i = 0; i < 5; i++)
+                est.ObserveTransient(in heavyHit, attackTriggerActiveRecently: true);
+            Assert.True(est.CurrentWeight > 0.70f, $"Expected heavy weight > 0.70, got {est.CurrentWeight}");
+        }
+
+        [Fact]
+        public void SteamGenreMapperMapsRacingActionRpgAndShootersCleanly()
+        {
+            Assert.Equal(ApexFluxGenre.RacingSim, ApexFluxGenreLookupService.MapSteamGenres(new[] { "Racing", "Sports" }, "Forza Horizon 5"));
+            Assert.Equal(ApexFluxGenre.ActionRpgMelee, ApexFluxGenreLookupService.MapSteamGenres(new[] { "Action", "RPG", "Adventure" }, "Where Winds Meet"));
+            Assert.Equal(ApexFluxGenre.FpsShooter, ApexFluxGenreLookupService.MapSteamGenres(new[] { "Action", "RPG" }, "Cyberpunk 2077"));
         }
     }
 }

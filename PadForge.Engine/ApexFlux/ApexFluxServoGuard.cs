@@ -42,6 +42,24 @@ namespace PadForge.Engine.ApexFlux
         /// <summary>Exponential decay time constant (ms) once sustained-load duty guard engages.</summary>
         public float SustainedDecayTauMs { get; init; } = 1200f;
 
+        /// <summary>Selectable trigger engine mode (Classic No-Latch vs. Combat-Aware Option A / Option B).</summary>
+        public ApexFluxTriggerEngineMode EngineMode { get; init; } = ApexFluxTriggerEngineMode.CombatAwareRamp;
+
+        /// <summary>Per-game trigger combat scheme (Symmetric, Melee, Shooter, Custom).</summary>
+        public ApexFluxTriggerScheme TriggerScheme { get; init; } = ApexFluxTriggerScheme.Symmetric;
+
+        /// <summary>Custom role for Left Trigger (L2) when <see cref="TriggerScheme"/> is Custom.</summary>
+        public ApexFluxSingleTriggerRole CustomLeftRole { get; init; } = ApexFluxSingleTriggerRole.LightAttack;
+
+        /// <summary>Custom role for Right Trigger (R2) when <see cref="TriggerScheme"/> is Custom.</summary>
+        public ApexFluxSingleTriggerRole CustomRightRole { get; init; } = ApexFluxSingleTriggerRole.HeavyAttack;
+
+        /// <summary>Optional calibrated light-weapon sub-bass share anchor.</summary>
+        public float? LightSubShareAnchor { get; init; }
+
+        /// <summary>Optional calibrated heavy-weapon sub-bass share anchor.</summary>
+        public float? HeavySubShareAnchor { get; init; }
+
         public float ClampedPullDeadzone => Math.Clamp(PullDeadzone, 0f, 0.35f);
         public float ClampedDeltaDeadband => Math.Clamp(DeltaDeadband, 0.03f, 0.15f);
         public float ClampedMaxRateHz => Math.Clamp(MaxRateHz, 25f, 50f);
@@ -87,21 +105,38 @@ namespace PadForge.Engine.ApexFlux
             public long LastTokenRefillMs;
             public float SustainedHighMs;
             public float DutyMultiplier = 1f;
+            public float PullHoldMs;
+            public float DeepHoldMs;
+            public float ReleasedIdleMs;
+            public bool WasCharged;
+            public float ChargedRecoilRemainingMs;
+            public long LastActivePullMs;
         }
 
         private readonly TriggerChannel _left = new();
         private readonly TriggerChannel _right = new();
+        private readonly ApexFluxWeaponWeightEstimator _weaponWeight = new();
         private long _lastEvalMs;
+
+        public float EstimatedWeaponWeight
+        {
+            get { lock (_gate) return _weaponWeight.CurrentWeight; }
+        }
 
         public ApexFluxServoGuard(ApexFluxServoGuardConfig config = null)
         {
             _config = config ?? new ApexFluxServoGuardConfig();
+            _weaponWeight.SetCalibrationAnchors(_config.LightSubShareAnchor, _config.HeavySubShareAnchor);
         }
 
         public void UpdateConfig(ApexFluxServoGuardConfig config)
         {
             if (config == null) return;
-            lock (_gate) _config = config;
+            lock (_gate)
+            {
+                _config = config;
+                _weaponWeight.SetCalibrationAnchors(_config.LightSubShareAnchor, _config.HeavySubShareAnchor);
+            }
         }
 
         public void Reset()
@@ -110,7 +145,27 @@ namespace PadForge.Engine.ApexFlux
             {
                 ResetChannel(_left);
                 ResetChannel(_right);
+                _weaponWeight.Reset();
                 _lastEvalMs = 0;
+            }
+        }
+
+        /// <summary>
+        /// Clears combat hold/charge state for a trigger currently owned by native DualSense
+        /// (for example a bow draw on L1+R2) so returning to audio assist starts fresh.
+        /// </summary>
+        public void NotifyExternalOverride(FlydigiTriggerSide side)
+        {
+            lock (_gate)
+            {
+                var ch = side == FlydigiTriggerSide.Left ? _left : _right;
+                ch.PullHoldMs = 0f;
+                ch.DeepHoldMs = 0f;
+                ch.WasCharged = false;
+                ch.ChargedRecoilRemainingMs = 0f;
+                ch.HasEmitted = false;
+                ch.LastEmitted = default;
+                ch.LastEmittedForce = 0f;
             }
         }
 
@@ -124,6 +179,34 @@ namespace PadForge.Engine.ApexFlux
             ch.LastTokenRefillMs = 0;
             ch.SustainedHighMs = 0f;
             ch.DutyMultiplier = 1f;
+            ch.PullHoldMs = 0f;
+            ch.DeepHoldMs = 0f;
+            ch.ReleasedIdleMs = 0f;
+            ch.WasCharged = false;
+            ch.ChargedRecoilRemainingMs = 0f;
+            ch.LastActivePullMs = 0;
+        }
+
+        /// <summary>
+        /// Pure grip-rumble evaluation for the high-rate rumble thread. Never mutates trigger
+        /// channel state so it cannot swallow trigger Off transitions from <see cref="Evaluate"/>.
+        /// </summary>
+        public (byte GripLow, byte GripHigh) EvaluateGripOnly(
+            in AudioHapticDspFrame dsp,
+            byte gameRumbleLow,
+            byte gameRumbleHigh)
+        {
+            ApexFluxServoGuardConfig cfg;
+            lock (_gate) cfg = _config;
+
+            float gripGain = cfg.ClampedGripGain;
+            byte audioLow = (byte)Math.Clamp((int)MathF.Round(dsp.LeftGripTarget * gripGain * 255f), 0, 255);
+            byte audioHigh = (byte)Math.Clamp((int)MathF.Round(dsp.RightGripTarget * gripGain * 255f), 0, 255);
+
+            if (cfg.PreferGameRumble && (gameRumbleLow > 0 || gameRumbleHigh > 0))
+                return (gameRumbleLow, gameRumbleHigh);
+
+            return (Math.Max(gameRumbleLow, audioLow), Math.Max(gameRumbleHigh, audioHigh));
         }
 
         public ApexFluxServoOutput Evaluate(
@@ -140,21 +223,15 @@ namespace PadForge.Engine.ApexFlux
                 _lastEvalMs = nowMs;
 
                 // 1. Decoupled grip rumble (fires even with fingers off triggers).
-                float gripGain = _config.ClampedGripGain;
-                byte audioLow = (byte)Math.Clamp((int)MathF.Round(dsp.LeftGripTarget * gripGain * 255f), 0, 255);
-                byte audioHigh = (byte)Math.Clamp((int)MathF.Round(dsp.RightGripTarget * gripGain * 255f), 0, 255);
+                var (gripLow, gripHigh) = EvaluateGripOnly(in dsp, gameRumbleLow, gameRumbleHigh);
 
-                byte gripLow, gripHigh;
-                if (_config.PreferGameRumble && (gameRumbleLow > 0 || gameRumbleHigh > 0))
-                {
-                    gripLow = gameRumbleLow;
-                    gripHigh = gameRumbleHigh;
-                }
-                else
-                {
-                    gripLow = Math.Max(gameRumbleLow, audioLow);
-                    gripHigh = Math.Max(gameRumbleHigh, audioHigh);
-                }
+                // Update weapon-weight estimator when either trigger was recently pulled.
+                float dz = _config.ClampedPullDeadzone;
+                if (leftTriggerPos / 255f >= dz) _left.LastActivePullMs = nowMs;
+                if (rightTriggerPos / 255f >= dz) _right.LastActivePullMs = nowMs;
+                bool recentAttackPull = (_left.LastActivePullMs > 0 && nowMs - _left.LastActivePullMs <= 350)
+                    || (_right.LastActivePullMs > 0 && nowMs - _right.LastActivePullMs <= 350);
+                _weaponWeight.ObserveTransient(in dsp, recentAttackPull);
 
                 // 2. Per-trigger controller-state gating, duty guard, deadband & token bucket.
                 var emitLeft = EvaluateTriggerLocked(_left, FlydigiTriggerSide.Left, in dsp, leftTriggerPos, dtMs, nowMs);
@@ -175,72 +252,128 @@ namespace PadForge.Engine.ApexFlux
         {
             float maxForce = _config.ClampedMaxTriggerForce;
             float pullNorm = triggerPos / 255f;
-            float peakTarget = MathF.Max(dsp.TriggerTensionTarget, dsp.TriggerRattleTarget);
+            float dz = _config.ClampedPullDeadzone;
+            bool pulled = pullNorm >= dz;
 
-            bool pulled = pullNorm >= _config.ClampedPullDeadzone;
-            bool spikeOverride = peakTarget >= _config.IdleSpikeThreshold;
-            bool active = dsp.GateGain > 0.01f && peakTarget > 0.03f && (pulled || spikeOverride);
-
-            FlydigiTriggerCommand desired;
-            float desiredForce;
-
-            if (!active)
+            // Track pull hold, deep charge hold, and idle release timers.
+            if (pulled)
             {
-                // Cool down sustained-load timer when trigger is idle.
-                ch.SustainedHighMs = MathF.Max(0f, ch.SustainedHighMs - dtMs * 2f);
-                ch.DutyMultiplier = MathF.Min(1f, ch.DutyMultiplier + dtMs / 1000f);
-                desired = FlydigiTriggerCommand.Off(side);
-                desiredForce = 0f;
+                ch.ReleasedIdleMs = 0f;
+                ch.PullHoldMs += dtMs;
+                if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold)
+                {
+                    ch.DeepHoldMs += dtMs;
+                    if (ch.DeepHoldMs >= ApexFluxCombatTriggerModel.ChargeHoldThresholdMs)
+                        ch.WasCharged = true;
+                }
+                else if (ch.WasCharged && ch.ChargedRecoilRemainingMs <= 0f)
+                {
+                    // Trigger is lifting back out of a deep charge -> brief recoil window while still above deadzone.
+                    ch.ChargedRecoilRemainingMs = ApexFluxCombatTriggerModel.ChargedRecoilWindowMs;
+                }
+                if (ch.ChargedRecoilRemainingMs > 0f)
+                    ch.ChargedRecoilRemainingMs = MathF.Max(0f, ch.ChargedRecoilRemainingMs - dtMs);
             }
             else
             {
-                float rawForce = Math.Clamp(peakTarget * maxForce, 0f, maxForce);
+                ch.PullHoldMs = 0f;
+                ch.DeepHoldMs = 0f;
+                ch.WasCharged = false;
+                ch.ChargedRecoilRemainingMs = 0f;
+                ch.ReleasedIdleMs = pullNorm <= 0.05f ? ch.ReleasedIdleMs + dtMs : 0f;
+            }
 
-                // Sustained-load duty guard: decay if held near max force for > SustainedMaxSeconds.
-                float highThreshold = maxForce * _config.SustainedHighFraction;
-                if (rawForce >= highThreshold)
+            FlydigiTriggerCommand desired;
+            float desiredForce;
+            bool active;
+
+            if (_config.EngineMode == ApexFluxTriggerEngineMode.ClassicNoLatch)
+            {
+                float peakTarget = MathF.Max(dsp.TriggerTensionTarget, dsp.TriggerRattleTarget);
+                bool spikeOverride = peakTarget >= _config.IdleSpikeThreshold;
+                active = dsp.GateGain > 0.01f && peakTarget > 0.03f && (pulled || spikeOverride);
+
+                if (!active)
                 {
-                    ch.SustainedHighMs += dtMs;
-                    if (ch.SustainedHighMs >= _config.SustainedMaxSeconds * 1000f)
+                    ch.SustainedHighMs = MathF.Max(0f, ch.SustainedHighMs - dtMs * 2f);
+                    ch.DutyMultiplier = MathF.Min(1f, ch.DutyMultiplier + dtMs / 1000f);
+                    desired = FlydigiTriggerCommand.Off(side);
+                    desiredForce = 0f;
+                }
+                else
+                {
+                    float rawForce = Math.Clamp(peakTarget * maxForce, 0f, maxForce);
+                    UpdateDutyGuard(ch, rawForce, maxForce, dtMs);
+                    desiredForce = Math.Clamp(rawForce * ch.DutyMultiplier, 0f, maxForce);
+                    byte forceByte = (byte)Math.Clamp((int)MathF.Round(desiredForce * 255f), 1, 255);
+                    byte startByte = (byte)Math.Clamp((int)MathF.Round(dz * 255f), 0, 180);
+
+                    if (dsp.TriggerRattleTarget > dsp.TriggerTensionTarget * 1.15f)
                     {
-                        float alpha = 1f - MathF.Exp(-dtMs / MathF.Max(100f, _config.SustainedDecayTauMs));
-                        ch.DutyMultiplier += (_config.SustainedDutyCeiling - ch.DutyMultiplier) * alpha;
+                        byte freqByte = (byte)Math.Clamp(18 + (int)(dsp.TriggerRattleTarget * 28f), 15, 50);
+                        desired = new FlydigiTriggerCommand(
+                            Side: side,
+                            Mode: FlydigiTriggerMode.Rattle,
+                            P0: startByte,
+                            P1: Math.Max((byte)1, (byte)(forceByte / 2)),
+                            P2: forceByte,
+                            P3: freqByte,
+                            P4: 0);
+                    }
+                    else
+                    {
+                        desired = new FlydigiTriggerCommand(
+                            Side: side,
+                            Mode: FlydigiTriggerMode.Race,
+                            P0: startByte,
+                            P1: forceByte,
+                            P2: 0,
+                            P3: 0,
+                            P4: 0);
                     }
                 }
+            }
+            else
+            {
+                var role = ApexFluxCombatTriggerModel.ResolveRole(
+                    _config.TriggerScheme, side, _config.CustomLeftRole, _config.CustomRightRole);
+
+                active = ApexFluxCombatTriggerModel.ComputeCombatCommand(
+                    side: side,
+                    engineMode: _config.EngineMode,
+                    role: role,
+                    dsp: in dsp,
+                    pullNorm: pullNorm,
+                    pullDeadzone: dz,
+                    pullHoldMs: ch.PullHoldMs,
+                    deepHoldMs: ch.DeepHoldMs,
+                    wasCharged: ch.WasCharged,
+                    chargedRecoilRemainingMs: ch.ChargedRecoilRemainingMs,
+                    weaponWeight: _weaponWeight.CurrentWeight,
+                    maxForce: maxForce,
+                    dutyMultiplier: ch.DutyMultiplier,
+                    command: out desired,
+                    desiredForce: out desiredForce,
+                    rawForce: out float rawForce);
+
+                if (!active)
+                {
+                    ch.SustainedHighMs = MathF.Max(0f, ch.SustainedHighMs - dtMs * 2f);
+                    ch.DutyMultiplier = MathF.Min(1f, ch.DutyMultiplier + dtMs / 1000f);
+                }
                 else
                 {
-                    ch.SustainedHighMs = MathF.Max(0f, ch.SustainedHighMs - dtMs * 1.5f);
-                    ch.DutyMultiplier = MathF.Min(1f, ch.DutyMultiplier + dtMs / 1500f);
+                    UpdateDutyGuard(ch, rawForce, maxForce, dtMs);
                 }
+            }
 
-                desiredForce = Math.Clamp(rawForce * ch.DutyMultiplier, 0f, maxForce);
-                byte forceByte = (byte)Math.Clamp((int)MathF.Round(desiredForce * 255f), 1, 255);
-                byte startByte = (byte)Math.Clamp((int)MathF.Round(_config.ClampedPullDeadzone * 255f), 0, 180);
-
-                // Sub-bass dominant -> smooth Race tension swell; mid-bass punch dominant -> crisp Rattle.
-                if (dsp.TriggerRattleTarget > dsp.TriggerTensionTarget * 1.15f)
-                {
-                    byte freqByte = (byte)Math.Clamp(18 + (int)(dsp.TriggerRattleTarget * 28f), 15, 50);
-                    desired = new FlydigiTriggerCommand(
-                        Side: side,
-                        Mode: FlydigiTriggerMode.Rattle,
-                        P0: startByte,
-                        P1: Math.Max((byte)1, (byte)(forceByte / 2)),
-                        P2: forceByte,
-                        P3: freqByte,
-                        P4: 0);
-                }
-                else
-                {
-                    desired = new FlydigiTriggerCommand(
-                        Side: side,
-                        Mode: FlydigiTriggerMode.Race,
-                        P0: startByte,
-                        P1: forceByte,
-                        P2: 0,
-                        P3: 0,
-                        P4: 0);
-                }
+            // Released-trigger safety net: if finger has been off the trigger (<= 5%) for >= 200 ms,
+            // force an immediate Off command so a trigger can never remain latched.
+            bool forceReleaseSafety = ch.ReleasedIdleMs >= 200f && ch.HasEmitted && !ch.LastEmitted.IsOff;
+            if (forceReleaseSafety)
+            {
+                desired = FlydigiTriggerCommand.Off(side);
+                desiredForce = 0f;
             }
 
             // Refill token bucket (25-50 Hz => 20-40 ms minimum interval).
@@ -259,11 +392,11 @@ namespace PadForge.Engine.ApexFlux
             }
 
             bool modeChanged = !ch.HasEmitted || desired.Mode != ch.LastEmitted.Mode;
-            bool isRelease = desired.IsOff && ch.HasEmitted && !ch.LastEmitted.IsOff;
+            bool isRelease = forceReleaseSafety || (desired.IsOff && ch.HasEmitted && !ch.LastEmitted.IsOff);
             float forceDelta = MathF.Abs(desiredForce - ch.LastEmittedForce);
 
             // Suppress redundant identical Off frames.
-            if (desired.IsOff && ch.HasEmitted && ch.LastEmitted.IsOff)
+            if (desired.IsOff && ch.HasEmitted && ch.LastEmitted.IsOff && !forceReleaseSafety)
                 return null;
 
             // Delta deadband: suppress small force jitter when mode hasn't changed.
@@ -282,6 +415,25 @@ namespace PadForge.Engine.ApexFlux
             ch.LastEmittedForce = desiredForce;
             ch.LastWriteMs = nowMs;
             return desired;
+        }
+
+        private void UpdateDutyGuard(TriggerChannel ch, float rawForce, float maxForce, float dtMs)
+        {
+            float highThreshold = maxForce * _config.SustainedHighFraction;
+            if (rawForce >= highThreshold)
+            {
+                ch.SustainedHighMs += dtMs;
+                if (ch.SustainedHighMs >= _config.SustainedMaxSeconds * 1000f)
+                {
+                    float alpha = 1f - MathF.Exp(-dtMs / MathF.Max(100f, _config.SustainedDecayTauMs));
+                    ch.DutyMultiplier += (_config.SustainedDutyCeiling - ch.DutyMultiplier) * alpha;
+                }
+            }
+            else
+            {
+                ch.SustainedHighMs = MathF.Max(0f, ch.SustainedHighMs - dtMs * 1.5f);
+                ch.DutyMultiplier = MathF.Min(1f, ch.DutyMultiplier + dtMs / 1500f);
+            }
         }
     }
 }

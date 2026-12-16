@@ -13,7 +13,8 @@ namespace PadForge.Engine.ApexFlux
         string ExecutablePath,
         string StoreSource,
         string LibraryFolder,
-        string MatchedPresetId);
+        string MatchedPresetId,
+        int? SteamAppId = null);
 
     /// <summary>
     /// Scans Steam (<c>libraryfolders.vdf</c> and <c>appmanifest_*.acf</c>), Epic Games
@@ -92,6 +93,9 @@ namespace PadForge.Engine.ApexFlux
             s_scannedByExe.Clear();
             foreach (var g in results)
                 s_scannedByExe[g.ExecutablePath] = g;
+
+            // Populate cached Steam Store genres asynchronously in the background.
+            ApexFluxGenreLookupService.Default.EnqueueGames(results);
 
             return results;
         }
@@ -226,9 +230,17 @@ namespace PadForge.Engine.ApexFlux
                         string installDir = Path.Combine(steamApps, "common", installDirName);
                         if (!Directory.Exists(installDir)) continue;
 
+                        int? steamAppId = null;
+                        string acfFile = Path.GetFileNameWithoutExtension(acf);
+                        if (acfFile != null && acfFile.StartsWith("appmanifest_", StringComparison.OrdinalIgnoreCase)
+                            && int.TryParse(acfFile.Substring("appmanifest_".Length), out int parsedId) && parsedId > 0)
+                        {
+                            steamAppId = parsedId;
+                        }
+
                         string exe = PickBestGameExecutable(installDir);
                         if (exe != null)
-                            AddIfNew(gameName, installDirName, exe, "Steam", root, results, seenExe);
+                            AddIfNew(gameName, installDirName, exe, "Steam", root, results, seenExe, steamAppId);
                     }
                     catch { }
                 }
@@ -383,13 +395,14 @@ namespace PadForge.Engine.ApexFlux
             string storeSource,
             string libraryFolder,
             List<DiscoveredGame> results,
-            HashSet<string> seenExe)
+            HashSet<string> seenExe,
+            int? steamAppId = null)
         {
             if (string.IsNullOrWhiteSpace(exePath) || !seenExe.Add(exePath)) return;
             string matchedPresetId = ApexFluxPresets.TryMatchGame(displayName, folderName, exePath, out var preset)
                 ? preset.Id
                 : null;
-            results.Add(new DiscoveredGame(displayName, exePath, storeSource, libraryFolder ?? string.Empty, matchedPresetId));
+            results.Add(new DiscoveredGame(displayName, exePath, storeSource, libraryFolder ?? string.Empty, matchedPresetId, steamAppId));
         }
     }
 }

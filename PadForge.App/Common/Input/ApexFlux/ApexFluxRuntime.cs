@@ -128,6 +128,12 @@ namespace PadForge.Common.Input.ApexFlux
                 MaxTriggerForce = cfg.ApexFluxMaxTriggerForcePercent / 100f,
                 GripGain = cfg.ApexFluxGripGainPercent / 100f,
                 PreferGameRumble = true,
+                EngineMode = cfg.ApexFluxTriggerEngineMode,
+                TriggerScheme = cfg.ApexFluxTriggerScheme,
+                CustomLeftRole = cfg.ApexFluxCustomLeftTriggerRole,
+                CustomRightRole = cfg.ApexFluxCustomRightTriggerRole,
+                LightSubShareAnchor = cfg.ApexFluxCalibratedLightSubShare,
+                HeavySubShareAnchor = cfg.ApexFluxCalibratedHeavySubShare,
             });
 
             bool wantAudio = foregroundPid != 0 && (
@@ -197,17 +203,16 @@ namespace PadForge.Common.Input.ApexFlux
                 return true; // Prioritize live game rumble.
 
             var dsp = rt.Pipeline.LatestFrame;
-            var output = rt.Guard.Evaluate(
-                in dsp,
-                (byte)Math.Clamp(rt.LeftTriggerPos, 0, 255),
-                (byte)Math.Clamp(rt.RightTriggerPos, 0, 255),
-                gameLow,
-                gameHigh,
-                Environment.TickCount64);
-
-            outLow = output.GripLow;
-            outHigh = output.GripHigh;
+            var (gripLow, gripHigh) = rt.Guard.EvaluateGripOnly(in dsp, gameLow, gameHigh);
+            outLow = gripLow;
+            outHigh = gripHigh;
             return true;
+        }
+
+        internal static void NotifyExternalTriggerActive(Guid device, FlydigiTriggerSide side)
+        {
+            if (s_devices.TryGetValue(device, out var rt))
+                rt.Guard.NotifyExternalOverride(side);
         }
 
         internal static byte GetTriggerPos(Guid device, FlydigiTriggerSide side)

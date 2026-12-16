@@ -38,7 +38,15 @@ namespace PadForge.Engine.ApexFlux
         int HoldoverMs,
         string[] ExecutableHints,
         string[] TitleKeywords,
-        string Notes);
+        string Notes)
+    {
+        public ApexFluxTriggerScheme RecommendedTriggerScheme => Genre switch
+        {
+            ApexFluxGenre.ActionRpgMelee => ApexFluxTriggerScheme.MeleeL2LightR2Heavy,
+            ApexFluxGenre.FpsShooter => ApexFluxTriggerScheme.ShooterL2AimR2Fire,
+            _ => ApexFluxTriggerScheme.Symmetric,
+        };
+    }
 
     public static class ApexFluxPresets
     {
@@ -343,8 +351,14 @@ namespace PadForge.Engine.ApexFlux
         /// Resolves the best fallback Genre Starter preset from a game's title/folder/exe,
         /// defaulting to <see cref="ApexFluxGenre.Balanced"/> (with Hybrid Audio Assist ON).
         /// </summary>
-        public static ApexFluxPreset InferGenrePreset(string displayName, string folderName, string exePathOrName)
+        public static ApexFluxPreset InferGenrePreset(string displayName, string folderName, string exePathOrName, int? steamAppId = null)
         {
+            if (ApexFluxGenreLookupService.Default.TryGetCachedGenre(displayName, steamAppId, out var cachedGenre)
+                && cachedGenre != ApexFluxGenre.Balanced)
+            {
+                return ForGenre(cachedGenre);
+            }
+
             string combined = $"{displayName} {folderName} {Path.GetFileNameWithoutExtension(exePathOrName ?? string.Empty)}".ToLowerInvariant();
             if (!string.IsNullOrWhiteSpace(combined))
             {

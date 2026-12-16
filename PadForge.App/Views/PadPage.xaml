@@ -8200,6 +8200,43 @@
                                                   IsChecked="{Binding DeviceConfig.ApexFluxTelemetryLogEnabled, Mode=TwoWay}"/>
                                     </controls:SettingRow>
 
+                                    <controls:SettingRow Grow="True" MinHeight="44"
+                                                         Visibility="{Binding DeviceConfig.IsDebugBuild, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Text="Trigger Engine (Debug A/B)" Style="{StaticResource DzSubLabel}"
+                                                   ToolTip="Debug comparison toggle: Classic (No-Latch) vs. Combat-Aware Option A (Smooth Ramp) vs. Option B (Crisp Heavy Break)."/>
+                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxTriggerEngineModeChoices}"
+                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                  SelectedValue="{Binding DeviceConfig.ApexFluxTriggerEngineMode, Mode=TwoWay}"
+                                                  MinWidth="260" VerticalAlignment="Center"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow Grow="True" MinHeight="44">
+                                        <TextBlock Text="Trigger Combat Scheme" Style="{StaticResource DzSubLabel}"
+                                                   ToolTip="Tell ApexFlux what L2 and R2 do in this game so light, heavy, charged, aim, and ranged weapons get accurate resistance. Native DualSense effects (like bows) always take priority."/>
+                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxTriggerSchemeChoices}"
+                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                  SelectedValue="{Binding DeviceConfig.ApexFluxTriggerScheme, Mode=TwoWay}"
+                                                  MinWidth="260" VerticalAlignment="Center"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow Grow="True" MinHeight="44"
+                                                         Visibility="{Binding DeviceConfig.IsApexFluxCustomTriggerScheme, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Text="Custom L2 / R2 Roles" Style="{StaticResource DzSubLabel}"
+                                                   ToolTip="Assign independent roles for Left Trigger (L2) and Right Trigger (R2)."/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="L2:" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.75"/>
+                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxSingleTriggerRoleChoices}"
+                                                      DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding DeviceConfig.ApexFluxCustomLeftTriggerRole, Mode=TwoWay}"
+                                                      MinWidth="170" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                            <TextBlock Text="R2:" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.75"/>
+                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxSingleTriggerRoleChoices}"
+                                                      DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding DeviceConfig.ApexFluxCustomRightTriggerRole, Mode=TwoWay}"
+                                                      MinWidth="170" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </controls:SettingRow>
+
                                     <!-- Presets, Auto-Calibrate, Library Scanner & Space Station Yield -->
                                     <Separator Margin="0,8,0,8" Opacity="0.25"/>
 

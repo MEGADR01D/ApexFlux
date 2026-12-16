@@ -3834,6 +3834,10 @@ namespace PadForge.Services
                     if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxCalibrationHotkey))
                         cfg.ApexFluxCalibrationHotkey = cfgData.ApexFluxCalibrationHotkey;
                     cfg.ApexFluxCustomLibraryFolders = cfgData.ApexFluxCustomLibraryFolders ?? string.Empty;
+                    cfg.ApexFluxTriggerEngineMode = cfgData.ApexFluxTriggerEngineMode;
+                    cfg.ApexFluxTriggerScheme = cfgData.ApexFluxTriggerScheme;
+                    cfg.ApexFluxCustomLeftTriggerRole = cfgData.ApexFluxCustomLeftTriggerRole;
+                    cfg.ApexFluxCustomRightTriggerRole = cfgData.ApexFluxCustomRightTriggerRole;
                     if (cfg.ApexFluxHybridEnabled)
                         cfg.TriggerStartupLibraryScanOnce();
                     cfg.Apex5Custom12ZoneEnabled = cfgData.Apex5Custom12ZoneEnabled;
@@ -5879,6 +5883,10 @@ namespace PadForge.Services
                 ApexFluxSelectedPresetId = cfg.ApexFluxSelectedPresetId,
                 ApexFluxCalibrationHotkey = cfg.ApexFluxCalibrationHotkey,
                 ApexFluxCustomLibraryFolders = cfg.ApexFluxCustomLibraryFolders,
+                ApexFluxTriggerEngineMode = cfg.ApexFluxTriggerEngineMode,
+                ApexFluxTriggerScheme = cfg.ApexFluxTriggerScheme,
+                ApexFluxCustomLeftTriggerRole = cfg.ApexFluxCustomLeftTriggerRole,
+                ApexFluxCustomRightTriggerRole = cfg.ApexFluxCustomRightTriggerRole,
                 Apex5Custom12ZoneEnabled = cfg.Apex5Custom12ZoneEnabled,
                 Apex5Custom12ZoneLayout = cfg.Apex5Custom12ZoneLayout,
                 Apex5DockFastRetries = cfg.Apex5DockFastRetries,

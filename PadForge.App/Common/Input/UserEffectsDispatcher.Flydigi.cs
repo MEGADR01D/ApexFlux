@@ -49,6 +49,8 @@ namespace PadForge.Common.Input
             public readonly bool[] WasPulled = new bool[2];
             public readonly bool[] WatchdogCleared = new bool[2];
             public readonly long[] ConfirmClearAt = new long[2];
+            public readonly bool[] AudioActive = new bool[2];
+            public readonly long[] AudioConfirmClearAt = new long[2];
         }
 
         private readonly Dictionary<Guid, FlydigiSides> _flydigiSides = new();
@@ -177,7 +179,7 @@ namespace PadForge.Common.Input
                         if (ApexFluxPresets.TryMatchGame(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, out var curated))
                             chosen = curated;
                         else if (fgIsKnownGame)
-                            chosen = ApexFluxPresets.InferGenrePreset(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe);
+                            chosen = ApexFluxPresets.InferGenrePreset(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, scannedFg?.SteamAppId);
 
                         if (chosen != null)
                         {
@@ -286,6 +288,10 @@ namespace PadForge.Common.Input
                 sides.WatchdogCleared[1] = false;
                 sides.ConfirmClearAt[0] = 0;
                 sides.ConfirmClearAt[1] = 0;
+                sides.AudioActive[0] = false;
+                sides.AudioActive[1] = false;
+                sides.AudioConfirmClearAt[0] = 0;
+                sides.AudioConfirmClearAt[1] = 0;
                 session.FlushCleanTeardown();
             }
 
@@ -319,18 +325,10 @@ namespace PadForge.Common.Input
                 }
 
                 case ApexFluxArbiterState.NativeDualSense:
-                    // Stream presence vs zero force: stay locked in NativeDualSense.
-                    // Never clear immediately on interleaved 0x00 frames (games interleave 0x00
-                    // between live bow/weapon packets); hold for FlydigiOffHoldMs (100 ms), then
-                    // ForceClear so L2/R2 never get stuck after releasing a bow.
-                    // Also runs a released-trigger watchdog so if a game forgets to send a 0x00
-                    // clear packet after bow release, L2/R2 auto-clear without Alt-Tabbing.
-                    // If Hybrid Audio Assist is enabled, fill quiet gaps on any trigger side
-                    // where the game's DualSense trigger is currently idle.
-                    DriveNativeDualSenseSide(session, sides, 0, FlydigiTriggerSide.Left, left, haveLeft,
+                    DriveNativeDualSenseSide(ud.InstanceGuid, session, sides, 0, FlydigiTriggerSide.Left, left, haveLeft,
                         ApexFluxRuntime.GetTriggerPos(ud.InstanceGuid, FlydigiTriggerSide.Left), nowMs,
                         devCfg.ApexFluxAudioAssistInDualSense ? audioLeftTrigger : null);
-                    DriveNativeDualSenseSide(session, sides, 1, FlydigiTriggerSide.Right, right, haveRight,
+                    DriveNativeDualSenseSide(ud.InstanceGuid, session, sides, 1, FlydigiTriggerSide.Right, right, haveRight,
                         ApexFluxRuntime.GetTriggerPos(ud.InstanceGuid, FlydigiTriggerSide.Right), nowMs,
                         devCfg.ApexFluxAudioAssistInDualSense ? audioRightTrigger : null);
                     return true;
@@ -340,10 +338,8 @@ namespace PadForge.Common.Input
                     return true;
 
                 case ApexFluxArbiterState.AudioFallback:
-                    if (audioLeftTrigger.HasValue)
-                        session.SetDirectTriggerCommand(audioLeftTrigger.Value);
-                    if (audioRightTrigger.HasValue)
-                        session.SetDirectTriggerCommand(audioRightTrigger.Value);
+                    DriveAudioFallbackSide(session, sides, 0, FlydigiTriggerSide.Left, audioLeftTrigger, nowMs);
+                    DriveAudioFallbackSide(session, sides, 1, FlydigiTriggerSide.Right, audioRightTrigger, nowMs);
                     return true;
 
                 default:
@@ -412,7 +408,34 @@ namespace PadForge.Common.Input
             return false;
         }
 
-        private static void DriveNativeDualSenseSide(FlydigiApexSession session, FlydigiSides sides, int index,
+        private static void DriveAudioFallbackSide(FlydigiApexSession session, FlydigiSides sides, int index,
+            FlydigiTriggerSide side, FlydigiTriggerCommand? cmd, long nowMs)
+        {
+            if (cmd.HasValue)
+            {
+                if (!cmd.Value.IsOff)
+                {
+                    sides.AudioActive[index] = true;
+                    sides.AudioConfirmClearAt[index] = 0;
+                    session.SetDirectTriggerCommand(cmd.Value);
+                }
+                else
+                {
+                    sides.AudioActive[index] = false;
+                    sides.AudioConfirmClearAt[index] = nowMs + ConfirmClearDelayMs;
+                    session.Triggers?.ForceClear(side);
+                }
+                return;
+            }
+
+            if (sides.AudioConfirmClearAt[index] != 0 && nowMs >= sides.AudioConfirmClearAt[index])
+            {
+                sides.AudioConfirmClearAt[index] = 0;
+                session.Triggers?.ForceClear(side);
+            }
+        }
+
+        private static void DriveNativeDualSenseSide(Guid deviceId, FlydigiApexSession session, FlydigiSides sides, int index,
             FlydigiTriggerSide side, ReadOnlySpan<byte> inbound, bool have, byte triggerPos, long nowMs,
             FlydigiTriggerCommand? audioAssistTrigger)
         {
@@ -421,6 +444,7 @@ namespace PadForge.Common.Input
                 if (justTripped)
                 {
                     sides.ConfirmClearAt[index] = nowMs + ConfirmClearDelayMs;
+                    sides.AudioActive[index] = false;
                     session.Triggers?.ForceClear(side);
                     return;
                 }
@@ -432,7 +456,22 @@ namespace PadForge.Common.Input
                 }
                 if (audioAssistTrigger.HasValue && !audioAssistTrigger.Value.IsOff)
                 {
+                    sides.AudioActive[index] = true;
+                    sides.AudioConfirmClearAt[index] = 0;
                     session.SetDirectTriggerCommand(audioAssistTrigger.Value);
+                    return;
+                }
+                if (sides.AudioActive[index] || (audioAssistTrigger.HasValue && audioAssistTrigger.Value.IsOff))
+                {
+                    sides.AudioActive[index] = false;
+                    sides.AudioConfirmClearAt[index] = nowMs + ConfirmClearDelayMs;
+                    session.Triggers?.ForceClear(side);
+                    return;
+                }
+                if (sides.AudioConfirmClearAt[index] != 0 && nowMs >= sides.AudioConfirmClearAt[index])
+                {
+                    sides.AudioConfirmClearAt[index] = 0;
+                    session.Triggers?.ForceClear(side);
                     return;
                 }
                 session.Triggers?.Clear(side);
@@ -443,6 +482,9 @@ namespace PadForge.Common.Input
             if (FlydigiTakesInbound(sides.External, sides.OffSince, index, inbound, have, nowMs, out bool held))
             {
                 sides.ConfirmClearAt[index] = 0;
+                sides.AudioActive[index] = false;
+                sides.AudioConfirmClearAt[index] = 0;
+                ApexFluxRuntime.NotifyExternalTriggerActive(deviceId, side);
                 session.SetTriggerBlock(side, inbound, ours: false);
                 return;
             }
@@ -451,7 +493,18 @@ namespace PadForge.Common.Input
             if (audioAssistTrigger.HasValue && !audioAssistTrigger.Value.IsOff)
             {
                 sides.ConfirmClearAt[index] = 0;
+                sides.AudioActive[index] = true;
+                sides.AudioConfirmClearAt[index] = 0;
                 session.SetDirectTriggerCommand(audioAssistTrigger.Value);
+                return;
+            }
+
+            bool wasAudioActive = sides.AudioActive[index] || (audioAssistTrigger.HasValue && audioAssistTrigger.Value.IsOff);
+            if (wasAudioActive)
+            {
+                sides.AudioActive[index] = false;
+                sides.AudioConfirmClearAt[index] = nowMs + ConfirmClearDelayMs;
+                session.Triggers?.ForceClear(side);
                 return;
             }
 
@@ -465,6 +518,11 @@ namespace PadForge.Common.Input
             else if (sides.ConfirmClearAt[index] != 0 && nowMs >= sides.ConfirmClearAt[index])
             {
                 sides.ConfirmClearAt[index] = 0;
+                session.Triggers?.ForceClear(side);
+            }
+            else if (sides.AudioConfirmClearAt[index] != 0 && nowMs >= sides.AudioConfirmClearAt[index])
+            {
+                sides.AudioConfirmClearAt[index] = 0;
                 session.Triggers?.ForceClear(side);
             }
             else

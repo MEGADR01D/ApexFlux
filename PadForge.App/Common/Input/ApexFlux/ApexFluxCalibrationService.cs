@@ -102,6 +102,8 @@ namespace PadForge.Common.Input.ApexFlux
                     {
                         cfg.ApexFluxTransientSensitivity = result.RecommendedSensitivity;
                         cfg.ApexFluxGripGainPercent = result.RecommendedGripGainPercent;
+                        cfg.ApexFluxCalibratedLightSubShare = result.LightSubShareAnchor;
+                        cfg.ApexFluxCalibratedHeavySubShare = result.HeavySubShareAnchor;
                         ApexFluxCalibrationStore.Default.AddSnapshot(
                             cfg.ApexFluxSelectedPresetId,
                             result.PassCount,
@@ -109,7 +111,9 @@ namespace PadForge.Common.Input.ApexFlux
                             result.RecommendedGripGainPercent,
                             cfg.ApexFluxPullDeadzonePercent,
                             cfg.ApexFluxMaxTriggerForcePercent,
-                            cfg.ApexFluxAudioAssistInDualSense);
+                            cfg.ApexFluxAudioAssistInDualSense,
+                            lightSubShareAnchor: result.LightSubShareAnchor,
+                            heavySubShareAnchor: result.HeavySubShareAnchor);
                         cfg.RefreshCalibratedHistory();
                     }
                     if (app != null && !app.Dispatcher.CheckAccess())
@@ -151,10 +155,17 @@ namespace PadForge.Common.Input.ApexFlux
                 string sensPart = rec.HasEnoughData ? $" | Rec Sens: {rec.RecommendedSensitivity:F1}" : string.Empty;
                 s_overlay.UpdateStatus(
                     $"● REC [Pass {rec.PassCount}]  {elapsedMs / 1000.0:F1}s | Peaks: {rec.PeakCount}{sensPart}",
-                    $"Press {hk.DisplayText} to Stop & Apply");
+                    $"{PassHint(rec.PassCount)} | {hk.DisplayText} to Stop");
                 StatusChanged?.Invoke();
             }
         }
+
+        private static string PassHint(int passCount) => passCount switch
+        {
+            <= 1 => "Tip: Light weapon/attacks (or mix freely)",
+            2 => "Tip: Heavy weapon/attacks (optional)",
+            _ => "Tip: Medium weapon / extra skills (optional)",
+        };
 
         private static void ShowOverlay()
         {
@@ -166,9 +177,10 @@ namespace PadForge.Common.Input.ApexFlux
                 {
                     if (s_overlay == null)
                         s_overlay = new ApexFluxCalibrationOverlay();
+                    int p = s_calibrator.PassCount;
                     s_overlay.UpdateStatus(
-                        $"● REC [Pass {s_calibrator.PassCount}]  0.0s",
-                        $"Press {s_hotkey.DisplayText} to Stop & Apply");
+                        $"● REC [Pass {p}]  0.0s",
+                        $"{PassHint(p)} | {s_hotkey.DisplayText} to Stop");
                     s_overlay.Show();
                 }
             });

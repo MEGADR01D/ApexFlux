@@ -1374,6 +1374,8 @@ namespace PadForge.ViewModels
                 ApexFluxPullDeadzonePercent = entry.PullDeadzonePercent;
                 ApexFluxMaxTriggerForcePercent = entry.MaxTriggerForcePercent;
                 ApexFluxAudioAssistInDualSense = entry.AudioAssist;
+                ApexFluxCalibratedLightSubShare = entry.LightSubShareAnchor;
+                ApexFluxCalibratedHeavySubShare = entry.HeavySubShareAnchor;
             }
             var app = System.Windows.Application.Current;
             if (app != null && !app.Dispatcher.CheckAccess())
@@ -1451,6 +1453,103 @@ namespace PadForge.ViewModels
             ? "Stop & Apply Pass"
             : "Start Calibration Pass";
 
+        public bool IsDebugBuild =>
+#if DEBUG
+            true;
+#else
+            false;
+#endif
+
+        public sealed record ApexFluxEnumChoice<T>(T Value, string DisplayName);
+
+        private static readonly System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode>> s_triggerEngineModes =
+            new[]
+            {
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode>(
+                    PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode.ClassicNoLatch, "Classic (No-Latch)"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode>(
+                    PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode.CombatAwareRamp, "Combat-Aware: Smooth Ramp (Option A)"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode>(
+                    PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode.CombatAwareBreak, "Combat-Aware: Crisp Heavy Break (Option B)"),
+            };
+        public System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode>> ApexFluxTriggerEngineModeChoices => s_triggerEngineModes;
+
+        private PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode _apexFluxTriggerEngineMode =
+            PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode.CombatAwareRamp;
+        public PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode ApexFluxTriggerEngineMode
+        {
+            get => _apexFluxTriggerEngineMode;
+            set => SetProperty(ref _apexFluxTriggerEngineMode, value);
+        }
+
+        private static readonly System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerScheme>> s_triggerSchemes =
+            new[]
+            {
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerScheme>(
+                    PadForge.Engine.ApexFlux.ApexFluxTriggerScheme.Symmetric, "Symmetric (Audio-Driven)"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerScheme>(
+                    PadForge.Engine.ApexFlux.ApexFluxTriggerScheme.MeleeL2LightR2Heavy, "Melee: L2 Light / R2 Heavy"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerScheme>(
+                    PadForge.Engine.ApexFlux.ApexFluxTriggerScheme.MeleeL2HeavyR2Light, "Melee: L2 Heavy / R2 Light"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerScheme>(
+                    PadForge.Engine.ApexFlux.ApexFluxTriggerScheme.ShooterL2AimR2Fire, "Shooter / Hybrid: L2 Aim / R2 Fire"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerScheme>(
+                    PadForge.Engine.ApexFlux.ApexFluxTriggerScheme.Custom, "Custom (Per-Trigger Roles)"),
+            };
+        public System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerScheme>> ApexFluxTriggerSchemeChoices => s_triggerSchemes;
+
+        private PadForge.Engine.ApexFlux.ApexFluxTriggerScheme _apexFluxTriggerScheme =
+            PadForge.Engine.ApexFlux.ApexFluxTriggerScheme.Symmetric;
+        public PadForge.Engine.ApexFlux.ApexFluxTriggerScheme ApexFluxTriggerScheme
+        {
+            get => _apexFluxTriggerScheme;
+            set
+            {
+                if (SetProperty(ref _apexFluxTriggerScheme, value))
+                    OnPropertyChanged(nameof(IsApexFluxCustomTriggerScheme));
+            }
+        }
+
+        public bool IsApexFluxCustomTriggerScheme =>
+            _apexFluxTriggerScheme == PadForge.Engine.ApexFlux.ApexFluxTriggerScheme.Custom;
+
+        private static readonly System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole>> s_singleTriggerRoles =
+            new[]
+            {
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole>(
+                    PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole.AutoAudio, "Auto (Audio-Driven)"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole>(
+                    PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole.LightAttack, "Light Attack (Tap + Charge)"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole>(
+                    PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole.HeavyAttack, "Heavy Attack (Tap + Charge)"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole>(
+                    PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole.AimDraw, "Aim / Draw Tension"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole>(
+                    PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole.FireRanged, "Fire / Ranged Recoil"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole>(
+                    PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole.Off, "Off"),
+            };
+        public System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole>> ApexFluxSingleTriggerRoleChoices => s_singleTriggerRoles;
+
+        private PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole _apexFluxCustomLeftTriggerRole =
+            PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole.LightAttack;
+        public PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole ApexFluxCustomLeftTriggerRole
+        {
+            get => _apexFluxCustomLeftTriggerRole;
+            set => SetProperty(ref _apexFluxCustomLeftTriggerRole, value);
+        }
+
+        private PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole _apexFluxCustomRightTriggerRole =
+            PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole.HeavyAttack;
+        public PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole ApexFluxCustomRightTriggerRole
+        {
+            get => _apexFluxCustomRightTriggerRole;
+            set => SetProperty(ref _apexFluxCustomRightTriggerRole, value);
+        }
+
+        public float? ApexFluxCalibratedLightSubShare { get; set; }
+        public float? ApexFluxCalibratedHeavySubShare { get; set; }
+
         public void ApplyApexFluxPreset(PadForge.Engine.ApexFlux.ApexFluxPreset preset)
         {
             if (preset == null) return;
@@ -1463,6 +1562,9 @@ namespace PadForge.ViewModels
                 ApexFluxGripGainPercent = preset.GripGainPercent;
                 ApexFluxHoldoverMs = preset.HoldoverMs;
                 ApexFluxAudioAssistInDualSense = preset.RecommendedAudioAssist;
+                ApexFluxTriggerScheme = preset.RecommendedTriggerScheme;
+                ApexFluxCalibratedLightSubShare = null;
+                ApexFluxCalibratedHeavySubShare = null;
             }
             var app = System.Windows.Application.Current;
             if (app != null && !app.Dispatcher.CheckAccess())
@@ -2971,6 +3073,10 @@ namespace PadForge.ViewModels
         [XmlAttribute] public string ApexFluxSelectedPresetId { get; set; } = "genre:balanced";
         [XmlAttribute] public string ApexFluxCalibrationHotkey { get; set; } = "Ctrl+Shift+F12";
         [XmlAttribute] public string ApexFluxCustomLibraryFolders { get; set; } = string.Empty;
+        [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode ApexFluxTriggerEngineMode { get; set; } = PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode.CombatAwareRamp;
+        [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxTriggerScheme ApexFluxTriggerScheme { get; set; } = PadForge.Engine.ApexFlux.ApexFluxTriggerScheme.Symmetric;
+        [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole ApexFluxCustomLeftTriggerRole { get; set; } = PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole.LightAttack;
+        [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole ApexFluxCustomRightTriggerRole { get; set; } = PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole.HeavyAttack;
         [XmlAttribute] public bool Apex5Custom12ZoneEnabled { get; set; } = false;
         [XmlAttribute] public string Apex5Custom12ZoneLayout { get; set; } = string.Empty;
         [XmlAttribute] public int Apex5DockFastRetries { get; set; } = 12;

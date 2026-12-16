@@ -11,7 +11,9 @@ namespace PadForge.Engine.ApexFlux
         float PeakEnergy,
         double RecommendedSensitivity,
         int RecommendedGripGainPercent,
-        string Summary);
+        string Summary,
+        float? LightSubShareAnchor = null,
+        float? HeavySubShareAnchor = null);
 
     /// <summary>
     /// Accumulates energy and transient-ratio histograms across multiple recording passes
@@ -37,6 +39,10 @@ namespace PadForge.Engine.ApexFlux
         private long _peakCount;
         private long _passPeakCount;
         private float _quietestPassTargetEnergy = float.PositiveInfinity;
+        private double _passSubShareSum;
+        private long _passSubShareCount;
+        private float _minPassSubShare = float.PositiveInfinity;
+        private float _maxPassSubShare = float.NegativeInfinity;
         private long _currentPassStartMs;
         private long _accumulatedDurationMs;
 
@@ -63,6 +69,8 @@ namespace PadForge.Engine.ApexFlux
                 _recording = true;
                 _passCount++;
                 _passPeakCount = 0;
+                _passSubShareSum = 0;
+                _passSubShareCount = 0;
                 Array.Clear(_passPeakHist, 0, _passPeakHist.Length);
                 _currentPassStartMs = nowMs;
             }
@@ -85,6 +93,12 @@ namespace PadForge.Engine.ApexFlux
                         if (passP25 < _quietestPassTargetEnergy)
                             _quietestPassTargetEnergy = passP25;
                     }
+                    if (_passSubShareCount >= 5)
+                    {
+                        float avgSubShare = (float)(_passSubShareSum / _passSubShareCount);
+                        if (avgSubShare < _minPassSubShare) _minPassSubShare = avgSubShare;
+                        if (avgSubShare > _maxPassSubShare) _maxPassSubShare = avgSubShare;
+                    }
                 }
                 return ComputeLocked();
             }
@@ -100,6 +114,10 @@ namespace PadForge.Engine.ApexFlux
                 _peakCount = 0;
                 _passPeakCount = 0;
                 _quietestPassTargetEnergy = float.PositiveInfinity;
+                _passSubShareSum = 0;
+                _passSubShareCount = 0;
+                _minPassSubShare = float.PositiveInfinity;
+                _maxPassSubShare = float.NegativeInfinity;
                 _currentPassStartMs = 0;
                 _accumulatedDurationMs = 0;
                 Array.Clear(_energyHist, 0, _energyHist.Length);
@@ -147,6 +165,13 @@ namespace PadForge.Engine.ApexFlux
                     _peakEnergyHist[eBin]++;
                     _passPeakCount++;
                     _passPeakHist[eBin]++;
+
+                    float bandTotal = frame.SubBassEnergy + frame.MidBassEnergy;
+                    if (bandTotal > 0.004f)
+                    {
+                        _passSubShareSum += frame.SubBassEnergy / bandTotal;
+                        _passSubShareCount++;
+                    }
                 }
             }
         }
@@ -209,6 +234,15 @@ namespace PadForge.Engine.ApexFlux
             // Recommend grip gain inversely with peak loudness so quiet games feel punchy without clipping loud ones.
             int recGrip = p92Energy < 0.025f ? 85 : (p92Energy < 0.07f ? 75 : 65);
 
+            float? lightAnchor = null;
+            float? heavyAnchor = null;
+            if (float.IsFinite(_minPassSubShare) && float.IsFinite(_maxPassSubShare)
+                && (_maxPassSubShare - _minPassSubShare) >= 0.08f)
+            {
+                lightAnchor = MathF.Round(_minPassSubShare, 3);
+                heavyAnchor = MathF.Round(_maxPassSubShare, 3);
+            }
+
             string summary = $"{_passCount} pass{(_passCount == 1 ? "" : "es")} ({_totalFrames:N0} frames, {_peakCount:N0} peaks) → Sens {recSens:F1}, Grip {recGrip}%";
             return new ApexFluxCalibrationResult(
                 HasEnoughData: true,
@@ -219,7 +253,9 @@ namespace PadForge.Engine.ApexFlux
                 PeakEnergy: p92Energy,
                 RecommendedSensitivity: recSens,
                 RecommendedGripGainPercent: recGrip,
-                Summary: summary);
+                Summary: summary,
+                LightSubShareAnchor: lightAnchor,
+                HeavySubShareAnchor: heavyAnchor);
         }
 
         private static int EnergyToBin(float energy)
