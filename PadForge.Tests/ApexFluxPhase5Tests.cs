@@ -200,6 +200,53 @@ namespace PadForge.Tests
         }
 
         [Fact]
+        public void AutoCalibratorQuietFollowUpPassRecoversFromLoudHeavyPass()
+        {
+            var cal = new ApexFluxAutoCalibrator();
+
+            // Pass 1: long heavy weapon pass with loud impacts (energy 0.08).
+            cal.StartPass(1000);
+            for (int i = 0; i < 120; i++)
+            {
+                var frame = new AudioHapticDspFrame(
+                    TimestampMs: 1000 + i * 20,
+                    SubBassEnergy: 0.06f, MidBassEnergy: 0.05f,
+                    FastEnvelope: i % 4 == 0 ? 0.08f : 0.015f,
+                    SlowFloor: 0.015f,
+                    TransientRatio: i % 4 == 0 ? 3.5f : 1.0f,
+                    GateOpen: i % 4 == 0,
+                    GateGain: i % 4 == 0 ? 0.8f : 0f,
+                    MenuAttenuation: 1f,
+                    LeftGripTarget: 0f, RightGripTarget: 0f,
+                    TriggerTensionTarget: 0f, TriggerRattleTarget: 0f);
+                cal.RecordFrame(in frame);
+            }
+            var pass1 = cal.StopPass(4000);
+            Assert.True(pass1.RecommendedSensitivity <= 2.5, $"Expected heavy pass <= 2.5, got {pass1.RecommendedSensitivity}");
+
+            // Pass 2: shorter light-weapon pass (energy 0.032), even with TransientRatio suppressed
+            // by a low active sensitivity feedback loop.
+            cal.StartPass(5000);
+            for (int i = 0; i < 40; i++)
+            {
+                var frame = new AudioHapticDspFrame(
+                    TimestampMs: 5000 + i * 20,
+                    SubBassEnergy: 0.015f, MidBassEnergy: 0.025f,
+                    FastEnvelope: i % 4 == 0 ? 0.032f : 0.008f,
+                    SlowFloor: 0.008f,
+                    TransientRatio: 0.9f, // Simulated low active sensitivity suppression
+                    GateOpen: false,
+                    GateGain: 0f,
+                    MenuAttenuation: 1f,
+                    LeftGripTarget: 0f, RightGripTarget: 0f,
+                    TriggerTensionTarget: 0f, TriggerRattleTarget: 0f);
+                cal.RecordFrame(in frame);
+            }
+            var pass2 = cal.StopPass(6500);
+            Assert.True(pass2.RecommendedSensitivity >= 4.0, $"Expected quiet follow-up pass to recover >= 4.0, got {pass2.RecommendedSensitivity}");
+        }
+
+        [Fact]
         public void DeviceSlotConfigAppliesPresetParametersCleanly()
         {
             var cfg = new DeviceSlotConfig();

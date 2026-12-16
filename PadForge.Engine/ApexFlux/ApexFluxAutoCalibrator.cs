@@ -28,12 +28,15 @@ namespace PadForge.Engine.ApexFlux
         private readonly object _gate = new();
         private readonly long[] _energyHist = new long[EnergyBins];
         private readonly long[] _peakEnergyHist = new long[EnergyBins];
+        private readonly long[] _passPeakHist = new long[EnergyBins];
         private readonly long[] _ratioHist = new long[RatioBins];
 
         private bool _recording;
         private int _passCount;
         private long _totalFrames;
         private long _peakCount;
+        private long _passPeakCount;
+        private float _quietestPassTargetEnergy = float.PositiveInfinity;
         private long _currentPassStartMs;
         private long _accumulatedDurationMs;
 
@@ -59,6 +62,8 @@ namespace PadForge.Engine.ApexFlux
                 if (_recording) return;
                 _recording = true;
                 _passCount++;
+                _passPeakCount = 0;
+                Array.Clear(_passPeakHist, 0, _passPeakHist.Length);
                 _currentPassStartMs = nowMs;
             }
         }
@@ -73,6 +78,13 @@ namespace PadForge.Engine.ApexFlux
                     if (_currentPassStartMs > 0 && nowMs > _currentPassStartMs)
                         _accumulatedDurationMs += nowMs - _currentPassStartMs;
                     _currentPassStartMs = 0;
+
+                    if (_passPeakCount >= 5)
+                    {
+                        float passP25 = BinToEnergy(PercentileBin(_passPeakHist, _passPeakCount, 0.25));
+                        if (passP25 < _quietestPassTargetEnergy)
+                            _quietestPassTargetEnergy = passP25;
+                    }
                 }
                 return ComputeLocked();
             }
@@ -86,10 +98,13 @@ namespace PadForge.Engine.ApexFlux
                 _passCount = 0;
                 _totalFrames = 0;
                 _peakCount = 0;
+                _passPeakCount = 0;
+                _quietestPassTargetEnergy = float.PositiveInfinity;
                 _currentPassStartMs = 0;
                 _accumulatedDurationMs = 0;
                 Array.Clear(_energyHist, 0, _energyHist.Length);
                 Array.Clear(_peakEnergyHist, 0, _peakEnergyHist.Length);
+                Array.Clear(_passPeakHist, 0, _passPeakHist.Length);
                 Array.Clear(_ratioHist, 0, _ratioHist.Length);
             }
         }
@@ -117,14 +132,21 @@ namespace PadForge.Engine.ApexFlux
                 int eBin = EnergyToBin(energy);
                 _energyHist[eBin]++;
 
-                float ratio = Math.Clamp(frame.TransientRatio, 0f, MaxRatio);
+                // Compute a sensitivity-independent transient ratio from raw SlowFloor so a low
+                // sensitivity applied by an earlier pass cannot suppress quiet peaks in later passes.
+                float rawRatio = frame.SlowFloor > 0.0001f
+                    ? energy / MathF.Max(frame.SlowFloor, 0.002f)
+                    : frame.TransientRatio;
+                float ratio = Math.Clamp(rawRatio, 0f, MaxRatio);
                 int rBin = Math.Clamp((int)(ratio / MaxRatio * (RatioBins - 1)), 0, RatioBins - 1);
                 _ratioHist[rBin]++;
 
-                if (frame.TransientRatio >= 1.25f && energy >= 0.003f)
+                if (rawRatio >= 1.25f && energy >= 0.002f)
                 {
                     _peakCount++;
                     _peakEnergyHist[eBin]++;
+                    _passPeakCount++;
+                    _passPeakHist[eBin]++;
                 }
             }
         }
@@ -158,22 +180,31 @@ namespace PadForge.Engine.ApexFlux
             float p92Energy = BinToEnergy(PercentileBin(_energyHist, _totalFrames, 0.92));
             float p90Ratio = BinToRatio(PercentileBin(_ratioHist, _totalFrames, 0.90));
 
-            // When enough combat peaks are captured, target the lower-third (p35) of detected
-            // transient peaks so light attacks are caught even in a single mixed light+heavy pass.
+            // Target the lower quartile (p25) of detected transient peaks, and let a quieter
+            // follow-up pass override loud earlier passes so light weapons are always detected.
             float targetHitEnergy = _peakCount >= 10
-                ? BinToEnergy(PercentileBin(_peakEnergyHist, _peakCount, 0.35))
+                ? BinToEnergy(PercentileBin(_peakEnergyHist, _peakCount, 0.25))
                 : p70Energy;
 
+            if (_passPeakCount >= 5)
+            {
+                float livePassP25 = BinToEnergy(PercentileBin(_passPeakHist, _passPeakCount, 0.25));
+                targetHitEnergy = MathF.Min(targetHitEnergy, livePassP25);
+            }
+            if (float.IsFinite(_quietestPassTargetEnergy))
+                targetHitEnergy = MathF.Min(targetHitEnergy, _quietestPassTargetEnergy);
+
+            // Aim for ~0.145 normalized output on typical light hits (e.g. 0.032 energy -> ~4.5 sens).
             double sensFromTypical = targetHitEnergy <= 0.0005f
-                ? 5.5
-                : 2.8 * Math.Clamp(0.022 / targetHitEnergy, 0.90, 2.15);
+                ? 6.0
+                : 0.145 / targetHitEnergy;
 
             if (p90Ratio < 1.6f)
-                sensFromTypical *= 1.12;
-            else if (p90Ratio > 3.5f)
-                sensFromTypical *= 0.92;
+                sensFromTypical *= 1.10;
+            else if (p90Ratio > 4.5f)
+                sensFromTypical *= 0.94;
 
-            double recSens = Math.Round(Math.Clamp(sensFromTypical, 2.5, 6.0), 1);
+            double recSens = Math.Round(Math.Clamp(sensFromTypical, 2.0, 6.0), 1);
 
             // Recommend grip gain inversely with peak loudness so quiet games feel punchy without clipping loud ones.
             int recGrip = p92Energy < 0.025f ? 85 : (p92Energy < 0.07f ? 75 : 65);
