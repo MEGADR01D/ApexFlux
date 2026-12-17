@@ -171,12 +171,13 @@ namespace PadForge.Tests
                 LeftGripTarget: 0.4f, RightGripTarget: 0.4f,
                 TriggerTensionTarget: 0.5f, TriggerRattleTarget: 0.5f);
 
-            float EvalForce(ApexFluxSingleTriggerRole role, float weight)
+            float EvalForce(ApexFluxSingleTriggerRole role, float weight, bool hit)
             {
+                var frame = hit ? dsp : dsp with { GateGain = 0f, TriggerTensionTarget = 0f, TriggerRattleTarget = 0f };
                 bool ok = ApexFluxCombatTriggerModel.ComputeCombatCommand(
-                    FlydigiTriggerSide.Left, ApexFluxTriggerEngineMode.CombatAwareRamp, role, in dsp,
+                    FlydigiTriggerSide.Left, ApexFluxTriggerEngineMode.CombatAwareRamp, role, in frame,
                     pullNorm: 0.6f, pullDeadzone: 0.08f, pullHoldMs: 60f, deepHoldMs: 40f,
-                    wasCharged: false, chargedRecoilRemainingMs: 0f, weaponWeight: weight,
+                    audioSeenThisPull: hit, wasCharged: false, chargedRecoilRemainingMs: 0f, weaponWeight: weight,
                     maxForce: 1.0f, dutyMultiplier: 1.0f,
                     out var cmd, out float desiredForce, out _);
                 Assert.True(ok);
@@ -184,19 +185,21 @@ namespace PadForge.Tests
                 return desiredForce;
             }
 
-            float lightW_lightA = EvalForce(ApexFluxSingleTriggerRole.LightAttack, 0.0f);
-            float medW_lightA   = EvalForce(ApexFluxSingleTriggerRole.LightAttack, 0.5f);
-            float heavyW_lightA = EvalForce(ApexFluxSingleTriggerRole.LightAttack, 1.0f);
-            float lightW_heavyA = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 0.0f);
-            float medW_heavyA   = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 0.5f);
-            float heavyW_heavyA = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 1.0f);
+            float lightW_lightA_air = EvalForce(ApexFluxSingleTriggerRole.LightAttack, 0.0f, hit: false);
+            float lightW_lightA_hit = EvalForce(ApexFluxSingleTriggerRole.LightAttack, 0.0f, hit: true);
+            float medW_lightA_hit   = EvalForce(ApexFluxSingleTriggerRole.LightAttack, 0.5f, hit: true);
+            float heavyW_lightA_hit = EvalForce(ApexFluxSingleTriggerRole.LightAttack, 1.0f, hit: true);
+            float lightW_heavyA_hit = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 0.0f, hit: true);
+            float medW_heavyA_hit   = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 0.5f, hit: true);
+            float heavyW_heavyA_hit = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 1.0f, hit: true);
 
-            Assert.InRange(lightW_lightA, 0.26f, 0.33f);
-            Assert.True(lightW_lightA < medW_lightA);
-            Assert.True(medW_lightA < heavyW_lightA);
-            Assert.True(heavyW_lightA < lightW_heavyA);
-            Assert.True(lightW_heavyA < medW_heavyA);
-            Assert.True(medW_heavyA < heavyW_heavyA);
+            Assert.True(lightW_lightA_hit > lightW_lightA_air + 0.04f, "Connecting hit should noticeably amplify force over air swing");
+            Assert.InRange(lightW_lightA_air, 0.20f, 0.25f);
+            Assert.True(lightW_lightA_hit < medW_lightA_hit);
+            Assert.True(medW_lightA_hit < heavyW_lightA_hit);
+            Assert.True(heavyW_lightA_hit < lightW_heavyA_hit);
+            Assert.True(lightW_heavyA_hit < medW_heavyA_hit);
+            Assert.True(medW_heavyA_hit < heavyW_heavyA_hit);
         }
 
         [Fact]
@@ -210,28 +213,43 @@ namespace PadForge.Tests
                 MaxTriggerForce = 0.9f,
             });
 
-            // Regular heavy attack tap (R2) -> tactile Break mode.
+            // Regular heavy attack tap (R2) with audio -> tactile Break mode + arms charge audio.
             var impact = MakeDsp(trigTension: 0.5f, trigRattle: 0.6f);
             var heavyTap = guard.Evaluate(in impact, 0, rightTriggerPos: 160, 0, 0, nowMs: 1000);
             Assert.True(heavyTap.RightTriggerToEmit.HasValue);
             Assert.Equal(FlydigiTriggerMode.Break, heavyTap.RightTriggerToEmit.Value.Mode);
 
-            // Continue holding R2 past 240 ms even after frontloaded audio drops to silence -> sustained Rattle recoil!
+            // Continue holding R2 at 75% depth past 240 ms even after frontloaded audio drops -> progressive Rattle!
             var silent = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f);
-            FlydigiTriggerCommand? lastActive = null;
+            FlydigiTriggerCommand? midDepthCmd = null;
             for (long t = 1050; t <= 1600; t += 50)
             {
-                var step = guard.Evaluate(in silent, 0, rightTriggerPos: 210, 0, 0, nowMs: t);
+                var step = guard.Evaluate(in silent, 0, rightTriggerPos: 190, 0, 0, nowMs: t);
                 if (step.RightTriggerToEmit.HasValue)
-                    lastActive = step.RightTriggerToEmit;
+                    midDepthCmd = step.RightTriggerToEmit;
             }
-            Assert.True(lastActive.HasValue);
-            Assert.Equal(FlydigiTriggerMode.Rattle, lastActive.Value.Mode);
+            Assert.True(midDepthCmd.HasValue);
+            Assert.Equal(FlydigiTriggerMode.Rattle, midDepthCmd.Value.Mode);
+
+            // Pull past 88% depth (240/255 = 94%) -> Rattle stops and transitions to smooth Race!
+            var deepStep = guard.Evaluate(in silent, 0, rightTriggerPos: 240, 0, 0, nowMs: 1650);
+            Assert.True(deepStep.RightTriggerToEmit.HasValue);
+            Assert.Equal(FlydigiTriggerMode.Race, deepStep.RightTriggerToEmit.Value.Mode);
 
             // Release R2 -> immediately clears to Off.
-            var rel = guard.Evaluate(in silent, 0, rightTriggerPos: 0, 0, 0, nowMs: 1650);
+            var rel = guard.Evaluate(in silent, 0, rightTriggerPos: 0, 0, 0, nowMs: 1700);
             Assert.True(rel.RightTriggerToEmit.HasValue);
             Assert.True(rel.RightTriggerToEmit.Value.IsOff);
+
+            // Silent hold with NO audio at all (weapon with no charged attack) -> never enters Rattle!
+            FlydigiTriggerCommand? silentHoldCmd = null;
+            for (long t = 1800; t <= 2400; t += 50)
+            {
+                var step = guard.Evaluate(in silent, 0, rightTriggerPos: 190, 0, 0, nowMs: t);
+                if (step.RightTriggerToEmit.HasValue)
+                    silentHoldCmd = step.RightTriggerToEmit;
+            }
+            Assert.True(silentHoldCmd == null || silentHoldCmd.Value.Mode != FlydigiTriggerMode.Rattle);
         }
 
         [Fact]

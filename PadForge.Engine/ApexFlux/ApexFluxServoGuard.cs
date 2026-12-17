@@ -108,6 +108,7 @@ namespace PadForge.Engine.ApexFlux
             public float PullHoldMs;
             public float DeepHoldMs;
             public float ReleasedIdleMs;
+            public bool AudioSeenThisPull;
             public bool WasCharged;
             public float ChargedRecoilRemainingMs;
             public long LastActivePullMs;
@@ -161,6 +162,7 @@ namespace PadForge.Engine.ApexFlux
                 var ch = side == FlydigiTriggerSide.Left ? _left : _right;
                 ch.PullHoldMs = 0f;
                 ch.DeepHoldMs = 0f;
+                ch.AudioSeenThisPull = false;
                 ch.WasCharged = false;
                 ch.ChargedRecoilRemainingMs = 0f;
                 ch.HasEmitted = false;
@@ -182,6 +184,7 @@ namespace PadForge.Engine.ApexFlux
             ch.PullHoldMs = 0f;
             ch.DeepHoldMs = 0f;
             ch.ReleasedIdleMs = 0f;
+            ch.AudioSeenThisPull = false;
             ch.WasCharged = false;
             ch.ChargedRecoilRemainingMs = 0f;
             ch.LastActivePullMs = 0;
@@ -255,20 +258,21 @@ namespace PadForge.Engine.ApexFlux
             float dz = _config.ClampedPullDeadzone;
             bool pulled = pullNorm >= dz;
 
-            // Track pull hold, deep charge hold, and idle release timers.
+            // Track pull hold, audio-armed charge state, deep charge hold, and idle release timers.
             if (pulled)
             {
                 ch.ReleasedIdleMs = 0f;
                 ch.PullHoldMs += dtMs;
+                if (dsp.GateGain > 0.08f && MathF.Max(dsp.TriggerTensionTarget, dsp.TriggerRattleTarget) > 0.05f)
+                    ch.AudioSeenThisPull = true;
                 if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold)
                 {
                     ch.DeepHoldMs += dtMs;
-                    if (ch.DeepHoldMs >= ApexFluxCombatTriggerModel.ChargeHoldThresholdMs)
+                    if (ch.AudioSeenThisPull && ch.DeepHoldMs >= ApexFluxCombatTriggerModel.ChargeHoldThresholdMs)
                         ch.WasCharged = true;
                 }
                 else if (ch.WasCharged && ch.ChargedRecoilRemainingMs <= 0f)
                 {
-                    // Trigger is lifting back out of a deep charge -> brief recoil window while still above deadzone.
                     ch.ChargedRecoilRemainingMs = ApexFluxCombatTriggerModel.ChargedRecoilWindowMs;
                 }
                 if (ch.ChargedRecoilRemainingMs > 0f)
@@ -278,6 +282,7 @@ namespace PadForge.Engine.ApexFlux
             {
                 ch.PullHoldMs = 0f;
                 ch.DeepHoldMs = 0f;
+                ch.AudioSeenThisPull = false;
                 ch.WasCharged = false;
                 ch.ChargedRecoilRemainingMs = 0f;
                 ch.ReleasedIdleMs = pullNorm <= 0.05f ? ch.ReleasedIdleMs + dtMs : 0f;
@@ -347,6 +352,7 @@ namespace PadForge.Engine.ApexFlux
                     pullDeadzone: dz,
                     pullHoldMs: ch.PullHoldMs,
                     deepHoldMs: ch.DeepHoldMs,
+                    audioSeenThisPull: ch.AudioSeenThisPull,
                     wasCharged: ch.WasCharged,
                     chargedRecoilRemainingMs: ch.ChargedRecoilRemainingMs,
                     weaponWeight: _weaponWeight.CurrentWeight,
@@ -393,6 +399,8 @@ namespace PadForge.Engine.ApexFlux
 
             bool modeChanged = !ch.HasEmitted || desired.Mode != ch.LastEmitted.Mode;
             bool isRelease = forceReleaseSafety || (desired.IsOff && ch.HasEmitted && !ch.LastEmitted.IsOff);
+            // Always allow immediate Off -> Active engagement so rapid L2/R2 combo spamming never drops a hit.
+            bool isEngage = !desired.IsOff && (!ch.HasEmitted || ch.LastEmitted.IsOff);
             float forceDelta = MathF.Abs(desiredForce - ch.LastEmittedForce);
 
             // Suppress redundant identical Off frames.
@@ -400,14 +408,14 @@ namespace PadForge.Engine.ApexFlux
                 return null;
 
             // Delta deadband: suppress small force jitter when mode hasn't changed.
-            if (!modeChanged && !isRelease && forceDelta < _config.ClampedDeltaDeadband)
+            if (!modeChanged && !isRelease && !isEngage && forceDelta < _config.ClampedDeltaDeadband)
                 return null;
 
-            // Token-bucket rate limit (always allow immediate release to Off so servo never sticks).
-            if (!isRelease && (ch.Tokens < 1f || (ch.HasEmitted && (nowMs - ch.LastWriteMs) < (long)MathF.Floor(minIntervalMs))))
+            // Token-bucket rate limit (always allow immediate release to Off and immediate Off -> Active engage).
+            if (!isRelease && !isEngage && (ch.Tokens < 1f || (ch.HasEmitted && (nowMs - ch.LastWriteMs) < (long)MathF.Floor(minIntervalMs))))
                 return null;
 
-            if (!isRelease)
+            if (!isRelease && !isEngage)
                 ch.Tokens = MathF.Max(0f, ch.Tokens - 1f);
 
             ch.HasEmitted = true;

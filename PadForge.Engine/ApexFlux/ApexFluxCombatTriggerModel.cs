@@ -118,6 +118,7 @@ namespace PadForge.Engine.ApexFlux
     {
         public const float ChargeHoldThresholdMs = 240f;
         public const float ChargeDeepPullThreshold = 0.45f;
+        public const float ChargeRattleMaxDepth = 0.88f;
         public const float ChargedRecoilWindowMs = 240f;
 
         public static ApexFluxSingleTriggerRole ResolveRole(
@@ -153,6 +154,7 @@ namespace PadForge.Engine.ApexFlux
             float pullDeadzone,
             float pullHoldMs,
             float deepHoldMs,
+            bool audioSeenThisPull,
             bool wasCharged,
             float chargedRecoilRemainingMs,
             float weaponWeight,
@@ -233,63 +235,84 @@ namespace PadForge.Engine.ApexFlux
 
             // ── Melee roles: LightAttack or HeavyAttack ─────────────────────────
             bool isHeavyRole = role == ApexFluxSingleTriggerRole.HeavyAttack;
-            bool isCharging = deepHoldMs >= ChargeHoldThresholdMs;
+            // Only enter Charged state if the game actually produced audio during this pull,
+            // so holding a trigger on a weapon with no charged attack never triggers phantom rattle.
+            bool isCharging = audioSeenThisPull && deepHoldMs >= ChargeHoldThresholdMs;
 
-            // 1. Charged attack: sustained progressive Rattle tension + recoil throughout the entire
-            //    charge hold (45%-100% pull depth), regardless of frontloaded audio dips, clearing
-            //    immediately on release.
-            if (isCharging || (wasCharged && chargedRecoilRemainingMs > 0f))
+            // Impact amplification: air swings stay at clean baseline; connecting hits noticeably
+            // amplify force across regular combos AND charged attacks.
+            float impactBoost = audioActive ? Math.Clamp(impact, 0f, 1f) : 0f;
+
+            // 1. Charged attack: starts gentle and builds smoothly via saturating exp curve
+            //    (works naturally for both short 0.6s and long 2.0s charges).
+            //    Emits Rattle between 45%-88% pull depth; switches to smooth Race past 88% depth.
+            if (isCharging || (wasCharged && audioSeenThisPull && chargedRecoilRemainingMs > 0f))
             {
-                float chargeProgress = Math.Clamp((deepHoldMs - ChargeHoldThresholdMs) / 700f, 0f, 1f);
-                float baseChargeFrac = isHeavyRole
-                    ? (0.62f + 0.20f * w) // 0.62 (light weapon heavy charge) .. 0.82 (heavy weapon heavy charge)
-                    : (0.48f + 0.18f * w); // 0.48 (light weapon light charge) .. 0.66 (heavy weapon light charge)
-                float sustainedFrac = Math.Clamp(baseChargeFrac + 0.14f * chargeProgress + 0.08f * impact, 0.45f, 0.96f);
+                float holdSinceChargeMs = MathF.Max(0f, deepHoldMs - ChargeHoldThresholdMs);
+                float chargeProgress = 1f - MathF.Exp(-holdSinceChargeMs / 650f);
+
+                float startFrac = isHeavyRole
+                    ? (0.34f + 0.10f * w) // gentle start: 0.34 (LW) .. 0.44 (HW)
+                    : (0.26f + 0.08f * w); // gentle start: 0.26 (LW) .. 0.34 (HW)
+                float holdGainFrac = isHeavyRole
+                    ? (0.32f + 0.08f * w) // ramps smoothly up to ~0.66..0.84 with hold time
+                    : (0.28f + 0.06f * w); // ramps smoothly up to ~0.54..0.68 with hold time
+                float impactAmp = 0.22f * impactBoost;
+
+                float sustainedFrac = Math.Clamp(startFrac + holdGainFrac * chargeProgress + impactAmp, 0.24f, 0.96f);
 
                 rawForce = Math.Clamp(sustainedFrac * maxForce, 0f, maxForce);
                 desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
                 byte forceByte = ForceToByte(desiredForce);
                 byte startByte = PullToByte(MathF.Max(pullDeadzone, 0.08f));
-                byte pressureByte = (byte)Math.Clamp((int)MathF.Round(forceByte * 0.72f), 1, 255);
-                byte freqByte = (byte)Math.Clamp(20 + (int)((0.35f + 0.45f * chargeProgress + 0.20f * (1f - w)) * 18f), 18, 40);
 
-                command = new FlydigiTriggerCommand(
-                    side,
-                    FlydigiTriggerMode.Rattle,
-                    startByte,
-                    pressureByte,
-                    forceByte,
-                    freqByte,
-                    0);
+                // Stop Rattle past 88% pull depth (transition to smooth Race tension at bottom-out).
+                if (pullNorm < ChargeRattleMaxDepth)
+                {
+                    byte pressureByte = (byte)Math.Clamp((int)MathF.Round(forceByte * 0.62f), 1, 255);
+                    byte freqByte = (byte)Math.Clamp(18 + (int)((0.25f + 0.55f * chargeProgress + 0.20f * impactBoost) * 20f), 16, 40);
+                    command = new FlydigiTriggerCommand(
+                        side,
+                        FlydigiTriggerMode.Rattle,
+                        startByte,
+                        pressureByte,
+                        forceByte,
+                        freqByte,
+                        0);
+                }
+                else
+                {
+                    command = new FlydigiTriggerCommand(side, FlydigiTriggerMode.Race, startByte, forceByte);
+                }
                 return true;
             }
 
             // 2. Regular attack combo (non-charged tap):
-            //    Strict hierarchy: Light/Light < Medium/Light < Heavy/Light < Light/Heavy < Medium/Heavy < Heavy/Heavy.
-            //    - Light Attack: noticeable crisp resistance (~0.27..0.32 light weapon -> ~0.37..0.42 heavy weapon).
-            //    - Heavy Attack: firmer resistance (~0.43..0.49 light weapon -> ~0.74..0.88 heavy weapon).
-            float tierFloor;
-            float tierCeil;
+            //    Strict hierarchy at both air-swing baseline and connected impact:
+            //    Light/Light < Medium/Light < Heavy/Light < Light/Heavy < Medium/Heavy < Heavy/Heavy.
+            //    - Light Attack (weakened ~15%): air 0.22..0.31 -> connected impact up to 0.33..0.45.
+            //    - Heavy Attack: air 0.38..0.66 -> connected impact up to 0.54..0.92.
+            float airBase;
+            float hitCeil;
             if (!isHeavyRole)
             {
-                tierFloor = 0.27f + 0.10f * w; // 0.27 (light) -> 0.32 (med) -> 0.37 (heavy)
-                tierCeil = 0.32f + 0.10f * w;  // 0.32 (light) -> 0.37 (med) -> 0.42 (heavy)
+                airBase = 0.22f + 0.09f * w;  // 0.22 (LW) -> 0.265 (MW) -> 0.31 (HW)
+                hitCeil = 0.33f + 0.12f * w;  // 0.33 (LW) -> 0.390 (MW) -> 0.45 (HW)
             }
             else
             {
-                tierFloor = 0.43f + 0.31f * w; // 0.43 (light) -> 0.585 (med) -> 0.74 (heavy)
-                tierCeil = 0.49f + 0.39f * w;  // 0.49 (light) -> 0.685 (med) -> 0.88 (heavy)
+                airBase = 0.38f + 0.28f * w;  // 0.38 (LW) -> 0.520 (MW) -> 0.66 (HW)
+                hitCeil = 0.54f + 0.38f * w;  // 0.54 (LW) -> 0.730 (MW) -> 0.92 (HW)
             }
 
-            float impactBlend = audioActive ? Math.Clamp(impact, 0f, 1f) : 0.25f;
-            float frac = tierFloor + (tierCeil - tierFloor) * impactBlend;
+            // Air swings stay at airBase; connecting hits amplify noticeably toward hitCeil.
+            float frac = airBase + (hitCeil - airBase) * impactBoost;
             rawForce = Math.Clamp(frac * maxForce, 0f, maxForce);
             desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
             byte regularForceByte = ForceToByte(desiredForce);
 
             if (isHeavyRole && engineMode == ApexFluxTriggerEngineMode.CombatAwareBreak)
             {
-                // Option B: tactile Break snap-wall for regular Heavy attacks.
                 byte breakStart = PullToByte(MathF.Max(pullDeadzone, 0.14f));
                 byte breakLength = (byte)Math.Clamp((int)MathF.Round((0.22f + 0.10f * w) * 255f), 40, 100);
                 command = new FlydigiTriggerCommand(
@@ -303,7 +326,6 @@ namespace PadForge.Engine.ApexFlux
             }
             else
             {
-                // Option A (and all Light attacks): smooth Race ramp starting early enough to feel crisp.
                 byte rampStart = isHeavyRole
                     ? PullToByte(MathF.Max(pullDeadzone, 0.11f))
                     : PullToByte(MathF.Max(pullDeadzone, 0.13f));
