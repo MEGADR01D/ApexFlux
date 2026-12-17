@@ -8260,11 +8260,58 @@
                                         </ComboBox>
                                         <ui:Button Content="Apply Preset" Command="{Binding DeviceConfig.ApplySelectedApexFluxPresetCommand}"
                                                    Margin="8,0,0,0" Padding="10,4"/>
+                                        <ui:Button Content="Save" Command="{Binding DeviceConfig.SaveSelectedApexFluxPresetCommand}"
+                                                   Visibility="{Binding DeviceConfig.IsSelectedApexFluxPresetCustom, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                   IsEnabled="{Binding DeviceConfig.IsSelectedApexFluxPresetCustom}"
+                                                   ToolTip="Overwrite the selected User Custom Profile with your current ApexFlux settings."
+                                                   Margin="6,0,0,0" Padding="10,4"/>
+                                        <ui:Button Content="+ New" Command="{Binding DeviceConfig.ToggleNewApexFluxPresetPanelCommand}"
+                                                   ToolTip="Create a new User Custom Profile from your current ApexFlux settings."
+                                                   Margin="6,0,0,0" Padding="10,4"/>
+                                        <ui:Button Content="Delete" Command="{Binding DeviceConfig.DeleteSelectedApexFluxPresetCommand}"
+                                                   Visibility="{Binding DeviceConfig.CanDeleteSelectedApexFluxPreset, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                   ToolTip="Delete the selected User Custom Profile."
+                                                   Margin="6,0,0,0" Padding="10,4"/>
                                         <ui:Button Content="{Binding DeviceConfig.ApexFluxCalibratedHistoryButtonText}"
                                                    Command="{Binding DeviceConfig.ToggleApexFluxCalibratedHistoryCommand}"
                                                    ToolTip="View and apply saved timestamped calibration runs for the selected preset."
                                                    Margin="6,0,0,0" Padding="10,4"/>
                                     </controls:SettingRow>
+
+                                    <Border Visibility="{Binding DeviceConfig.NewApexFluxPresetPanelOpen, Converter={StaticResource BoolToVisibilityConverter}}"
+                                            Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                            BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,2,0,8">
+                                        <StackPanel>
+                                            <TextBlock Text="New User Custom Profile" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBox Text="{Binding DeviceConfig.NewApexFluxPresetName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         Width="180" Margin="0,0,8,0"
+                                                         ToolTip="Profile name (e.g. My WWM Heavy)"/>
+                                                <TextBox Text="{Binding DeviceConfig.NewApexFluxPresetExeHint, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         Width="160" Margin="0,0,8,0"
+                                                         ToolTip="Optional game executable for auto-apply (e.g. wwm.exe)"/>
+                                                <ui:Button Content="Create" Command="{Binding DeviceConfig.CreateNewApexFluxPresetCommand}"
+                                                           Padding="12,4"/>
+                                            </StackPanel>
+                                            <TextBlock Text="Left box: profile name. Right box (optional): game .exe (e.g. wwm.exe) to auto-apply when that game takes focus."
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="{Binding DeviceConfig.ApexFluxCustomPresetNotice}"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" Margin="0,0,0,4">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DeviceConfig.ApexFluxCustomPresetNotice}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
 
                                     <Border Visibility="{Binding DeviceConfig.ApexFluxCalibratedHistoryOpen, Converter={StaticResource BoolToVisibilityConverter}}"
                                             Background="{DynamicResource ControlFillColorDefaultBrush}"

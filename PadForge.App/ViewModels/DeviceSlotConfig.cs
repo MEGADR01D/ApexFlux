@@ -1323,9 +1323,20 @@ namespace PadForge.ViewModels
             {
                 if (string.IsNullOrWhiteSpace(value) || value.StartsWith("__hdr:", StringComparison.Ordinal)) return;
                 if (SetProperty(ref _apexFluxSelectedPresetId, value))
+                {
                     RefreshCalibratedHistory();
+                    OnPropertyChanged(nameof(IsSelectedApexFluxPresetCustom));
+                    OnPropertyChanged(nameof(CanDeleteSelectedApexFluxPreset));
+                }
             }
         }
+
+        public bool IsSelectedApexFluxPresetCustom =>
+            PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.IsCustomPresetId(_apexFluxSelectedPresetId);
+
+        public bool CanDeleteSelectedApexFluxPreset =>
+            IsSelectedApexFluxPresetCustom
+            && !string.Equals(_apexFluxSelectedPresetId, PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.DefaultCustomId, StringComparison.OrdinalIgnoreCase);
 
         private bool _apexFluxCalibratedHistoryOpen;
         public bool ApexFluxCalibratedHistoryOpen
@@ -1405,9 +1416,48 @@ namespace PadForge.ViewModels
             });
         private RelayCommand<PadForge.Engine.ApexFlux.CalibratedPresetEntry> _deleteCalibratedSnapshot;
 
-        private static readonly System.Collections.Generic.IReadOnlyList<ApexFluxPresetMenuItem> s_presetMenu =
+        private System.Collections.Generic.IReadOnlyList<ApexFluxPresetMenuItem> _apexFluxPresetChoices =
             ApexFluxPresetMenuItem.BuildMenu();
-        public System.Collections.Generic.IReadOnlyList<ApexFluxPresetMenuItem> ApexFluxPresetChoices => s_presetMenu;
+        public System.Collections.Generic.IReadOnlyList<ApexFluxPresetMenuItem> ApexFluxPresetChoices
+        {
+            get => _apexFluxPresetChoices;
+            private set => SetProperty(ref _apexFluxPresetChoices, value);
+        }
+
+        public void RefreshApexFluxPresetChoices()
+        {
+            ApexFluxPresetChoices = ApexFluxPresetMenuItem.BuildMenu();
+            OnPropertyChanged(nameof(IsSelectedApexFluxPresetCustom));
+            OnPropertyChanged(nameof(CanDeleteSelectedApexFluxPreset));
+        }
+
+        private bool _newApexFluxPresetPanelOpen;
+        public bool NewApexFluxPresetPanelOpen
+        {
+            get => _newApexFluxPresetPanelOpen;
+            set => SetProperty(ref _newApexFluxPresetPanelOpen, value);
+        }
+
+        private string _newApexFluxPresetName = string.Empty;
+        public string NewApexFluxPresetName
+        {
+            get => _newApexFluxPresetName;
+            set => SetProperty(ref _newApexFluxPresetName, value);
+        }
+
+        private string _newApexFluxPresetExeHint = string.Empty;
+        public string NewApexFluxPresetExeHint
+        {
+            get => _newApexFluxPresetExeHint;
+            set => SetProperty(ref _newApexFluxPresetExeHint, value);
+        }
+
+        private string _apexFluxCustomPresetNotice = string.Empty;
+        public string ApexFluxCustomPresetNotice
+        {
+            get => _apexFluxCustomPresetNotice;
+            private set => SetProperty(ref _apexFluxCustomPresetNotice, value);
+        }
 
         private string _apexFluxCalibrationHotkey = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.DefaultHotkeyText;
         public string ApexFluxCalibrationHotkey
@@ -1573,13 +1623,115 @@ namespace PadForge.ViewModels
                 DoApply();
         }
 
+        public void ApplyCustomApexFluxPreset(PadForge.Engine.ApexFlux.ApexFluxCustomPreset custom)
+        {
+            if (custom == null) return;
+            void DoApply()
+            {
+                ApexFluxSelectedPresetId = custom.Id;
+                ApexFluxTransientSensitivity = custom.TransientSensitivity;
+                ApexFluxPullDeadzonePercent = custom.PullDeadzonePercent;
+                ApexFluxMaxTriggerForcePercent = custom.MaxTriggerForcePercent;
+                ApexFluxGripGainPercent = custom.GripGainPercent;
+                ApexFluxHoldoverMs = custom.HoldoverMs;
+                ApexFluxAudioAssistInDualSense = custom.AudioAssist;
+                ApexFluxTriggerScheme = custom.TriggerScheme;
+                ApexFluxCustomLeftTriggerRole = custom.CustomLeftRole;
+                ApexFluxCustomRightTriggerRole = custom.CustomRightRole;
+                ApexFluxYieldToSpaceStation = custom.YieldToSpaceStation;
+                ApexFluxCalibratedLightSubShare = null;
+                ApexFluxCalibratedHeavySubShare = null;
+            }
+            var app = System.Windows.Application.Current;
+            if (app != null && !app.Dispatcher.CheckAccess())
+                app.Dispatcher.BeginInvoke(DoApply);
+            else
+                DoApply();
+        }
+
         public RelayCommand ApplySelectedApexFluxPresetCommand =>
             _applySelectedApexFluxPreset ??= new RelayCommand(() =>
             {
+                if (PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.IsCustomPresetId(ApexFluxSelectedPresetId))
+                {
+                    var custom = PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.Default.FindById(ApexFluxSelectedPresetId);
+                    if (custom != null) ApplyCustomApexFluxPreset(custom);
+                    return;
+                }
                 var preset = PadForge.Engine.ApexFlux.ApexFluxPresets.FindById(ApexFluxSelectedPresetId);
                 if (preset != null) ApplyApexFluxPreset(preset);
             });
         private RelayCommand _applySelectedApexFluxPreset;
+
+        public RelayCommand SaveSelectedApexFluxPresetCommand =>
+            _saveSelectedApexFluxPreset ??= new RelayCommand(() =>
+            {
+                if (!IsSelectedApexFluxPresetCustom) return;
+                var saved = PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.Default.SaveOverwrite(
+                    ApexFluxSelectedPresetId,
+                    ApexFluxTransientSensitivity,
+                    ApexFluxPullDeadzonePercent,
+                    ApexFluxMaxTriggerForcePercent,
+                    ApexFluxGripGainPercent,
+                    ApexFluxHoldoverMs,
+                    ApexFluxAudioAssistInDualSense,
+                    ApexFluxTriggerScheme,
+                    ApexFluxCustomLeftTriggerRole,
+                    ApexFluxCustomRightTriggerRole,
+                    ApexFluxYieldToSpaceStation);
+                if (saved != null)
+                {
+                    RefreshApexFluxPresetChoices();
+                    ApexFluxCustomPresetNotice = $"Saved \"{saved.DisplayName}\"";
+                }
+            });
+        private RelayCommand _saveSelectedApexFluxPreset;
+
+        public RelayCommand ToggleNewApexFluxPresetPanelCommand =>
+            _toggleNewApexFluxPresetPanel ??= new RelayCommand(() =>
+            {
+                NewApexFluxPresetPanelOpen = !NewApexFluxPresetPanelOpen;
+                ApexFluxCustomPresetNotice = string.Empty;
+            });
+        private RelayCommand _toggleNewApexFluxPresetPanel;
+
+        public RelayCommand CreateNewApexFluxPresetCommand =>
+            _createNewApexFluxPreset ??= new RelayCommand(() =>
+            {
+                var created = PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.Default.CreateNew(
+                    NewApexFluxPresetName,
+                    NewApexFluxPresetExeHint,
+                    ApexFluxTransientSensitivity,
+                    ApexFluxPullDeadzonePercent,
+                    ApexFluxMaxTriggerForcePercent,
+                    ApexFluxGripGainPercent,
+                    ApexFluxHoldoverMs,
+                    ApexFluxAudioAssistInDualSense,
+                    ApexFluxTriggerScheme,
+                    ApexFluxCustomLeftTriggerRole,
+                    ApexFluxCustomRightTriggerRole,
+                    ApexFluxYieldToSpaceStation);
+                NewApexFluxPresetName = string.Empty;
+                NewApexFluxPresetExeHint = string.Empty;
+                NewApexFluxPresetPanelOpen = false;
+                RefreshApexFluxPresetChoices();
+                ApexFluxSelectedPresetId = created.Id;
+                ApexFluxCustomPresetNotice = $"Created \"{created.DisplayName}\"";
+            });
+        private RelayCommand _createNewApexFluxPreset;
+
+        public RelayCommand DeleteSelectedApexFluxPresetCommand =>
+            _deleteSelectedApexFluxPreset ??= new RelayCommand(() =>
+            {
+                if (!CanDeleteSelectedApexFluxPreset) return;
+                if (PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.Default.Delete(ApexFluxSelectedPresetId))
+                {
+                    ApexFluxSelectedPresetId = PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.DefaultCustomId;
+                    RefreshApexFluxPresetChoices();
+                    ApexFluxCustomPresetNotice = "Deleted custom preset.";
+                }
+            });
+        private RelayCommand _deleteSelectedApexFluxPreset;
 
         private bool _startupLibraryScanTriggered;
         public void TriggerStartupLibraryScanOnce()

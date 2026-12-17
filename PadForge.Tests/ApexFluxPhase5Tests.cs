@@ -331,5 +331,41 @@ namespace PadForge.Tests
                 try { File.Delete(tempFile); } catch { }
             }
         }
+
+        [Fact]
+        public void CustomPresetStoreCreatesOverwritesMatchesExeAndRejectsBuiltInOverwrite()
+        {
+            string tempFile = Path.Combine(Path.GetTempPath(), $"apexflux_custom_{Guid.NewGuid():N}.json");
+            try
+            {
+                var store = new ApexFluxCustomPresetStore(tempFile);
+                Assert.Null(store.SaveOverwrite("game:where-winds-meet", 4.0, 8, 90, 80, 2000, true,
+                    ApexFluxTriggerScheme.MeleeL2LightR2Heavy, ApexFluxSingleTriggerRole.LightAttack, ApexFluxSingleTriggerRole.HeavyAttack, false));
+
+                var created = store.CreateNew("My WWM", "wwm.exe", 4.5, 8, 95, 80, 2000, true,
+                    ApexFluxTriggerScheme.MeleeL2LightR2Heavy, ApexFluxSingleTriggerRole.LightAttack, ApexFluxSingleTriggerRole.HeavyAttack, false);
+                Assert.True(ApexFluxCustomPresetStore.IsCustomPresetId(created.Id));
+
+                var updated = store.SaveOverwrite(created.Id, 5.2, 6, 100, 85, 2200, true,
+                    ApexFluxTriggerScheme.Custom, ApexFluxSingleTriggerRole.LightAttack, ApexFluxSingleTriggerRole.HeavyAttack, false);
+                Assert.NotNull(updated);
+                Assert.Equal(5.2, updated.TransientSensitivity);
+                Assert.Equal("My WWM", updated.DisplayName);
+
+                var reloaded = new ApexFluxCustomPresetStore(tempFile);
+                var byExe = reloaded.FindByExecutable(@"D:\Games\WWM\Engine\Binaries\Win64r\wwm.exe");
+                Assert.NotNull(byExe);
+                Assert.Equal(5.2, byExe.TransientSensitivity);
+                Assert.Equal(ApexFluxTriggerScheme.Custom, byExe.TriggerScheme);
+
+                Assert.False(reloaded.Delete(ApexFluxCustomPresetStore.DefaultCustomId));
+                Assert.True(reloaded.Delete(created.Id));
+                Assert.Null(reloaded.FindById(created.Id));
+            }
+            finally
+            {
+                try { File.Delete(tempFile); } catch { }
+            }
+        }
     }
 }

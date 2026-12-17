@@ -175,19 +175,27 @@ namespace PadForge.Common.Input
                     _lastAutoMatchedExe[ud.InstanceGuid] = fgExe;
                     if (string.IsNullOrEmpty(matchedProfile))
                     {
-                        ApexFluxPreset chosen = null;
-                        if (ApexFluxPresets.TryMatchGame(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, out var curated))
-                            chosen = curated;
-                        else if (fgIsKnownGame)
-                            chosen = ApexFluxPresets.InferGenrePreset(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, scannedFg?.SteamAppId);
-
-                        if (chosen != null)
+                        var customMatch = ApexFluxCustomPresetStore.Default.FindByExecutable(fgExe);
+                        if (customMatch != null)
                         {
-                            var latestCal = ApexFluxCalibrationStore.Default.GetLatestForPreset(chosen.Id);
-                            if (latestCal != null)
-                                devCfg.ApplyCalibratedSnapshot(latestCal);
-                            else
-                                devCfg.ApplyApexFluxPreset(chosen);
+                            devCfg.ApplyCustomApexFluxPreset(customMatch);
+                        }
+                        else
+                        {
+                            ApexFluxPreset chosen = null;
+                            if (ApexFluxPresets.TryMatchGame(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, out var curated))
+                                chosen = curated;
+                            else if (fgIsKnownGame)
+                                chosen = ApexFluxPresets.InferGenrePreset(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, scannedFg?.SteamAppId);
+
+                            if (chosen != null)
+                            {
+                                var latestCal = ApexFluxCalibrationStore.Default.GetLatestForPreset(chosen.Id);
+                                if (latestCal != null)
+                                    devCfg.ApplyCalibratedSnapshot(latestCal);
+                                else
+                                    devCfg.ApplyApexFluxPreset(chosen);
+                            }
                         }
                     }
                 }

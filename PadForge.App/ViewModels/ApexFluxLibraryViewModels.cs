@@ -25,7 +25,16 @@ namespace PadForge.ViewModels
                 list.Add(new ApexFluxPresetMenuItem { Id = p.Id, DisplayName = p.DisplayName });
 
             list.Add(new ApexFluxPresetMenuItem { Id = "__hdr:user", DisplayName = "── User Custom Profiles ──", IsHeader = true });
-            list.Add(new ApexFluxPresetMenuItem { Id = "user:custom", DisplayName = "Custom / Manual Tuning" });
+            list.Add(new ApexFluxPresetMenuItem { Id = ApexFluxCustomPresetStore.DefaultCustomId, DisplayName = "Custom / Manual Tuning" });
+            foreach (var custom in ApexFluxCustomPresetStore.Default.GetAll())
+            {
+                if (string.Equals(custom.Id, ApexFluxCustomPresetStore.DefaultCustomId, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                string label = string.IsNullOrWhiteSpace(custom.ExecutableHint)
+                    ? custom.DisplayName
+                    : $"{custom.DisplayName} ({Path.GetFileName(custom.ExecutableHint)})";
+                list.Add(new ApexFluxPresetMenuItem { Id = custom.Id, DisplayName = label });
+            }
             return list;
         }
     }
