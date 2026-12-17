@@ -3830,7 +3830,7 @@ namespace PadForge.Services
                     cfg.ApexFluxAutoMatchCuratedGames = cfgData.ApexFluxAutoMatchCuratedGames;
                     cfg.ApexFluxYieldToSpaceStation = cfgData.ApexFluxYieldToSpaceStation;
                     if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxSelectedPresetId))
-                        cfg.ApexFluxSelectedPresetId = cfgData.ApexFluxSelectedPresetId;
+                        cfg.SetApexFluxSelectedPresetIdSilent(cfgData.ApexFluxSelectedPresetId);
                     if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxCalibrationHotkey))
                         cfg.ApexFluxCalibrationHotkey = cfgData.ApexFluxCalibrationHotkey;
                     cfg.ApexFluxCustomLibraryFolders = cfgData.ApexFluxCustomLibraryFolders ?? string.Empty;

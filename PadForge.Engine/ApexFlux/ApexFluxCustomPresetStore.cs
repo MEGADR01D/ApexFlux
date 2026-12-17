@@ -101,7 +101,9 @@ namespace PadForge.Engine.ApexFlux
             ApexFluxSingleTriggerRole customRightRole,
             bool yieldToSpaceStation)
         {
-            string cleanName = string.IsNullOrWhiteSpace(displayName) ? "Custom Profile" : displayName.Trim();
+            string cleanName = string.IsNullOrWhiteSpace(displayName)
+                ? $"Custom Profile ({DateTime.Now:yyyy-MM-dd HH:mm:ss})"
+                : displayName.Trim();
             string cleanExe = string.IsNullOrWhiteSpace(executableHint) ? string.Empty : executableHint.Trim();
             var preset = new ApexFluxCustomPreset(
                 Id: "user:" + Guid.NewGuid().ToString("N")[..10],
