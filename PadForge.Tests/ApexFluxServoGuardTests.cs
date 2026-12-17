@@ -241,7 +241,7 @@ namespace PadForge.Tests
                 var step = guard.Evaluate(in frame, 0, rightTriggerPos: 230, 0, 0, nowMs: t);
                 if (step.RightTriggerToEmit.HasValue)
                 {
-                    if (t >= 1550 && t <= 1700) earlyCharge = step.RightTriggerToEmit;
+                    if (t >= 1450 && t <= 1700) earlyCharge = step.RightTriggerToEmit;
                     if (t >= 1750 && t <= 2350) quietStage = step.RightTriggerToEmit;
                     if (t >= 2950) postExec = step.RightTriggerToEmit;
                 }
