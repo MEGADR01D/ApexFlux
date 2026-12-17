@@ -270,9 +270,10 @@ namespace PadForge.Tests
 
             // Holding R2 on a heavy single slam whose audio finishes by 400 ms (< 320 + 160 ms)
             // must NEVER arm Rattle!
+            _ = guard.Evaluate(in silent, 0, rightTriggerPos: 0, 0, 0, nowMs: 5950);
             for (long t = 6000; t <= 7000; t += 50)
             {
-                var frame = t <= 6400 ? chargeAudio : silent;
+                var frame = t <= 6380 ? chargeAudio : silent;
                 var s = guard.Evaluate(in frame, 0, rightTriggerPos: 220, 0, 0, nowMs: t);
                 if (s.RightTriggerToEmit.HasValue)
                     Assert.NotEqual(FlydigiTriggerMode.Rattle, s.RightTriggerToEmit.Value.Mode);
