@@ -1449,11 +1449,28 @@ namespace PadForge.ViewModels
 
         public void RefreshApexFluxPresetChoices()
         {
+            string keepId = _apexFluxSelectedPresetId;
             ApexFluxPresetChoices = ApexFluxPresetMenuItem.BuildMenu();
-            // Re-notify SelectedValue after ItemsSource swap so WPF ComboBox keeps its displayed selection.
-            OnPropertyChanged(nameof(ApexFluxSelectedPresetId));
-            OnPropertyChanged(nameof(IsSelectedApexFluxPresetCustom));
-            OnPropertyChanged(nameof(CanDeleteSelectedApexFluxPreset));
+            // WPF ComboBox clears SelectedItem asynchronously during ItemsSource regeneration;
+            // re-notify SelectedValue on the next Dispatcher pass after the new items are realized.
+            var app = System.Windows.Application.Current;
+            if (app != null)
+            {
+                app.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, new Action(() =>
+                {
+                    if (!string.IsNullOrEmpty(keepId))
+                        _apexFluxSelectedPresetId = keepId;
+                    OnPropertyChanged(nameof(ApexFluxSelectedPresetId));
+                    OnPropertyChanged(nameof(IsSelectedApexFluxPresetCustom));
+                    OnPropertyChanged(nameof(CanDeleteSelectedApexFluxPreset));
+                }));
+            }
+            else
+            {
+                OnPropertyChanged(nameof(ApexFluxSelectedPresetId));
+                OnPropertyChanged(nameof(IsSelectedApexFluxPresetCustom));
+                OnPropertyChanged(nameof(CanDeleteSelectedApexFluxPreset));
+            }
         }
 
         private bool _newApexFluxPresetPanelOpen;
@@ -1710,7 +1727,7 @@ namespace PadForge.ViewModels
                     ApexFluxYieldToSpaceStation);
                 if (saved != null)
                 {
-                    RefreshApexFluxPresetChoices();
+                    // Existing custom preset list didn't change — avoid rebuilding ItemsSource so ComboBox stays rock-solid.
                     ApexFluxCustomPresetNotice = $"Saved \"{saved.DisplayName}\"";
                 }
             });
