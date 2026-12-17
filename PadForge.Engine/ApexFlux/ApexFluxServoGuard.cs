@@ -117,7 +117,7 @@ namespace PadForge.Engine.ApexFlux
             public bool ChargeDoneThisPull;
             public float ChargeElapsedMs;
             public float ChargeSilenceMs;
-            public float PrevFastEnvelope;
+            public float PullStartFloor;
             public float PullPeakImpact;
             public bool WasPulledLastTick;
             public long LastActivePullMs;
@@ -188,7 +188,6 @@ namespace PadForge.Engine.ApexFlux
             ch.ChargeDoneThisPull = false;
             ch.ChargeElapsedMs = 0f;
             ch.ChargeSilenceMs = 0f;
-            ch.PrevFastEnvelope = 0f;
         }
 
         private static void ResetChannel(TriggerChannel ch)
@@ -287,9 +286,10 @@ namespace PadForge.Engine.ApexFlux
             {
                 if (!ch.WasPulledLastTick)
                 {
-                    // New pull: start PullPeakImpact at 0 so decaying tail from the previous swing
-                    // cannot make a fresh air swing feel heavy.
+                    // New pull: freeze the pre-pull ambient SlowFloor so continuous charge-up audio
+                    // stays detectable even after the DSP's adaptive SlowFloor rises and closes GateGain.
                     ch.PullPeakImpact = 0f;
+                    ch.PullStartFloor = MathF.Max(dsp.SlowFloor, 0.002f);
                 }
                 ch.WasPulledLastTick = true;
                 ch.ReleasedIdleMs = 0f;
@@ -310,17 +310,14 @@ namespace PadForge.Engine.ApexFlux
                 if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold)
                 {
                     ch.DeepHoldMs += dtMs;
+                    float chargeAudioThreshold = MathF.Max(0.010f, ch.PullStartFloor * 1.35f);
 
                     if (!ch.ChargeConfirmed && !ch.ChargeDoneThisPull)
                     {
-                        // Leaky integrator: require role-aware deep hold (260 ms Light / 320 ms Heavy)
-                        // AND >= 160 ms of sustained charge audio (FastEnvelope >= 0.010f).
-                        // Rejects single LW (~180 ms) & HW (~380 ms) swings while reliably arming
-                        // both frontloaded Case 1 and Case 2 charged attacks.
+                        // Compare raw ungated FastEnvelope against the frozen pre-pull ambient floor
+                        // so sustained charge hums are detected even after dsp.GateGain closes.
                         if (ch.DeepHoldMs >= minChargeHoldMs
-                            && dsp.GateGain >= 0.15f
-                            && liveImpact >= 0.15f
-                            && dsp.FastEnvelope >= 0.010f)
+                            && dsp.FastEnvelope >= chargeAudioThreshold)
                         {
                             ch.ChargeAudioAccumMs += dtMs;
                             if (ch.ChargeAudioAccumMs >= ApexFluxCombatTriggerModel.ChargeAudioRequiredAccumMs)
@@ -339,19 +336,21 @@ namespace PadForge.Engine.ApexFlux
                     else if (ch.ChargeConfirmed && !ch.ChargeDoneThisPull)
                     {
                         ch.ChargeElapsedMs += dtMs;
+                        float execThreshold = MathF.Max(0.025f, ch.PullStartFloor * 2.2f);
                         if (ch.ChargeElapsedMs >= ApexFluxCombatTriggerModel.ChargeExecPeakMinElapsedMs
-                            && liveImpact >= ApexFluxCombatTriggerModel.ChargeExecPeakImpactThreshold)
+                            && (liveImpact >= ApexFluxCombatTriggerModel.ChargeExecPeakImpactThreshold
+                                || (dsp.GateOpen && dsp.FastEnvelope >= execThreshold)))
                         {
                             ch.ChargeExecutionPeakSeen = true;
                         }
 
                         // Case 1 (auto-executed charge finished): after an execution peak, cut cleanly
-                        // to Off once impact drops below 0.18 for 350 ms (immune to faint ambient flicker).
-                        // Case 2 (hold-to-release quiet/windy late stage): NO premature quiet timeout
-                        // before an execution peak — sustains smoothly up to the 6 s safety cap.
+                        // to Off once FastEnvelope returns near PullStartFloor for 350 ms.
+                        // Case 2 (hold-to-release quiet/windy late stage): sustains smoothly up to 6 s cap.
                         if (ch.ChargeExecutionPeakSeen)
                         {
-                            if (liveImpact < ApexFluxCombatTriggerModel.ChargePostExecQuietImpact)
+                            float quietThreshold = MathF.Max(0.012f, ch.PullStartFloor * 1.25f);
+                            if (dsp.FastEnvelope < quietThreshold && liveImpact < ApexFluxCombatTriggerModel.ChargePostExecQuietImpact)
                                 ch.ChargeSilenceMs += dtMs;
                             else
                                 ch.ChargeSilenceMs = MathF.Max(0f, ch.ChargeSilenceMs - dtMs * 2f);
@@ -367,7 +366,6 @@ namespace PadForge.Engine.ApexFlux
                             ch.ChargeDoneThisPull = true;
                         }
                     }
-                    ch.PrevFastEnvelope = dsp.FastEnvelope;
                 }
                 else
                 {

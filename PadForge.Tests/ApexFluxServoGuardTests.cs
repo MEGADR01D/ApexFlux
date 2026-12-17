@@ -216,32 +216,41 @@ namespace PadForge.Tests
             });
 
             var chargeAudio = MakeDsp(trigTension: 0.35f, trigRattle: 0.35f);
-            var execPeak = MakeDsp(trigTension: 0.85f, trigRattle: 0.85f);
-            var silent = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f);
+            // Sustained charge hum where dsp.GateGain has ALREADY closed to 0 (SlowFloor adapted up),
+            // but raw FastEnvelope (0.030) stays elevated above PullStartFloor (0.010)!
+            var chargeHumGateClosed = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f) with
+            {
+                FastEnvelope = 0.030f,
+                SlowFloor = 0.028f,
+                GateOpen = false,
+            };
+            var execPeak = MakeDsp(trigTension: 0.85f, trigRattle: 0.85f) with { FastEnvelope = 0.09f, SlowFloor = 0.010f };
+            var silent = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f) with { FastEnvelope = 0.005f, SlowFloor = 0.010f };
 
-            // Regular heavy attack tap (R2) -> tactile Break mode.
-            var heavyTap = guard.Evaluate(in chargeAudio, 0, rightTriggerPos: 160, 0, 0, nowMs: 1000);
+            // Regular heavy attack tap (R2) -> tactile Break mode, freezes PullStartFloor = 0.010.
+            var initialPull = chargeAudio with { FastEnvelope = 0.035f, SlowFloor = 0.010f };
+            var heavyTap = guard.Evaluate(in initialPull, 0, rightTriggerPos: 160, 0, 0, nowMs: 1000);
             Assert.True(heavyTap.RightTriggerToEmit.HasValue);
             Assert.Equal(FlydigiTriggerMode.Break, heavyTap.RightTriggerToEmit.Value.Mode);
 
-            // Case 1 + Case 2: hold R2 (Heavy: 450 ms + 140 ms sustained charge audio -> arms at ~1600 ms),
-            // survives a 2000 ms quiet/windy stage (no premature timeout!), then auto-executes at t=3700 ms
-            // and drops cleanly to Off after 350 ms post-execution quiet even while R2 is still held!
+            // Case 1 + Case 2: even with GateGain == 0 during the sustained charge hum, FastEnvelope
+            // stays above PullStartFloor * 1.35 -> arms Rattle, survives 1900 ms quiet/windy stage,
+            // then auto-executes at t=3700 ms and drops cleanly to Off after 350 ms post-exec quiet!
             FlydigiTriggerCommand? earlyCharge = null;
             FlydigiTriggerCommand? quietStage = null;
             FlydigiTriggerCommand? postExec = null;
             for (long t = 1050; t <= 4300; t += 50)
             {
                 AudioHapticDspFrame frame;
-                if (t <= 1750) frame = chargeAudio;      // Sustained charge audio
-                else if (t <= 3650) frame = silent;      // 1900 ms quiet/windy stage (must NOT end early!)
-                else if (t <= 3800) frame = execPeak;    // Auto-execute burst!
-                else frame = silent;                     // Post-execution quiet (> 350 ms -> Off!)
+                if (t <= 1750) frame = chargeHumGateClosed; // Sustained charge hum (GateGain = 0!)
+                else if (t <= 3650) frame = silent;         // 1900 ms quiet/windy stage (must NOT end early!)
+                else if (t <= 3800) frame = execPeak;       // Auto-execute burst!
+                else frame = silent;                        // Post-execution quiet (> 350 ms -> Off!)
 
                 var step = guard.Evaluate(in frame, 0, rightTriggerPos: 230, 0, 0, nowMs: t);
                 if (step.RightTriggerToEmit.HasValue)
                 {
-                    if (t >= 1500 && t <= 1750) earlyCharge = step.RightTriggerToEmit;
+                    if (t >= 1400 && t <= 1750) earlyCharge = step.RightTriggerToEmit;
                     if (t >= 1800 && t <= 3650) quietStage = step.RightTriggerToEmit;
                     if (t >= 4100) postExec = step.RightTriggerToEmit;
                 }
