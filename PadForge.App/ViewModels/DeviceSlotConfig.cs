@@ -1435,7 +1435,10 @@ namespace PadForge.ViewModels
             _deleteCalibratedSnapshot ??= new RelayCommand<PadForge.Engine.ApexFlux.CalibratedPresetEntry>(entry =>
             {
                 if (entry != null && PadForge.Engine.ApexFlux.ApexFluxCalibrationStore.Default.DeleteSnapshot(entry.Id))
+                {
                     RefreshCalibratedHistory();
+                    PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SyncWithSavedHistory(ApexFluxSelectedPresetId);
+                }
             });
         private RelayCommand<PadForge.Engine.ApexFlux.CalibratedPresetEntry> _deleteCalibratedSnapshot;
 

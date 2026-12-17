@@ -28,6 +28,8 @@ namespace PadForge.Common.Input.ApexFlux
         private static DeviceSlotConfig s_activeConfig;
         private static ApexFluxHotkey s_hotkey = ApexFluxHotkeyParser.Default;
         private static bool s_hotkeyWasDown;
+        private static bool s_forceFreshFromPass1;
+        private static string s_lastPresetId;
 
         public static event Action StatusChanged;
 
@@ -73,6 +75,16 @@ namespace PadForge.Common.Input.ApexFlux
             });
         }
 
+        public static void SyncWithSavedHistory(string presetId)
+        {
+            if (s_calibrator.IsRecording) return;
+            s_lastPresetId = presetId;
+            s_forceFreshFromPass1 = false;
+            int latestSaved = ApexFluxCalibrationStore.Default.GetLatestForPreset(presetId)?.PassCount ?? 0;
+            s_calibrator.SyncPassCount(latestSaved);
+            StatusChanged?.Invoke();
+        }
+
         public static void TogglePass(DeviceSlotConfig targetConfig)
         {
             if (targetConfig != null)
@@ -85,6 +97,23 @@ namespace PadForge.Common.Input.ApexFlux
             long now = Environment.TickCount64;
             if (!s_calibrator.IsRecording)
             {
+                string presetId = s_activeConfig?.ApexFluxSelectedPresetId ?? "genre:balanced";
+                if (s_forceFreshFromPass1)
+                {
+                    s_forceFreshFromPass1 = false;
+                    s_calibrator.Reset();
+                }
+                else
+                {
+                    int latestSaved = ApexFluxCalibrationStore.Default.GetLatestForPreset(presetId)?.PassCount ?? 0;
+                    if (!string.Equals(s_lastPresetId, presetId, StringComparison.OrdinalIgnoreCase)
+                        || s_calibrator.PassCount != latestSaved)
+                    {
+                        s_calibrator.SyncPassCount(latestSaved);
+                    }
+                }
+                s_lastPresetId = presetId;
+
                 s_calibrator.StartPass(now);
                 ApexFluxRuntime.TriggerCalibrationPulse(isStop: false, now);
                 ShowOverlay();
@@ -127,6 +156,7 @@ namespace PadForge.Common.Input.ApexFlux
 
         public static void Reset()
         {
+            s_forceFreshFromPass1 = true;
             s_calibrator.Reset();
             HideOverlay();
             StatusChanged?.Invoke();

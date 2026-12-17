@@ -104,6 +104,41 @@ namespace PadForge.Engine.ApexFlux
             }
         }
 
+        /// <summary>
+        /// Aligns the calibrator's pass counter with the latest non-deleted saved run for
+        /// the active preset. When <paramref name="savedPassCount"/> is 0, clears all accumulated
+        /// histograms so the next pass starts completely fresh at Pass 1.
+        /// </summary>
+        public void SyncPassCount(int savedPassCount)
+        {
+            lock (_gate)
+            {
+                if (_recording) return;
+                int clamped = Math.Max(0, savedPassCount);
+                if (clamped == 0)
+                {
+                    _passCount = 0;
+                    _totalFrames = 0;
+                    _peakCount = 0;
+                    _passPeakCount = 0;
+                    _quietestPassTargetEnergy = float.PositiveInfinity;
+                    _passSubShareSum = 0;
+                    _passSubShareCount = 0;
+                    _minPassSubShare = float.PositiveInfinity;
+                    _maxPassSubShare = float.NegativeInfinity;
+                    _accumulatedDurationMs = 0;
+                    Array.Clear(_energyHist, 0, _energyHist.Length);
+                    Array.Clear(_peakEnergyHist, 0, _peakEnergyHist.Length);
+                    Array.Clear(_passPeakHist, 0, _passPeakHist.Length);
+                    Array.Clear(_ratioHist, 0, _ratioHist.Length);
+                }
+                else
+                {
+                    _passCount = clamped;
+                }
+            }
+        }
+
         public void Reset()
         {
             lock (_gate)

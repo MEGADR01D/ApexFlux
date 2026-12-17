@@ -8377,8 +8377,9 @@
                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxCalibrationButtonText}"
                                                        Command="{Binding DeviceConfig.ToggleApexFluxCalibrationCommand}"
                                                        Margin="0,0,8,4" Padding="12,5"/>
-                                            <ui:Button Content="Reset Calibration Passes"
+                                            <ui:Button Content="Reset to Pass 1 (Light Weapons)"
                                                        Command="{Binding DeviceConfig.ResetApexFluxCalibrationCommand}"
+                                                       ToolTip="Reset calibration back to Pass 1 (Light weapons) regardless of saved calibration runs."
                                                        Margin="0,0,8,4" Padding="10,5"/>
                                         </WrapPanel>
                                         <controls:SettingRow Grow="True" MinHeight="40">
