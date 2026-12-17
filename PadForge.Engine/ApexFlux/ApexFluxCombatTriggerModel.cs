@@ -239,9 +239,10 @@ namespace PadForge.Engine.ApexFlux
             // so holding a trigger on a weapon with no charged attack never triggers phantom rattle.
             bool isCharging = audioSeenThisPull && deepHoldMs >= ChargeHoldThresholdMs;
 
-            // Impact amplification: air swings stay at clean baseline; connecting hits noticeably
-            // amplify force across regular combos AND charged attacks.
+            // Impact amplification: air swings stay at a noticeable crisp baseline; connecting hits
+            // jump noticeably higher via a punchy curve (x^0.72) across regular and charged attacks.
             float impactBoost = audioActive ? Math.Clamp(impact, 0f, 1f) : 0f;
+            float impactCurve = impactBoost > 0f ? MathF.Pow(impactBoost, 0.72f) : 0f;
 
             // 1. Charged attack: only engages when audio is confirmed during the charge window
             //    (>= 220 ms deep hold), preventing single-attack holds on non-charge weapons from
@@ -252,21 +253,21 @@ namespace PadForge.Engine.ApexFlux
                 float chargeProgress = 1f - MathF.Exp(-holdSinceChargeMs / 650f);
 
                 float startFrac = isHeavyRole
-                    ? (0.34f + 0.10f * w) // gentle start: 0.34 (LW) .. 0.44 (HW)
-                    : (0.26f + 0.08f * w); // gentle start: 0.26 (LW) .. 0.34 (HW)
+                    ? (0.32f + 0.08f * w) // gentle start: 0.32 (LW) .. 0.40 (HW)
+                    : (0.24f + 0.06f * w); // gentle start: 0.24 (LW) .. 0.30 (HW)
                 float holdGainFrac = isHeavyRole
-                    ? (0.32f + 0.08f * w) // ramps smoothly up to ~0.66..0.84 with hold time
-                    : (0.28f + 0.06f * w); // ramps smoothly up to ~0.54..0.68 with hold time
-                float impactAmp = 0.22f * impactBoost;
+                    ? (0.28f + 0.08f * w) // air charge ramps up to ~0.60..0.76 with hold time
+                    : (0.24f + 0.06f * w); // air charge ramps up to ~0.48..0.60 with hold time
+                float impactAmp = 0.30f * impactCurve;
 
-                float sustainedFrac = Math.Clamp(startFrac + holdGainFrac * chargeProgress + impactAmp, 0.24f, 0.96f);
+                float sustainedFrac = Math.Clamp(startFrac + holdGainFrac * chargeProgress + impactAmp, 0.24f, 0.98f);
 
                 rawForce = Math.Clamp(sustainedFrac * maxForce, 0f, maxForce);
                 desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
                 byte forceByte = ForceToByte(desiredForce);
                 byte startByte = PullToByte(MathF.Max(pullDeadzone, 0.08f));
                 byte pressureByte = (byte)Math.Clamp((int)MathF.Round(forceByte * 0.62f), 1, 255);
-                byte freqByte = (byte)Math.Clamp(18 + (int)((0.25f + 0.55f * chargeProgress + 0.20f * impactBoost) * 20f), 16, 40);
+                byte freqByte = (byte)Math.Clamp(18 + (int)((0.25f + 0.50f * chargeProgress + 0.25f * impactCurve) * 20f), 16, 40);
 
                 command = new FlydigiTriggerCommand(
                     side,
@@ -280,25 +281,25 @@ namespace PadForge.Engine.ApexFlux
             }
 
             // 2. Regular attack combo (non-charged tap):
-            //    Strict hierarchy at both air-swing baseline and connected impact:
-            //    Light/Light < Medium/Light < Heavy/Light < Light/Heavy < Medium/Heavy < Heavy/Heavy.
-            //    - Light Attack (weakened ~15%): air 0.22..0.31 -> connected impact up to 0.33..0.45.
-            //    - Heavy Attack: air 0.38..0.66 -> connected impact up to 0.54..0.92.
+            //    Strict hierarchy at both air-swing baseline and connected impact, with a wide
+            //    air-vs-hit gap (~1.7x-1.9x stronger on contact):
+            //    - Light Attack: air 0.21..0.29 -> connected hit up to 0.40..0.52.
+            //    - Heavy Attack: air 0.35..0.58 -> connected hit up to 0.64..0.96.
             float airBase;
             float hitCeil;
             if (!isHeavyRole)
             {
-                airBase = 0.22f + 0.09f * w;  // 0.22 (LW) -> 0.265 (MW) -> 0.31 (HW)
-                hitCeil = 0.33f + 0.12f * w;  // 0.33 (LW) -> 0.390 (MW) -> 0.45 (HW)
+                airBase = 0.21f + 0.08f * w;  // 0.21 (LW) -> 0.250 (MW) -> 0.29 (HW)
+                hitCeil = 0.40f + 0.12f * w;  // 0.40 (LW) -> 0.460 (MW) -> 0.52 (HW)
             }
             else
             {
-                airBase = 0.38f + 0.28f * w;  // 0.38 (LW) -> 0.520 (MW) -> 0.66 (HW)
-                hitCeil = 0.54f + 0.38f * w;  // 0.54 (LW) -> 0.730 (MW) -> 0.92 (HW)
+                airBase = 0.35f + 0.23f * w;  // 0.35 (LW) -> 0.465 (MW) -> 0.58 (HW)
+                hitCeil = 0.64f + 0.32f * w;  // 0.64 (LW) -> 0.800 (MW) -> 0.96 (HW)
             }
 
-            // Air swings stay at airBase; connecting hits amplify noticeably toward hitCeil.
-            float frac = airBase + (hitCeil - airBase) * impactBoost;
+            // Air swings stay at noticeable airBase; connecting hits bite noticeably toward hitCeil.
+            float frac = airBase + (hitCeil - airBase) * impactCurve;
             rawForce = Math.Clamp(frac * maxForce, 0f, maxForce);
             desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
             byte regularForceByte = ForceToByte(desiredForce);
