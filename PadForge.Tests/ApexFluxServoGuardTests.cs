@@ -176,9 +176,10 @@ namespace PadForge.Tests
                 var frame = hit ? dsp : dsp with { GateGain = 0f, TriggerTensionTarget = 0f, TriggerRattleTarget = 0f };
                 bool ok = ApexFluxCombatTriggerModel.ComputeCombatCommand(
                     FlydigiTriggerSide.Left, ApexFluxTriggerEngineMode.CombatAwareRamp, role, in frame,
-                    pullNorm: 0.6f, pullDeadzone: 0.08f, pullHoldMs: 60f, deepHoldMs: 40f,
-                    audioSeenThisPull: hit, wasCharged: false, chargedRecoilRemainingMs: 0f, weaponWeight: weight,
-                    maxForce: 1.0f, dutyMultiplier: 1.0f,
+                    pullNorm: 0.6f, pullDeadzone: 0.08f, pullHoldMs: 60f,
+                    chargeElapsedMs: 0f, chargeConfirmed: false, chargeDoneThisPull: false,
+                    freshImpact: hit ? 0.85f : 0.10f, chargeRampSpeed: ApexFluxChargeRampSpeed.Medium,
+                    weaponWeight: weight, maxForce: 1.0f, dutyMultiplier: 1.0f,
                     out var cmd, out float desiredForce, out _);
                 Assert.True(ok);
                 Assert.Equal(FlydigiTriggerMode.Race, cmd.Mode);
@@ -193,8 +194,8 @@ namespace PadForge.Tests
             float medW_heavyA_hit   = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 0.5f, hit: true);
             float heavyW_heavyA_hit = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 1.0f, hit: true);
 
-            Assert.True(lightW_lightA_hit > lightW_lightA_air + 0.04f, "Connecting hit should noticeably amplify force over air swing");
-            Assert.InRange(lightW_lightA_air, 0.20f, 0.25f);
+            Assert.True(lightW_lightA_hit > lightW_lightA_air + 0.10f, "Connecting hit should noticeably amplify force over air swing");
+            Assert.InRange(lightW_lightA_air, 0.19f, 0.23f);
             Assert.True(lightW_lightA_hit < medW_lightA_hit);
             Assert.True(medW_lightA_hit < heavyW_lightA_hit);
             Assert.True(heavyW_lightA_hit < lightW_heavyA_hit);
@@ -203,53 +204,78 @@ namespace PadForge.Tests
         }
 
         [Fact]
-        public void CombatAwareOptionBUsesBreakForHeavyAndSustainsChargedHoldThroughSilentAudio()
+        public void CombatAwareChargeHandlesAutoExecuteCaseQuietStageCaseAndRejectsComboMiniRattle()
         {
             var guard = new ApexFluxServoGuard(new ApexFluxServoGuardConfig
             {
                 EngineMode = ApexFluxTriggerEngineMode.CombatAwareBreak,
                 TriggerScheme = ApexFluxTriggerScheme.MeleeL2LightR2Heavy,
+                ChargeRampSpeed = ApexFluxChargeRampSpeed.Medium,
                 PullDeadzone = 0.08f,
                 MaxTriggerForce = 0.9f,
             });
 
-            // Regular heavy attack tap (R2) with audio -> tactile Break mode + arms charge audio.
-            var impact = MakeDsp(trigTension: 0.5f, trigRattle: 0.6f);
-            var heavyTap = guard.Evaluate(in impact, 0, rightTriggerPos: 160, 0, 0, nowMs: 1000);
+            var chargeAudio = MakeDsp(trigTension: 0.35f, trigRattle: 0.35f);
+            var execPeak = MakeDsp(trigTension: 0.85f, trigRattle: 0.85f);
+            var silent = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f);
+
+            // Regular heavy attack tap (R2) -> tactile Break mode.
+            var heavyTap = guard.Evaluate(in chargeAudio, 0, rightTriggerPos: 160, 0, 0, nowMs: 1000);
             Assert.True(heavyTap.RightTriggerToEmit.HasValue);
             Assert.Equal(FlydigiTriggerMode.Break, heavyTap.RightTriggerToEmit.Value.Mode);
 
-            // Hold R2 with real charge-up audio continuing past 360 ms -> enters progressive Rattle,
-            // and stays in Rattle even at 95% depth and after frontloaded charge audio later fades!
-            var silent = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f);
-            FlydigiTriggerCommand? chargeCmd = null;
-            for (long t = 1050; t <= 1700; t += 50)
+            // Case 1 + Case 2: hold R2 with sustained charge audio past 360 ms + 140 ms -> arms Rattle,
+            // survives a 900 ms quieter stage (no exec peak yet), then executes at t=2400 ms and drops
+            // cleanly to Off after 500 ms post-execution silence even while R2 is still held!
+            FlydigiTriggerCommand? earlyCharge = null;
+            FlydigiTriggerCommand? quietStage = null;
+            FlydigiTriggerCommand? postExec = null;
+            for (long t = 1050; t <= 3200; t += 50)
             {
-                // Charge audio present up to 1450 ms (450 ms hold), then fades out while still holding.
-                var frame = t <= 1450 ? impact : silent;
-                var step = guard.Evaluate(in frame, 0, rightTriggerPos: 240, 0, 0, nowMs: t);
+                AudioHapticDspFrame frame;
+                if (t <= 1650) frame = chargeAudio;      // Sustained charge audio (650 ms)
+                else if (t <= 2350) frame = silent;      // Quieter late charge stage (700 ms < 1600 ms timeout)
+                else if (t <= 2500) frame = execPeak;    // Auto-execute burst!
+                else frame = silent;                     // Post-execution silence (> 500 ms -> Off!)
+
+                var step = guard.Evaluate(in frame, 0, rightTriggerPos: 230, 0, 0, nowMs: t);
                 if (step.RightTriggerToEmit.HasValue)
-                    chargeCmd = step.RightTriggerToEmit;
+                {
+                    if (t >= 1550 && t <= 1700) earlyCharge = step.RightTriggerToEmit;
+                    if (t >= 1750 && t <= 2350) quietStage = step.RightTriggerToEmit;
+                    if (t >= 2950) postExec = step.RightTriggerToEmit;
+                }
             }
-            Assert.True(chargeCmd.HasValue);
-            Assert.Equal(FlydigiTriggerMode.Rattle, chargeCmd.Value.Mode);
+            Assert.True(earlyCharge.HasValue && earlyCharge.Value.Mode == FlydigiTriggerMode.Rattle);
+            Assert.True(quietStage == null || quietStage.Value.Mode == FlydigiTriggerMode.Rattle);
+            Assert.True(postExec.HasValue && postExec.Value.IsOff, "Auto-executed charge must drop to Off after post-exec silence while held");
 
-            // Release R2 -> immediately clears to Off.
-            var rel = guard.Evaluate(in silent, 0, rightTriggerPos: 0, 0, 0, nowMs: 1750);
-            Assert.True(rel.RightTriggerToEmit.HasValue);
-            Assert.True(rel.RightTriggerToEmit.Value.IsOff);
+            // Release R2.
+            _ = guard.Evaluate(in silent, 0, rightTriggerPos: 0, 0, 0, nowMs: 3250);
 
-            // Single non-charged heavy attack hold: audio lasts 300 ms (< 360 ms), then silent
-            // while still holding R2 -> must NEVER enter Rattle!
-            FlydigiTriggerCommand? singleAttackHoldCmd = null;
-            for (long t = 1800; t <= 2500; t += 50)
+            // Rapid consecutive combo spamming (90% -> 25% -> 90% without dropping below 8% deadzone)
+            // must NEVER accumulate DeepHoldMs or trigger mini-rattle!
+            for (int hit = 0; hit < 6; hit++)
             {
-                var frame = t <= 2100 ? impact : silent;
-                var step = guard.Evaluate(in frame, 0, rightTriggerPos: 220, 0, 0, nowMs: t);
-                if (step.RightTriggerToEmit.HasValue)
-                    singleAttackHoldCmd = step.RightTriggerToEmit;
+                long baseT = 3400 + hit * 200;
+                for (long dt = 0; dt < 150; dt += 50)
+                {
+                    var s = guard.Evaluate(in chargeAudio, leftTriggerPos: 220, rightTriggerPos: 0, 0, 0, nowMs: baseT + dt);
+                    if (s.LeftTriggerToEmit.HasValue)
+                        Assert.NotEqual(FlydigiTriggerMode.Rattle, s.LeftTriggerToEmit.Value.Mode);
+                }
+                // Lift to 25% (64/255) — still above 8% deadzone, below 45% deep hold threshold!
+                _ = guard.Evaluate(in chargeAudio, leftTriggerPos: 64, rightTriggerPos: 0, 0, 0, nowMs: baseT + 150);
             }
-            Assert.True(singleAttackHoldCmd == null || singleAttackHoldCmd.Value.Mode != FlydigiTriggerMode.Rattle);
+
+            // Holding R2 with only 40 ms ambient blips (no sustained charge audio) must NEVER trigger Rattle!
+            for (long t = 5000; t <= 6200; t += 50)
+            {
+                var frame = (t % 400 == 0) ? chargeAudio : silent;
+                var s = guard.Evaluate(in frame, 0, rightTriggerPos: 220, 0, 0, nowMs: t);
+                if (s.RightTriggerToEmit.HasValue)
+                    Assert.NotEqual(FlydigiTriggerMode.Rattle, s.RightTriggerToEmit.Value.Mode);
+            }
         }
 
         [Fact]

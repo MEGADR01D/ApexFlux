@@ -1634,6 +1634,26 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _apexFluxCustomRightTriggerRole, value);
         }
 
+        private static readonly System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed>> s_chargeRampSpeeds =
+            new[]
+            {
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed>(
+                    PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed.Fast, "Fast (0.9s ramp)"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed>(
+                    PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed.Medium, "Medium (1.5s ramp)"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed>(
+                    PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed.Slow, "Slow (2.3s ramp)"),
+            };
+        public System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed>> ApexFluxChargeRampSpeedChoices => s_chargeRampSpeeds;
+
+        private PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed _apexFluxChargeRampSpeed =
+            PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed.Medium;
+        public PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed ApexFluxChargeRampSpeed
+        {
+            get => _apexFluxChargeRampSpeed;
+            set => SetProperty(ref _apexFluxChargeRampSpeed, value);
+        }
+
         public float? ApexFluxCalibratedLightSubShare { get; set; }
         public float? ApexFluxCalibratedHeavySubShare { get; set; }
 
@@ -3287,6 +3307,7 @@ namespace PadForge.ViewModels
         [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxTriggerScheme ApexFluxTriggerScheme { get; set; } = PadForge.Engine.ApexFlux.ApexFluxTriggerScheme.Symmetric;
         [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole ApexFluxCustomLeftTriggerRole { get; set; } = PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole.LightAttack;
         [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole ApexFluxCustomRightTriggerRole { get; set; } = PadForge.Engine.ApexFlux.ApexFluxSingleTriggerRole.HeavyAttack;
+        [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed ApexFluxChargeRampSpeed { get; set; } = PadForge.Engine.ApexFlux.ApexFluxChargeRampSpeed.Medium;
         [XmlAttribute] public bool Apex5Custom12ZoneEnabled { get; set; } = false;
         [XmlAttribute] public string Apex5Custom12ZoneLayout { get; set; } = string.Empty;
         [XmlAttribute] public int Apex5DockFastRetries { get; set; } = 12;

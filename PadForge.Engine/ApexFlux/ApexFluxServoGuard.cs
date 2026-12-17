@@ -60,6 +60,9 @@ namespace PadForge.Engine.ApexFlux
         /// <summary>Optional calibrated heavy-weapon sub-bass share anchor.</summary>
         public float? HeavySubShareAnchor { get; init; }
 
+        /// <summary>Ramp speed for charged-attack Rattle strength.</summary>
+        public ApexFluxChargeRampSpeed ChargeRampSpeed { get; init; } = ApexFluxChargeRampSpeed.Medium;
+
         public float ClampedPullDeadzone => Math.Clamp(PullDeadzone, 0f, 0.35f);
         public float ClampedDeltaDeadband => Math.Clamp(DeltaDeadband, 0.03f, 0.15f);
         public float ClampedMaxRateHz => Math.Clamp(MaxRateHz, 25f, 50f);
@@ -108,9 +111,14 @@ namespace PadForge.Engine.ApexFlux
             public float PullHoldMs;
             public float DeepHoldMs;
             public float ReleasedIdleMs;
-            public bool AudioSeenThisPull;
-            public bool WasCharged;
-            public float ChargedRecoilRemainingMs;
+            public float ChargeAudioAccumMs;
+            public bool ChargeConfirmed;
+            public bool ChargeExecutionPeakSeen;
+            public bool ChargeDoneThisPull;
+            public float ChargeElapsedMs;
+            public float ChargeSilenceMs;
+            public float PullPeakImpact;
+            public bool WasPulledLastTick;
             public long LastActivePullMs;
         }
 
@@ -160,15 +168,25 @@ namespace PadForge.Engine.ApexFlux
             lock (_gate)
             {
                 var ch = side == FlydigiTriggerSide.Left ? _left : _right;
+                ClearChargeState(ch);
                 ch.PullHoldMs = 0f;
-                ch.DeepHoldMs = 0f;
-                ch.AudioSeenThisPull = false;
-                ch.WasCharged = false;
-                ch.ChargedRecoilRemainingMs = 0f;
+                ch.PullPeakImpact = 0f;
+                ch.WasPulledLastTick = false;
                 ch.HasEmitted = false;
                 ch.LastEmitted = default;
                 ch.LastEmittedForce = 0f;
             }
+        }
+
+        private static void ClearChargeState(TriggerChannel ch)
+        {
+            ch.DeepHoldMs = 0f;
+            ch.ChargeAudioAccumMs = 0f;
+            ch.ChargeConfirmed = false;
+            ch.ChargeExecutionPeakSeen = false;
+            ch.ChargeDoneThisPull = false;
+            ch.ChargeElapsedMs = 0f;
+            ch.ChargeSilenceMs = 0f;
         }
 
         private static void ResetChannel(TriggerChannel ch)
@@ -182,12 +200,11 @@ namespace PadForge.Engine.ApexFlux
             ch.SustainedHighMs = 0f;
             ch.DutyMultiplier = 1f;
             ch.PullHoldMs = 0f;
-            ch.DeepHoldMs = 0f;
             ch.ReleasedIdleMs = 0f;
-            ch.AudioSeenThisPull = false;
-            ch.WasCharged = false;
-            ch.ChargedRecoilRemainingMs = 0f;
+            ch.PullPeakImpact = 0f;
+            ch.WasPulledLastTick = false;
             ch.LastActivePullMs = 0;
+            ClearChargeState(ch);
         }
 
         /// <summary>
@@ -258,39 +275,96 @@ namespace PadForge.Engine.ApexFlux
             float dz = _config.ClampedPullDeadzone;
             bool pulled = pullNorm >= dz;
 
-            // Track pull hold, charge-window audio confirmation, deep charge hold, and idle release timers.
+            float liveImpact = Math.Clamp(MathF.Max(dsp.TriggerTensionTarget, dsp.TriggerRattleTarget), 0f, 1f);
+
+            // Track unbroken deep-hold charge state and fresh-pull contact impact.
             if (pulled)
             {
+                if (!ch.WasPulledLastTick)
+                {
+                    // New pull: start PullPeakImpact at 0 so decaying tail from the previous swing
+                    // cannot make a fresh air swing feel heavy.
+                    ch.PullPeakImpact = 0f;
+                }
+                ch.WasPulledLastTick = true;
                 ch.ReleasedIdleMs = 0f;
                 ch.PullHoldMs += dtMs;
+
+                // Capture fresh rising transients during this pull with a crisp 180 ms decay.
+                float decay = MathF.Exp(-dtMs / 180f);
+                ch.PullPeakImpact *= decay;
+                if (dsp.GateOpen && dsp.GateGain >= 0.25f && liveImpact > ch.PullPeakImpact)
+                    ch.PullPeakImpact = liveImpact;
+
                 if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold)
                 {
                     ch.DeepHoldMs += dtMs;
-                    // Only confirm a real charged attack if audio is still active/present at or past
-                    // ChargeAudioConfirmMinHoldMs (220 ms), ignoring the initial single-swing audio burst.
-                    if (ch.DeepHoldMs >= ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldMs
-                        && dsp.GateGain > 0.08f
-                        && MathF.Max(dsp.TriggerTensionTarget, dsp.TriggerRattleTarget) > 0.05f)
+
+                    if (!ch.ChargeConfirmed && !ch.ChargeDoneThisPull)
                     {
-                        ch.AudioSeenThisPull = true;
+                        // Leaky integrator: only arm Rattle after >= 360 ms unbroken deep hold
+                        // AND >= 140 ms of sustained charge audio (rejects ambient blips & single swings).
+                        if (ch.DeepHoldMs >= ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldMs
+                            && dsp.GateGain >= 0.22f
+                            && liveImpact >= 0.18f)
+                        {
+                            ch.ChargeAudioAccumMs += dtMs;
+                            if (ch.ChargeAudioAccumMs >= ApexFluxCombatTriggerModel.ChargeAudioRequiredAccumMs)
+                            {
+                                ch.ChargeConfirmed = true;
+                                ch.ChargeElapsedMs = 0f;
+                                ch.ChargeSilenceMs = 0f;
+                                ch.ChargeExecutionPeakSeen = false;
+                            }
+                        }
+                        else
+                        {
+                            ch.ChargeAudioAccumMs = MathF.Max(0f, ch.ChargeAudioAccumMs - dtMs * 1.5f);
+                        }
                     }
-                    if (ch.AudioSeenThisPull && ch.DeepHoldMs >= ApexFluxCombatTriggerModel.ChargeHoldThresholdMs)
-                        ch.WasCharged = true;
+                    else if (ch.ChargeConfirmed && !ch.ChargeDoneThisPull)
+                    {
+                        ch.ChargeElapsedMs += dtMs;
+                        if (ch.ChargeElapsedMs >= ApexFluxCombatTriggerModel.ChargeExecPeakMinElapsedMs
+                            && liveImpact >= ApexFluxCombatTriggerModel.ChargeExecPeakImpactThreshold)
+                        {
+                            ch.ChargeExecutionPeakSeen = true;
+                        }
+
+                        if (dsp.GateGain < 0.08f)
+                            ch.ChargeSilenceMs += dtMs;
+                        else
+                            ch.ChargeSilenceMs = 0f;
+
+                        // Case 1 (auto-executed charge finished): 500 ms silence after execution peak -> Off.
+                        // Case 2 (hold-to-release quieter late stage): generous 1600 ms silence timeout.
+                        // Hard safety cap: 3500 ms max charge rattle.
+                        bool doneAfterExec = ch.ChargeExecutionPeakSeen
+                            && ch.ChargeSilenceMs >= ApexFluxCombatTriggerModel.ChargePostExecSilenceMs;
+                        bool doneQuietTimeout = !ch.ChargeExecutionPeakSeen
+                            && ch.ChargeSilenceMs >= ApexFluxCombatTriggerModel.ChargeQuietStageSilenceMs;
+                        bool doneMaxCap = ch.ChargeElapsedMs >= ApexFluxCombatTriggerModel.ChargeMaxDurationMs;
+
+                        if (doneAfterExec || doneQuietTimeout || doneMaxCap)
+                        {
+                            ch.ChargeConfirmed = false;
+                            ch.ChargeDoneThisPull = true;
+                        }
+                    }
                 }
-                else if (ch.WasCharged && ch.ChargedRecoilRemainingMs <= 0f)
+                else
                 {
-                    ch.ChargedRecoilRemainingMs = ApexFluxCombatTriggerModel.ChargedRecoilWindowMs;
+                    // Lifting below 45% breaks deep hold immediately -> prevents rapid combo
+                    // spamming (90% -> 20% -> 90%) from ever accumulating DeepHoldMs or mini-rattling!
+                    ClearChargeState(ch);
                 }
-                if (ch.ChargedRecoilRemainingMs > 0f)
-                    ch.ChargedRecoilRemainingMs = MathF.Max(0f, ch.ChargedRecoilRemainingMs - dtMs);
             }
             else
             {
+                ch.WasPulledLastTick = false;
                 ch.PullHoldMs = 0f;
-                ch.DeepHoldMs = 0f;
-                ch.AudioSeenThisPull = false;
-                ch.WasCharged = false;
-                ch.ChargedRecoilRemainingMs = 0f;
+                ch.PullPeakImpact = 0f;
+                ClearChargeState(ch);
                 ch.ReleasedIdleMs = pullNorm <= 0.05f ? ch.ReleasedIdleMs + dtMs : 0f;
             }
 
@@ -357,10 +431,11 @@ namespace PadForge.Engine.ApexFlux
                     pullNorm: pullNorm,
                     pullDeadzone: dz,
                     pullHoldMs: ch.PullHoldMs,
-                    deepHoldMs: ch.DeepHoldMs,
-                    audioSeenThisPull: ch.AudioSeenThisPull,
-                    wasCharged: ch.WasCharged,
-                    chargedRecoilRemainingMs: ch.ChargedRecoilRemainingMs,
+                    chargeElapsedMs: ch.ChargeElapsedMs,
+                    chargeConfirmed: ch.ChargeConfirmed,
+                    chargeDoneThisPull: ch.ChargeDoneThisPull,
+                    freshImpact: ch.PullPeakImpact,
+                    chargeRampSpeed: _config.ChargeRampSpeed,
                     weaponWeight: _weaponWeight.CurrentWeight,
                     maxForce: maxForce,
                     dutyMultiplier: ch.DutyMultiplier,

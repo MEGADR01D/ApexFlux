@@ -3838,6 +3838,7 @@ namespace PadForge.Services
                     cfg.ApexFluxTriggerScheme = cfgData.ApexFluxTriggerScheme;
                     cfg.ApexFluxCustomLeftTriggerRole = cfgData.ApexFluxCustomLeftTriggerRole;
                     cfg.ApexFluxCustomRightTriggerRole = cfgData.ApexFluxCustomRightTriggerRole;
+                    cfg.ApexFluxChargeRampSpeed = cfgData.ApexFluxChargeRampSpeed;
                     if (cfg.ApexFluxHybridEnabled)
                         cfg.TriggerStartupLibraryScanOnce();
                     cfg.Apex5Custom12ZoneEnabled = cfgData.Apex5Custom12ZoneEnabled;
@@ -5887,6 +5888,7 @@ namespace PadForge.Services
                 ApexFluxTriggerScheme = cfg.ApexFluxTriggerScheme,
                 ApexFluxCustomLeftTriggerRole = cfg.ApexFluxCustomLeftTriggerRole,
                 ApexFluxCustomRightTriggerRole = cfg.ApexFluxCustomRightTriggerRole,
+                ApexFluxChargeRampSpeed = cfg.ApexFluxChargeRampSpeed,
                 Apex5Custom12ZoneEnabled = cfg.Apex5Custom12ZoneEnabled,
                 Apex5Custom12ZoneLayout = cfg.Apex5Custom12ZoneLayout,
                 Apex5DockFastRetries = cfg.Apex5DockFastRetries,

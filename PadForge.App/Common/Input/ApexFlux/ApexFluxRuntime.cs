@@ -134,6 +134,7 @@ namespace PadForge.Common.Input.ApexFlux
                 CustomRightRole = cfg.ApexFluxCustomRightTriggerRole,
                 LightSubShareAnchor = cfg.ApexFluxCalibratedLightSubShare,
                 HeavySubShareAnchor = cfg.ApexFluxCalibratedHeavySubShare,
+                ChargeRampSpeed = cfg.ApexFluxChargeRampSpeed,
             });
 
             bool wantAudio = foregroundPid != 0 && (

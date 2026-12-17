@@ -55,6 +55,16 @@ namespace PadForge.Engine.ApexFlux
     }
 
     /// <summary>
+    /// Controls how quickly charged-attack Rattle strength ramps up while held.
+    /// </summary>
+    public enum ApexFluxChargeRampSpeed
+    {
+        Fast = 0,   // tau = 900 ms
+        Medium = 1, // tau = 1500 ms (default)
+        Slow = 2,   // tau = 2300 ms
+    }
+
+    /// <summary>
     /// Resolves effective per-trigger roles and estimates continuous weapon weight
     /// (0.0 = Light weapon, 0.5 = Medium weapon, 1.0 = Heavy weapon) from dual-band audio.
     /// </summary>
@@ -62,7 +72,7 @@ namespace PadForge.Engine.ApexFlux
     {
         private const float DefaultLightSubShare = 0.34f;
         private const float DefaultHeavySubShare = 0.64f;
-        private const float WeightEmaAlpha = 0.30f;
+        private const float WeightEmaAlpha = 0.22f;
 
         private float _weight = 0.35f; // Start slightly below medium so light weapons feel swift immediately.
         private float _lightAnchor = DefaultLightSubShare;
@@ -91,21 +101,22 @@ namespace PadForge.Engine.ApexFlux
         }
 
         /// <summary>
-        /// Updates the rolling weapon weight estimate when a combat transient occurs
-        /// near a trigger pull. Adapts within 2-3 swings when switching weapons.
+        /// Updates the rolling weapon weight estimate only on clear combat impacts
+        /// using spectral timbre (90% sub-bass share, 10% loudness) so quiet air swings
+        /// never drag a heavy weapon's weight down or make light weapons drift heavy.
         /// </summary>
         public void ObserveTransient(in AudioHapticDspFrame dsp, bool attackTriggerActiveRecently)
         {
-            if (!attackTriggerActiveRecently || dsp.GateGain < 0.25f) return;
+            if (!attackTriggerActiveRecently || dsp.GateGain < 0.45f || dsp.FastEnvelope < 0.025f) return;
             float totalBand = dsp.SubBassEnergy + dsp.MidBassEnergy;
-            if (totalBand < 0.004f) return;
+            if (totalBand < 0.008f) return;
 
             float subShare = dsp.SubBassEnergy / totalBand;
             float span = MathF.Max(0.08f, _heavyAnchor - _lightAnchor);
             float normSub = Math.Clamp((subShare - _lightAnchor) / span, 0f, 1f);
-            float loudnessCue = Math.Clamp((dsp.FastEnvelope - 0.022f) / 0.085f, 0f, 1f);
+            float loudnessCue = Math.Clamp((dsp.FastEnvelope - 0.025f) / 0.095f, 0f, 1f);
 
-            float instantWeight = Math.Clamp(0.68f * normSub + 0.32f * loudnessCue, 0f, 1f);
+            float instantWeight = Math.Clamp(0.90f * normSub + 0.10f * loudnessCue, 0f, 1f);
             _weight += (instantWeight - _weight) * WeightEmaAlpha;
         }
     }
@@ -116,10 +127,23 @@ namespace PadForge.Engine.ApexFlux
     /// </summary>
     public static class ApexFluxCombatTriggerModel
     {
-        public const float ChargeHoldThresholdMs = 380f;
         public const float ChargeAudioConfirmMinHoldMs = 360f;
+        public const float ChargeAudioRequiredAccumMs = 140f;
         public const float ChargeDeepPullThreshold = 0.45f;
-        public const float ChargedRecoilWindowMs = 240f;
+        public const float ChargeExecPeakMinElapsedMs = 550f;
+        public const float ChargeExecPeakImpactThreshold = 0.55f;
+        public const float ChargePostExecSilenceMs = 500f;
+        public const float ChargeQuietStageSilenceMs = 1600f;
+        public const float ChargeMaxDurationMs = 3500f;
+        public const float ChargedRecoilWindowMs = 200f;
+        public const float ContactImpactFloor = 0.26f;
+
+        public static float ChargeRampTauMs(ApexFluxChargeRampSpeed speed) => speed switch
+        {
+            ApexFluxChargeRampSpeed.Fast => 900f,
+            ApexFluxChargeRampSpeed.Slow => 2300f,
+            _ => 1500f,
+        };
 
         public static ApexFluxSingleTriggerRole ResolveRole(
             ApexFluxTriggerScheme scheme,
@@ -153,10 +177,11 @@ namespace PadForge.Engine.ApexFlux
             float pullNorm,
             float pullDeadzone,
             float pullHoldMs,
-            float deepHoldMs,
-            bool audioSeenThisPull,
-            bool wasCharged,
-            float chargedRecoilRemainingMs,
+            float chargeElapsedMs,
+            bool chargeConfirmed,
+            bool chargeDoneThisPull,
+            float freshImpact,
+            ApexFluxChargeRampSpeed chargeRampSpeed,
             float weaponWeight,
             float maxForce,
             float dutyMultiplier,
@@ -181,7 +206,6 @@ namespace PadForge.Engine.ApexFlux
 
             if (role == ApexFluxSingleTriggerRole.AimDraw)
             {
-                // Smooth ADS / aim tension: gentle ramp that never rattles while aiming.
                 float holdRamp = Math.Clamp(pullHoldMs / 350f, 0.35f, 1.0f);
                 rawForce = Math.Clamp(maxForce * (0.24f + 0.18f * holdRamp), 0f, maxForce);
                 desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
@@ -193,7 +217,6 @@ namespace PadForge.Engine.ApexFlux
 
             if (role == ApexFluxSingleTriggerRole.FireRanged)
             {
-                // Crisp ranged weapon recoil on audio transients; quiet when not firing.
                 if (!audioActive) return false;
                 rawForce = Math.Clamp(maxForce * Math.Clamp(0.35f + impact * 0.65f, 0.25f, 1.0f), 0f, maxForce);
                 desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
@@ -213,7 +236,6 @@ namespace PadForge.Engine.ApexFlux
 
             if (role == ApexFluxSingleTriggerRole.AutoAudio)
             {
-                // Symmetric audio-driven mode: smooth Race ramp on audio, Rattle only on strong mid-bass punch.
                 if (!audioActive) return false;
                 rawForce = Math.Clamp(impact * maxForce, 0f, maxForce);
                 desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
@@ -235,39 +257,40 @@ namespace PadForge.Engine.ApexFlux
 
             // ── Melee roles: LightAttack or HeavyAttack ─────────────────────────
             bool isHeavyRole = role == ApexFluxSingleTriggerRole.HeavyAttack;
-            // Only enter Charged state if the game actually produced audio during this pull,
-            // so holding a trigger on a weapon with no charged attack never triggers phantom rattle.
-            bool isCharging = audioSeenThisPull && deepHoldMs >= ChargeHoldThresholdMs;
 
-            // Impact amplification: air swings stay at a noticeable crisp baseline; connecting hits
-            // jump noticeably higher via a punchy curve (x^0.72) across regular and charged attacks.
-            float impactBoost = audioActive ? Math.Clamp(impact, 0f, 1f) : 0f;
-            float impactCurve = impactBoost > 0f ? MathF.Pow(impactBoost, 0.72f) : 0f;
+            // If an auto-executed charged attack finished while the trigger is still held,
+            // drop cleanly to Off (zero resistance) until the user releases and pulls again.
+            if (chargeDoneThisPull)
+                return false;
 
-            // 1. Charged attack: only engages when audio is confirmed during the charge window
-            //    (>= 220 ms deep hold), preventing single-attack holds on non-charge weapons from
-            //    triggering phantom rattle. Stays in progressive Rattle across the full pull depth.
-            if (isCharging || (wasCharged && audioSeenThisPull && chargedRecoilRemainingMs > 0f))
+            // Clean contact separation: ignore low-level whoosh/tail below ContactImpactFloor (0.26)
+            // so air swings stay deterministic at airBase while connecting hits jump noticeably.
+            float contactNorm = Math.Clamp((freshImpact - ContactImpactFloor) / (1f - ContactImpactFloor), 0f, 1f);
+            float contactCurve = contactNorm > 0f ? MathF.Pow(contactNorm, 0.78f) : 0f;
+
+            // 1. Charged attack: armed only after >= 360 ms unbroken deep hold AND >= 140 ms of
+            //    sustained charge audio. Starts gentle and builds smoothly with ChargeRampSpeed.
+            if (chargeConfirmed)
             {
-                float holdSinceChargeMs = MathF.Max(0f, deepHoldMs - ChargeHoldThresholdMs);
-                float chargeProgress = 1f - MathF.Exp(-holdSinceChargeMs / 650f);
+                float tauMs = ChargeRampTauMs(chargeRampSpeed);
+                float chargeProgress = 1f - MathF.Exp(-MathF.Max(0f, chargeElapsedMs) / tauMs);
 
                 float startFrac = isHeavyRole
-                    ? (0.32f + 0.08f * w) // gentle start: 0.32 (LW) .. 0.40 (HW)
-                    : (0.24f + 0.06f * w); // gentle start: 0.24 (LW) .. 0.30 (HW)
+                    ? (0.22f + 0.08f * w) // gentle start: 0.22 (LW) .. 0.30 (HW)
+                    : (0.16f + 0.06f * w); // gentle start: 0.16 (LW) .. 0.22 (HW)
                 float holdGainFrac = isHeavyRole
-                    ? (0.28f + 0.08f * w) // air charge ramps up to ~0.60..0.76 with hold time
-                    : (0.24f + 0.06f * w); // air charge ramps up to ~0.48..0.60 with hold time
-                float impactAmp = 0.30f * impactCurve;
+                    ? (0.48f + 0.12f * w) // builds smoothly up to ~0.70..0.90
+                    : (0.40f + 0.10f * w); // builds smoothly up to ~0.56..0.72
+                float impactAmp = 0.18f * contactCurve;
 
-                float sustainedFrac = Math.Clamp(startFrac + holdGainFrac * chargeProgress + impactAmp, 0.24f, 0.98f);
+                float sustainedFrac = Math.Clamp(startFrac + holdGainFrac * chargeProgress + impactAmp, 0.16f, 0.96f);
 
                 rawForce = Math.Clamp(sustainedFrac * maxForce, 0f, maxForce);
                 desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
                 byte forceByte = ForceToByte(desiredForce);
                 byte startByte = PullToByte(MathF.Max(pullDeadzone, 0.08f));
-                byte pressureByte = (byte)Math.Clamp((int)MathF.Round(forceByte * 0.62f), 1, 255);
-                byte freqByte = (byte)Math.Clamp(18 + (int)((0.25f + 0.50f * chargeProgress + 0.25f * impactCurve) * 20f), 16, 40);
+                byte pressureByte = (byte)Math.Clamp((int)MathF.Round(forceByte * 0.58f), 1, 255);
+                byte freqByte = (byte)Math.Clamp(16 + (int)((0.20f + 0.55f * chargeProgress + 0.25f * contactCurve) * 22f), 16, 40);
 
                 command = new FlydigiTriggerCommand(
                     side,
@@ -281,10 +304,7 @@ namespace PadForge.Engine.ApexFlux
             }
 
             // 2. Regular attack combo (non-charged tap):
-            //    Strict hierarchy at both air-swing baseline and connected impact, with a wide
-            //    air-vs-hit gap (~1.7x-1.9x stronger on contact):
-            //    - Light Attack: air 0.21..0.29 -> connected hit up to 0.40..0.52.
-            //    - Heavy Attack: air 0.35..0.58 -> connected hit up to 0.64..0.96.
+            //    Air swings stay consistent at airBase; connecting hits jump cleanly toward hitCeil.
             float airBase;
             float hitCeil;
             if (!isHeavyRole)
@@ -298,8 +318,7 @@ namespace PadForge.Engine.ApexFlux
                 hitCeil = 0.64f + 0.32f * w;  // 0.64 (LW) -> 0.800 (MW) -> 0.96 (HW)
             }
 
-            // Air swings stay at noticeable airBase; connecting hits bite noticeably toward hitCeil.
-            float frac = airBase + (hitCeil - airBase) * impactCurve;
+            float frac = airBase + (hitCeil - airBase) * contactCurve;
             rawForce = Math.Clamp(frac * maxForce, 0f, maxForce);
             desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
             byte regularForceByte = ForceToByte(desiredForce);

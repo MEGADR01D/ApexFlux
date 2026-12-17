@@ -8237,6 +8237,15 @@
                                         </StackPanel>
                                     </controls:SettingRow>
 
+                                    <controls:SettingRow Grow="True" MinHeight="44">
+                                        <TextBlock Text="Charge Ramp Speed" Style="{StaticResource DzSubLabel}"
+                                                   ToolTip="How quickly charged-attack Rattle strength builds up while holding L2/R2."/>
+                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxChargeRampSpeedChoices}"
+                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                  SelectedValue="{Binding DeviceConfig.ApexFluxChargeRampSpeed, Mode=TwoWay}"
+                                                  MinWidth="220" VerticalAlignment="Center"/>
+                                    </controls:SettingRow>
+
                                     <!-- Presets, Auto-Calibrate, Library Scanner & Space Station Yield -->
                                     <Separator Margin="0,8,0,8" Opacity="0.25"/>
 
