@@ -301,11 +301,11 @@ namespace PadForge.Engine.ApexFlux
                 if (dsp.GateOpen && dsp.GateGain >= 0.25f && liveImpact > ch.PullPeakImpact)
                     ch.PullPeakImpact = liveImpact;
 
-                var resolvedRole = ApexFluxCombatTriggerModel.ResolveRole(
-                    _config.TriggerScheme, side, _config.CustomLeftRole, _config.CustomRightRole);
-                float minChargeHoldMs = resolvedRole == ApexFluxSingleTriggerRole.HeavyAttack
-                    ? ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldHeavyMs
-                    : ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldLightMs;
+                // Scale charge-arm hold window by continuous WeaponWeight (320 ms Light -> 420 ms Heavy)
+                // so a Heavy Weapon's longer L2 light-swing echo never falsely arms Rattle.
+                float minChargeHoldMs = ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldLightWeaponMs
+                    + (ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldHeavyWeaponMs
+                       - ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldLightWeaponMs) * _weaponWeight.CurrentWeight;
 
                 if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold)
                 {
@@ -336,7 +336,7 @@ namespace PadForge.Engine.ApexFlux
                     else if (ch.ChargeConfirmed && !ch.ChargeDoneThisPull)
                     {
                         ch.ChargeElapsedMs += dtMs;
-                        float execThreshold = MathF.Max(0.025f, ch.PullStartFloor * 2.2f);
+                        float execThreshold = MathF.Max(0.045f, ch.PullStartFloor * 3.5f);
                         if (ch.ChargeElapsedMs >= ApexFluxCombatTriggerModel.ChargeExecPeakMinElapsedMs
                             && (liveImpact >= ApexFluxCombatTriggerModel.ChargeExecPeakImpactThreshold
                                 || (dsp.GateOpen && dsp.FastEnvelope >= execThreshold)))

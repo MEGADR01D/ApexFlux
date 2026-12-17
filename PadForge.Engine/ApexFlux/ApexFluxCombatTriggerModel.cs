@@ -127,15 +127,15 @@ namespace PadForge.Engine.ApexFlux
     /// </summary>
     public static class ApexFluxCombatTriggerModel
     {
-        public const float ChargeAudioConfirmMinHoldLightMs = 260f;
-        public const float ChargeAudioConfirmMinHoldHeavyMs = 320f;
+        public const float ChargeAudioConfirmMinHoldLightWeaponMs = 320f;
+        public const float ChargeAudioConfirmMinHoldHeavyWeaponMs = 420f;
         public const float ChargeAudioRequiredAccumMs = 160f;
         public const float ChargeDeepPullThreshold = 0.45f;
-        public const float ChargeExecPeakMinElapsedMs = 250f;
-        public const float ChargeExecPeakImpactThreshold = 0.38f;
+        public const float ChargeExecPeakMinElapsedMs = 650f;
+        public const float ChargeExecPeakImpactThreshold = 0.58f;
         public const float ChargePostExecSilenceMs = 350f;
         public const float ChargePostExecQuietImpact = 0.18f;
-        public const float ChargeMaxDurationMs = 6000f;
+        public const float ChargeMaxDurationMs = 12000f;
         public const float ChargedRecoilWindowMs = 200f;
         public const float ContactImpactFloor = 0.26f;
 
