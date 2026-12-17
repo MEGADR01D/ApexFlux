@@ -1765,9 +1765,26 @@ namespace PadForge.ViewModels
             _deleteSelectedApexFluxPreset ??= new RelayCommand(() =>
             {
                 if (!CanDeleteSelectedApexFluxPreset) return;
-                if (PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.Default.Delete(ApexFluxSelectedPresetId))
+                string toDelete = ApexFluxSelectedPresetId;
+                int currentIdx = -1;
+                for (int i = 0; i < _apexFluxPresetChoices.Count; i++)
                 {
-                    SetApexFluxSelectedPresetIdSilent(PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.DefaultCustomId);
+                    if (string.Equals(_apexFluxPresetChoices[i].Id, toDelete, StringComparison.OrdinalIgnoreCase))
+                    {
+                        currentIdx = i;
+                        break;
+                    }
+                }
+
+                // Pick the previous custom preset if one exists, else fall back to Custom / Manual Tuning.
+                string nextId = PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.DefaultCustomId;
+                if (currentIdx > 0 && PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.IsCustomPresetId(_apexFluxPresetChoices[currentIdx - 1].Id))
+                    nextId = _apexFluxPresetChoices[currentIdx - 1].Id;
+
+                if (PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.Default.Delete(toDelete))
+                {
+                    // Switch and apply BEFORE removing the deleted item so ComboBox never sees a missing selection.
+                    ApexFluxSelectedPresetId = nextId;
                     RefreshApexFluxPresetChoices();
                     ApexFluxCustomPresetNotice = "Deleted custom preset.";
                 }
