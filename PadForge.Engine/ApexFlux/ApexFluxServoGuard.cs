@@ -319,6 +319,7 @@ namespace PadForge.Engine.ApexFlux
                         if (ch.DeepHoldMs >= minChargeHoldMs
                             && dsp.GateGain >= 0.22f
                             && liveImpact >= 0.18f
+                            && dsp.FastEnvelope >= 0.015f
                             && notDecayingTail)
                         {
                             ch.ChargeAudioAccumMs += dtMs;
