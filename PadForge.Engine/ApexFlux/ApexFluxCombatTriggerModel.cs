@@ -235,8 +235,9 @@ namespace PadForge.Engine.ApexFlux
             bool isHeavyRole = role == ApexFluxSingleTriggerRole.HeavyAttack;
             bool isCharging = deepHoldMs >= ChargeHoldThresholdMs;
 
-            // 1. Charged attack: sustained progressive tension while held (never drops when
-            //    frontloaded audio fades) + crisp Rattle recoil on charged impact/release.
+            // 1. Charged attack: sustained progressive Rattle tension + recoil throughout the entire
+            //    charge hold (45%-100% pull depth), regardless of frontloaded audio dips, clearing
+            //    immediately on release.
             if (isCharging || (wasCharged && chargedRecoilRemainingMs > 0f))
             {
                 float chargeProgress = Math.Clamp((deepHoldMs - ChargeHoldThresholdMs) / 700f, 0f, 1f);
@@ -248,45 +249,36 @@ namespace PadForge.Engine.ApexFlux
                 rawForce = Math.Clamp(sustainedFrac * maxForce, 0f, maxForce);
                 desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
                 byte forceByte = ForceToByte(desiredForce);
-                byte startByte = PullToByte(MathF.Max(pullDeadzone, 0.10f));
+                byte startByte = PullToByte(MathF.Max(pullDeadzone, 0.08f));
+                byte pressureByte = (byte)Math.Clamp((int)MathF.Round(forceByte * 0.72f), 1, 255);
+                byte freqByte = (byte)Math.Clamp(20 + (int)((0.35f + 0.45f * chargeProgress + 0.20f * (1f - w)) * 18f), 18, 40);
 
-                // Recoil burst on strong charged impact or during charged-release recoil window.
-                bool recoilBurst = chargedRecoilRemainingMs > 0f
-                    || (chargeProgress >= 0.35f && audioActive && impact >= 0.35f);
-                if (recoilBurst)
-                {
-                    byte freqByte = (byte)Math.Clamp(22 + (int)((0.4f + 0.6f * (1f - w)) * 22f), 18, 44);
-                    command = new FlydigiTriggerCommand(
-                        side,
-                        FlydigiTriggerMode.Rattle,
-                        startByte,
-                        Math.Max((byte)1, (byte)(forceByte * 0.55f)),
-                        forceByte,
-                        freqByte,
-                        0);
-                }
-                else
-                {
-                    command = new FlydigiTriggerCommand(side, FlydigiTriggerMode.Race, startByte, forceByte);
-                }
+                command = new FlydigiTriggerCommand(
+                    side,
+                    FlydigiTriggerMode.Rattle,
+                    startByte,
+                    pressureByte,
+                    forceByte,
+                    freqByte,
+                    0);
                 return true;
             }
 
             // 2. Regular attack combo (non-charged tap):
             //    Strict hierarchy: Light/Light < Medium/Light < Heavy/Light < Light/Heavy < Medium/Heavy < Heavy/Heavy.
-            //    - Light Attack: subtle consistent floor (~0.18..0.22 light weapon -> ~0.34..0.40 heavy weapon).
-            //    - Heavy Attack: firmer resistance (~0.48..0.56 light weapon -> ~0.74..0.88 heavy weapon).
+            //    - Light Attack: noticeable crisp resistance (~0.27..0.32 light weapon -> ~0.37..0.42 heavy weapon).
+            //    - Heavy Attack: firmer resistance (~0.43..0.49 light weapon -> ~0.74..0.88 heavy weapon).
             float tierFloor;
             float tierCeil;
             if (!isHeavyRole)
             {
-                tierFloor = 0.18f + 0.16f * w; // 0.18 (light) -> 0.26 (med) -> 0.34 (heavy)
-                tierCeil = 0.22f + 0.18f * w;  // 0.22 (light) -> 0.31 (med) -> 0.40 (heavy)
+                tierFloor = 0.27f + 0.10f * w; // 0.27 (light) -> 0.32 (med) -> 0.37 (heavy)
+                tierCeil = 0.32f + 0.10f * w;  // 0.32 (light) -> 0.37 (med) -> 0.42 (heavy)
             }
             else
             {
-                tierFloor = 0.48f + 0.26f * w; // 0.48 (light) -> 0.61 (med) -> 0.74 (heavy)
-                tierCeil = 0.56f + 0.32f * w;  // 0.56 (light) -> 0.72 (med) -> 0.88 (heavy)
+                tierFloor = 0.43f + 0.31f * w; // 0.43 (light) -> 0.585 (med) -> 0.74 (heavy)
+                tierCeil = 0.49f + 0.39f * w;  // 0.49 (light) -> 0.685 (med) -> 0.88 (heavy)
             }
 
             float impactBlend = audioActive ? Math.Clamp(impact, 0f, 1f) : 0.25f;
@@ -311,10 +303,10 @@ namespace PadForge.Engine.ApexFlux
             }
             else
             {
-                // Option A (and all Light attacks): smooth Race ramp (deeper start for Light so fast combos stay swift).
+                // Option A (and all Light attacks): smooth Race ramp starting early enough to feel crisp.
                 byte rampStart = isHeavyRole
-                    ? PullToByte(MathF.Max(pullDeadzone, 0.12f))
-                    : PullToByte(MathF.Max(pullDeadzone, 0.22f));
+                    ? PullToByte(MathF.Max(pullDeadzone, 0.11f))
+                    : PullToByte(MathF.Max(pullDeadzone, 0.13f));
                 command = new FlydigiTriggerCommand(side, FlydigiTriggerMode.Race, rampStart, regularForceByte);
             }
             return true;

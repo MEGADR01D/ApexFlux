@@ -191,7 +191,7 @@ namespace PadForge.Tests
             float medW_heavyA   = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 0.5f);
             float heavyW_heavyA = EvalForce(ApexFluxSingleTriggerRole.HeavyAttack, 1.0f);
 
-            Assert.InRange(lightW_lightA, 0.17f, 0.24f);
+            Assert.InRange(lightW_lightA, 0.26f, 0.33f);
             Assert.True(lightW_lightA < medW_lightA);
             Assert.True(medW_lightA < heavyW_lightA);
             Assert.True(heavyW_lightA < lightW_heavyA);
@@ -216,7 +216,7 @@ namespace PadForge.Tests
             Assert.True(heavyTap.RightTriggerToEmit.HasValue);
             Assert.Equal(FlydigiTriggerMode.Break, heavyTap.RightTriggerToEmit.Value.Mode);
 
-            // Continue holding R2 past 240 ms even after frontloaded audio drops to silence -> sustained Race tension!
+            // Continue holding R2 past 240 ms even after frontloaded audio drops to silence -> sustained Rattle recoil!
             var silent = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f);
             FlydigiTriggerCommand? lastActive = null;
             for (long t = 1050; t <= 1600; t += 50)
@@ -226,7 +226,7 @@ namespace PadForge.Tests
                     lastActive = step.RightTriggerToEmit;
             }
             Assert.True(lastActive.HasValue);
-            Assert.Equal(FlydigiTriggerMode.Race, lastActive.Value.Mode);
+            Assert.Equal(FlydigiTriggerMode.Rattle, lastActive.Value.Mode);
 
             // Release R2 -> immediately clears to Off.
             var rel = guard.Evaluate(in silent, 0, rightTriggerPos: 0, 0, 0, nowMs: 1650);
