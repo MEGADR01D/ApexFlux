@@ -1439,38 +1439,33 @@ namespace PadForge.ViewModels
             });
         private RelayCommand<PadForge.Engine.ApexFlux.CalibratedPresetEntry> _deleteCalibratedSnapshot;
 
-        private System.Collections.Generic.IReadOnlyList<ApexFluxPresetMenuItem> _apexFluxPresetChoices =
-            ApexFluxPresetMenuItem.BuildMenu();
-        public System.Collections.Generic.IReadOnlyList<ApexFluxPresetMenuItem> ApexFluxPresetChoices
-        {
-            get => _apexFluxPresetChoices;
-            private set => SetProperty(ref _apexFluxPresetChoices, value);
-        }
+        private readonly System.Collections.ObjectModel.ObservableCollection<ApexFluxPresetMenuItem> _apexFluxPresetChoices =
+            new(ApexFluxPresetMenuItem.BuildMenu());
+        public System.Collections.ObjectModel.ObservableCollection<ApexFluxPresetMenuItem> ApexFluxPresetChoices => _apexFluxPresetChoices;
 
         public void RefreshApexFluxPresetChoices()
         {
             string keepId = _apexFluxSelectedPresetId;
-            ApexFluxPresetChoices = ApexFluxPresetMenuItem.BuildMenu();
-            // WPF ComboBox clears SelectedItem asynchronously during ItemsSource regeneration;
-            // re-notify SelectedValue on the next Dispatcher pass after the new items are realized.
-            var app = System.Windows.Application.Current;
-            if (app != null)
+            var latest = ApexFluxPresetMenuItem.BuildMenu();
+
+            // Remove deleted items without replacing ItemsSource (so WPF ComboBox keeps selection).
+            for (int i = _apexFluxPresetChoices.Count - 1; i >= 0; i--)
             {
-                app.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, new Action(() =>
-                {
-                    if (!string.IsNullOrEmpty(keepId))
-                        _apexFluxSelectedPresetId = keepId;
-                    OnPropertyChanged(nameof(ApexFluxSelectedPresetId));
-                    OnPropertyChanged(nameof(IsSelectedApexFluxPresetCustom));
-                    OnPropertyChanged(nameof(CanDeleteSelectedApexFluxPreset));
-                }));
+                if (!System.Linq.Enumerable.Any(latest, x => string.Equals(x.Id, _apexFluxPresetChoices[i].Id, StringComparison.OrdinalIgnoreCase)))
+                    _apexFluxPresetChoices.RemoveAt(i);
             }
-            else
+            // Append newly created items in-place.
+            foreach (var item in latest)
             {
-                OnPropertyChanged(nameof(ApexFluxSelectedPresetId));
-                OnPropertyChanged(nameof(IsSelectedApexFluxPresetCustom));
-                OnPropertyChanged(nameof(CanDeleteSelectedApexFluxPreset));
+                if (!System.Linq.Enumerable.Any(_apexFluxPresetChoices, x => string.Equals(x.Id, item.Id, StringComparison.OrdinalIgnoreCase)))
+                    _apexFluxPresetChoices.Add(item);
             }
+
+            if (!string.IsNullOrEmpty(keepId))
+                _apexFluxSelectedPresetId = keepId;
+            OnPropertyChanged(nameof(ApexFluxSelectedPresetId));
+            OnPropertyChanged(nameof(IsSelectedApexFluxPresetCustom));
+            OnPropertyChanged(nameof(CanDeleteSelectedApexFluxPreset));
         }
 
         private bool _newApexFluxPresetPanelOpen;
