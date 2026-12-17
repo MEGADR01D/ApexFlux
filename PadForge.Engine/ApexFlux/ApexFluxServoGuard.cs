@@ -310,17 +310,17 @@ namespace PadForge.Engine.ApexFlux
                 if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold)
                 {
                     ch.DeepHoldMs += dtMs;
-                    bool notDecayingTail = ch.PrevFastEnvelope <= 0.001f || dsp.FastEnvelope >= ch.PrevFastEnvelope * 0.96f;
 
                     if (!ch.ChargeConfirmed && !ch.ChargeDoneThisPull)
                     {
-                        // Leaky integrator: require role-aware deep hold (380 ms Light / 450 ms Heavy)
-                        // AND >= 140 ms of flat-or-rising sustained charge audio (rejects decaying single slams).
+                        // Leaky integrator: require role-aware deep hold (260 ms Light / 320 ms Heavy)
+                        // AND >= 160 ms of sustained charge audio (FastEnvelope >= 0.010f).
+                        // Rejects single LW (~180 ms) & HW (~380 ms) swings while reliably arming
+                        // both frontloaded Case 1 and Case 2 charged attacks.
                         if (ch.DeepHoldMs >= minChargeHoldMs
-                            && dsp.GateGain >= 0.22f
-                            && liveImpact >= 0.18f
-                            && dsp.FastEnvelope >= 0.015f
-                            && notDecayingTail)
+                            && dsp.GateGain >= 0.15f
+                            && liveImpact >= 0.15f
+                            && dsp.FastEnvelope >= 0.010f)
                         {
                             ch.ChargeAudioAccumMs += dtMs;
                             if (ch.ChargeAudioAccumMs >= ApexFluxCombatTriggerModel.ChargeAudioRequiredAccumMs)
@@ -333,7 +333,7 @@ namespace PadForge.Engine.ApexFlux
                         }
                         else
                         {
-                            ch.ChargeAudioAccumMs = MathF.Max(0f, ch.ChargeAudioAccumMs - dtMs * 1.5f);
+                            ch.ChargeAudioAccumMs = MathF.Max(0f, ch.ChargeAudioAccumMs - dtMs * 1.25f);
                         }
                     }
                     else if (ch.ChargeConfirmed && !ch.ChargeDoneThisPull)
