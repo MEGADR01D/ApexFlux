@@ -219,14 +219,14 @@ namespace PadForge.Tests
             Assert.True(heavyTap.RightTriggerToEmit.HasValue);
             Assert.Equal(FlydigiTriggerMode.Break, heavyTap.RightTriggerToEmit.Value.Mode);
 
-            // Hold R2 with real charge-up audio continuing past 220 ms -> enters progressive Rattle,
+            // Hold R2 with real charge-up audio continuing past 360 ms -> enters progressive Rattle,
             // and stays in Rattle even at 95% depth and after frontloaded charge audio later fades!
             var silent = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f);
             FlydigiTriggerCommand? chargeCmd = null;
-            for (long t = 1050; t <= 1600; t += 50)
+            for (long t = 1050; t <= 1700; t += 50)
             {
-                // Charge audio present up to 1300 ms (300 ms hold), then fades out while still holding.
-                var frame = t <= 1300 ? impact : silent;
+                // Charge audio present up to 1450 ms (450 ms hold), then fades out while still holding.
+                var frame = t <= 1450 ? impact : silent;
                 var step = guard.Evaluate(in frame, 0, rightTriggerPos: 240, 0, 0, nowMs: t);
                 if (step.RightTriggerToEmit.HasValue)
                     chargeCmd = step.RightTriggerToEmit;
@@ -235,16 +235,16 @@ namespace PadForge.Tests
             Assert.Equal(FlydigiTriggerMode.Rattle, chargeCmd.Value.Mode);
 
             // Release R2 -> immediately clears to Off.
-            var rel = guard.Evaluate(in silent, 0, rightTriggerPos: 0, 0, 0, nowMs: 1700);
+            var rel = guard.Evaluate(in silent, 0, rightTriggerPos: 0, 0, 0, nowMs: 1750);
             Assert.True(rel.RightTriggerToEmit.HasValue);
             Assert.True(rel.RightTriggerToEmit.Value.IsOff);
 
-            // Single non-charged attack hold: initial audio at t=1800..1900 ms (< 220 ms), then silent
+            // Single non-charged heavy attack hold: audio lasts 300 ms (< 360 ms), then silent
             // while still holding R2 -> must NEVER enter Rattle!
             FlydigiTriggerCommand? singleAttackHoldCmd = null;
-            for (long t = 1800; t <= 2400; t += 50)
+            for (long t = 1800; t <= 2500; t += 50)
             {
-                var frame = t <= 1900 ? impact : silent;
+                var frame = t <= 2100 ? impact : silent;
                 var step = guard.Evaluate(in frame, 0, rightTriggerPos: 220, 0, 0, nowMs: t);
                 if (step.RightTriggerToEmit.HasValue)
                     singleAttackHoldCmd = step.RightTriggerToEmit;

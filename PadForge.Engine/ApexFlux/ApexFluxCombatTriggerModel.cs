@@ -116,8 +116,8 @@ namespace PadForge.Engine.ApexFlux
     /// </summary>
     public static class ApexFluxCombatTriggerModel
     {
-        public const float ChargeHoldThresholdMs = 240f;
-        public const float ChargeAudioConfirmMinHoldMs = 220f;
+        public const float ChargeHoldThresholdMs = 380f;
+        public const float ChargeAudioConfirmMinHoldMs = 360f;
         public const float ChargeDeepPullThreshold = 0.45f;
         public const float ChargedRecoilWindowMs = 240f;
 
