@@ -258,16 +258,22 @@ namespace PadForge.Engine.ApexFlux
             float dz = _config.ClampedPullDeadzone;
             bool pulled = pullNorm >= dz;
 
-            // Track pull hold, audio-armed charge state, deep charge hold, and idle release timers.
+            // Track pull hold, charge-window audio confirmation, deep charge hold, and idle release timers.
             if (pulled)
             {
                 ch.ReleasedIdleMs = 0f;
                 ch.PullHoldMs += dtMs;
-                if (dsp.GateGain > 0.08f && MathF.Max(dsp.TriggerTensionTarget, dsp.TriggerRattleTarget) > 0.05f)
-                    ch.AudioSeenThisPull = true;
                 if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold)
                 {
                     ch.DeepHoldMs += dtMs;
+                    // Only confirm a real charged attack if audio is still active/present at or past
+                    // ChargeAudioConfirmMinHoldMs (220 ms), ignoring the initial single-swing audio burst.
+                    if (ch.DeepHoldMs >= ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldMs
+                        && dsp.GateGain > 0.08f
+                        && MathF.Max(dsp.TriggerTensionTarget, dsp.TriggerRattleTarget) > 0.05f)
+                    {
+                        ch.AudioSeenThisPull = true;
+                    }
                     if (ch.AudioSeenThisPull && ch.DeepHoldMs >= ApexFluxCombatTriggerModel.ChargeHoldThresholdMs)
                         ch.WasCharged = true;
                 }

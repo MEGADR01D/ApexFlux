@@ -117,8 +117,8 @@ namespace PadForge.Engine.ApexFlux
     public static class ApexFluxCombatTriggerModel
     {
         public const float ChargeHoldThresholdMs = 240f;
+        public const float ChargeAudioConfirmMinHoldMs = 220f;
         public const float ChargeDeepPullThreshold = 0.45f;
-        public const float ChargeRattleMaxDepth = 0.88f;
         public const float ChargedRecoilWindowMs = 240f;
 
         public static ApexFluxSingleTriggerRole ResolveRole(
@@ -243,9 +243,9 @@ namespace PadForge.Engine.ApexFlux
             // amplify force across regular combos AND charged attacks.
             float impactBoost = audioActive ? Math.Clamp(impact, 0f, 1f) : 0f;
 
-            // 1. Charged attack: starts gentle and builds smoothly via saturating exp curve
-            //    (works naturally for both short 0.6s and long 2.0s charges).
-            //    Emits Rattle between 45%-88% pull depth; switches to smooth Race past 88% depth.
+            // 1. Charged attack: only engages when audio is confirmed during the charge window
+            //    (>= 220 ms deep hold), preventing single-attack holds on non-charge weapons from
+            //    triggering phantom rattle. Stays in progressive Rattle across the full pull depth.
             if (isCharging || (wasCharged && audioSeenThisPull && chargedRecoilRemainingMs > 0f))
             {
                 float holdSinceChargeMs = MathF.Max(0f, deepHoldMs - ChargeHoldThresholdMs);
@@ -265,25 +265,17 @@ namespace PadForge.Engine.ApexFlux
                 desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
                 byte forceByte = ForceToByte(desiredForce);
                 byte startByte = PullToByte(MathF.Max(pullDeadzone, 0.08f));
+                byte pressureByte = (byte)Math.Clamp((int)MathF.Round(forceByte * 0.62f), 1, 255);
+                byte freqByte = (byte)Math.Clamp(18 + (int)((0.25f + 0.55f * chargeProgress + 0.20f * impactBoost) * 20f), 16, 40);
 
-                // Stop Rattle past 88% pull depth (transition to smooth Race tension at bottom-out).
-                if (pullNorm < ChargeRattleMaxDepth)
-                {
-                    byte pressureByte = (byte)Math.Clamp((int)MathF.Round(forceByte * 0.62f), 1, 255);
-                    byte freqByte = (byte)Math.Clamp(18 + (int)((0.25f + 0.55f * chargeProgress + 0.20f * impactBoost) * 20f), 16, 40);
-                    command = new FlydigiTriggerCommand(
-                        side,
-                        FlydigiTriggerMode.Rattle,
-                        startByte,
-                        pressureByte,
-                        forceByte,
-                        freqByte,
-                        0);
-                }
-                else
-                {
-                    command = new FlydigiTriggerCommand(side, FlydigiTriggerMode.Race, startByte, forceByte);
-                }
+                command = new FlydigiTriggerCommand(
+                    side,
+                    FlydigiTriggerMode.Rattle,
+                    startByte,
+                    pressureByte,
+                    forceByte,
+                    freqByte,
+                    0);
                 return true;
             }
 

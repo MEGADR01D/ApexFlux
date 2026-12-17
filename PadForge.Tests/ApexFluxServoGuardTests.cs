@@ -219,37 +219,37 @@ namespace PadForge.Tests
             Assert.True(heavyTap.RightTriggerToEmit.HasValue);
             Assert.Equal(FlydigiTriggerMode.Break, heavyTap.RightTriggerToEmit.Value.Mode);
 
-            // Continue holding R2 at 75% depth past 240 ms even after frontloaded audio drops -> progressive Rattle!
+            // Hold R2 with real charge-up audio continuing past 220 ms -> enters progressive Rattle,
+            // and stays in Rattle even at 95% depth and after frontloaded charge audio later fades!
             var silent = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f);
-            FlydigiTriggerCommand? midDepthCmd = null;
+            FlydigiTriggerCommand? chargeCmd = null;
             for (long t = 1050; t <= 1600; t += 50)
             {
-                var step = guard.Evaluate(in silent, 0, rightTriggerPos: 190, 0, 0, nowMs: t);
+                // Charge audio present up to 1300 ms (300 ms hold), then fades out while still holding.
+                var frame = t <= 1300 ? impact : silent;
+                var step = guard.Evaluate(in frame, 0, rightTriggerPos: 240, 0, 0, nowMs: t);
                 if (step.RightTriggerToEmit.HasValue)
-                    midDepthCmd = step.RightTriggerToEmit;
+                    chargeCmd = step.RightTriggerToEmit;
             }
-            Assert.True(midDepthCmd.HasValue);
-            Assert.Equal(FlydigiTriggerMode.Rattle, midDepthCmd.Value.Mode);
-
-            // Pull past 88% depth (240/255 = 94%) -> Rattle stops and transitions to smooth Race!
-            var deepStep = guard.Evaluate(in silent, 0, rightTriggerPos: 240, 0, 0, nowMs: 1650);
-            Assert.True(deepStep.RightTriggerToEmit.HasValue);
-            Assert.Equal(FlydigiTriggerMode.Race, deepStep.RightTriggerToEmit.Value.Mode);
+            Assert.True(chargeCmd.HasValue);
+            Assert.Equal(FlydigiTriggerMode.Rattle, chargeCmd.Value.Mode);
 
             // Release R2 -> immediately clears to Off.
             var rel = guard.Evaluate(in silent, 0, rightTriggerPos: 0, 0, 0, nowMs: 1700);
             Assert.True(rel.RightTriggerToEmit.HasValue);
             Assert.True(rel.RightTriggerToEmit.Value.IsOff);
 
-            // Silent hold with NO audio at all (weapon with no charged attack) -> never enters Rattle!
-            FlydigiTriggerCommand? silentHoldCmd = null;
+            // Single non-charged attack hold: initial audio at t=1800..1900 ms (< 220 ms), then silent
+            // while still holding R2 -> must NEVER enter Rattle!
+            FlydigiTriggerCommand? singleAttackHoldCmd = null;
             for (long t = 1800; t <= 2400; t += 50)
             {
-                var step = guard.Evaluate(in silent, 0, rightTriggerPos: 190, 0, 0, nowMs: t);
+                var frame = t <= 1900 ? impact : silent;
+                var step = guard.Evaluate(in frame, 0, rightTriggerPos: 220, 0, 0, nowMs: t);
                 if (step.RightTriggerToEmit.HasValue)
-                    silentHoldCmd = step.RightTriggerToEmit;
+                    singleAttackHoldCmd = step.RightTriggerToEmit;
             }
-            Assert.True(silentHoldCmd == null || silentHoldCmd.Value.Mode != FlydigiTriggerMode.Rattle);
+            Assert.True(singleAttackHoldCmd == null || singleAttackHoldCmd.Value.Mode != FlydigiTriggerMode.Rattle);
         }
 
         [Fact]
