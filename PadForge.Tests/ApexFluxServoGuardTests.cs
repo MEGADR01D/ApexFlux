@@ -224,26 +224,26 @@ namespace PadForge.Tests
             Assert.True(heavyTap.RightTriggerToEmit.HasValue);
             Assert.Equal(FlydigiTriggerMode.Break, heavyTap.RightTriggerToEmit.Value.Mode);
 
-            // Case 1 + Case 2: hold R2 with sustained charge audio past 360 ms + 140 ms -> arms Rattle,
-            // survives a 900 ms quieter stage (no exec peak yet), then executes at t=2400 ms and drops
-            // cleanly to Off after 500 ms post-execution silence even while R2 is still held!
+            // Case 1 + Case 2: hold R2 (Heavy: 450 ms + 140 ms sustained charge audio -> arms at ~1600 ms),
+            // survives a 2000 ms quiet/windy stage (no premature timeout!), then auto-executes at t=3700 ms
+            // and drops cleanly to Off after 350 ms post-execution quiet even while R2 is still held!
             FlydigiTriggerCommand? earlyCharge = null;
             FlydigiTriggerCommand? quietStage = null;
             FlydigiTriggerCommand? postExec = null;
-            for (long t = 1050; t <= 3200; t += 50)
+            for (long t = 1050; t <= 4300; t += 50)
             {
                 AudioHapticDspFrame frame;
-                if (t <= 1650) frame = chargeAudio;      // Sustained charge audio (650 ms)
-                else if (t <= 2350) frame = silent;      // Quieter late charge stage (700 ms < 1600 ms timeout)
-                else if (t <= 2500) frame = execPeak;    // Auto-execute burst!
-                else frame = silent;                     // Post-execution silence (> 500 ms -> Off!)
+                if (t <= 1750) frame = chargeAudio;      // Sustained charge audio
+                else if (t <= 3650) frame = silent;      // 1900 ms quiet/windy stage (must NOT end early!)
+                else if (t <= 3800) frame = execPeak;    // Auto-execute burst!
+                else frame = silent;                     // Post-execution quiet (> 350 ms -> Off!)
 
                 var step = guard.Evaluate(in frame, 0, rightTriggerPos: 230, 0, 0, nowMs: t);
                 if (step.RightTriggerToEmit.HasValue)
                 {
-                    if (t >= 1450 && t <= 1700) earlyCharge = step.RightTriggerToEmit;
-                    if (t >= 1750 && t <= 2350) quietStage = step.RightTriggerToEmit;
-                    if (t >= 2950) postExec = step.RightTriggerToEmit;
+                    if (t >= 1500 && t <= 1750) earlyCharge = step.RightTriggerToEmit;
+                    if (t >= 1800 && t <= 3650) quietStage = step.RightTriggerToEmit;
+                    if (t >= 4100) postExec = step.RightTriggerToEmit;
                 }
             }
             Assert.True(earlyCharge.HasValue && earlyCharge.Value.Mode == FlydigiTriggerMode.Rattle);
@@ -251,13 +251,13 @@ namespace PadForge.Tests
             Assert.True(postExec.HasValue && postExec.Value.IsOff, "Auto-executed charge must drop to Off after post-exec silence while held");
 
             // Release R2.
-            _ = guard.Evaluate(in silent, 0, rightTriggerPos: 0, 0, 0, nowMs: 3250);
+            _ = guard.Evaluate(in silent, 0, rightTriggerPos: 0, 0, 0, nowMs: 4350);
 
             // Rapid consecutive combo spamming (90% -> 25% -> 90% without dropping below 8% deadzone)
             // must NEVER accumulate DeepHoldMs or trigger mini-rattle!
             for (int hit = 0; hit < 6; hit++)
             {
-                long baseT = 3400 + hit * 200;
+                long baseT = 4500 + hit * 200;
                 for (long dt = 0; dt < 150; dt += 50)
                 {
                     var s = guard.Evaluate(in chargeAudio, leftTriggerPos: 220, rightTriggerPos: 0, 0, 0, nowMs: baseT + dt);
@@ -268,11 +268,13 @@ namespace PadForge.Tests
                 _ = guard.Evaluate(in chargeAudio, leftTriggerPos: 64, rightTriggerPos: 0, 0, 0, nowMs: baseT + 150);
             }
 
-            // Holding R2 with only 40 ms ambient blips (no sustained charge audio) must NEVER trigger Rattle!
-            for (long t = 5000; t <= 6200; t += 50)
+            // Holding R2 on a heavy single slam whose envelope decays monotonically from 200..650 ms
+            // must NEVER arm Rattle!
+            for (long t = 6000; t <= 7000; t += 50)
             {
-                var frame = (t % 400 == 0) ? chargeAudio : silent;
-                var s = guard.Evaluate(in frame, 0, rightTriggerPos: 220, 0, 0, nowMs: t);
+                float env = MathF.Max(0.005f, 0.08f * MathF.Exp(-(t - 6000) / 220f));
+                var decayingSlam = chargeAudio with { FastEnvelope = env };
+                var s = guard.Evaluate(in decayingSlam, 0, rightTriggerPos: 220, 0, 0, nowMs: t);
                 if (s.RightTriggerToEmit.HasValue)
                     Assert.NotEqual(FlydigiTriggerMode.Rattle, s.RightTriggerToEmit.Value.Mode);
             }

@@ -117,6 +117,7 @@ namespace PadForge.Engine.ApexFlux
             public bool ChargeDoneThisPull;
             public float ChargeElapsedMs;
             public float ChargeSilenceMs;
+            public float PrevFastEnvelope;
             public float PullPeakImpact;
             public bool WasPulledLastTick;
             public long LastActivePullMs;
@@ -187,6 +188,7 @@ namespace PadForge.Engine.ApexFlux
             ch.ChargeDoneThisPull = false;
             ch.ChargeElapsedMs = 0f;
             ch.ChargeSilenceMs = 0f;
+            ch.PrevFastEnvelope = 0f;
         }
 
         private static void ResetChannel(TriggerChannel ch)
@@ -220,8 +222,11 @@ namespace PadForge.Engine.ApexFlux
             lock (_gate) cfg = _config;
 
             float gripGain = cfg.ClampedGripGain;
-            byte audioLow = (byte)Math.Clamp((int)MathF.Round(dsp.LeftGripTarget * gripGain * 255f), 0, 255);
-            byte audioHigh = (byte)Math.Clamp((int)MathF.Round(dsp.RightGripTarget * gripGain * 255f), 0, 255);
+            float lowScaled = dsp.LeftGripTarget * gripGain;
+            float highScaled = dsp.RightGripTarget * gripGain;
+            // Suppress faint <6% ambient/swing-tail trickle so grips stay quiet when idle/holding.
+            byte audioLow = lowScaled < 0.06f ? (byte)0 : (byte)Math.Clamp((int)MathF.Round(lowScaled * 255f), 0, 255);
+            byte audioHigh = highScaled < 0.06f ? (byte)0 : (byte)Math.Clamp((int)MathF.Round(highScaled * 255f), 0, 255);
 
             if (cfg.PreferGameRumble && (gameRumbleLow > 0 || gameRumbleHigh > 0))
                 return (gameRumbleLow, gameRumbleHigh);
@@ -296,17 +301,25 @@ namespace PadForge.Engine.ApexFlux
                 if (dsp.GateOpen && dsp.GateGain >= 0.25f && liveImpact > ch.PullPeakImpact)
                     ch.PullPeakImpact = liveImpact;
 
+                var resolvedRole = ApexFluxCombatTriggerModel.ResolveRole(
+                    _config.TriggerScheme, side, _config.CustomLeftRole, _config.CustomRightRole);
+                float minChargeHoldMs = resolvedRole == ApexFluxSingleTriggerRole.HeavyAttack
+                    ? ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldHeavyMs
+                    : ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldLightMs;
+
                 if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold)
                 {
                     ch.DeepHoldMs += dtMs;
+                    bool notDecayingTail = ch.PrevFastEnvelope <= 0.001f || dsp.FastEnvelope >= ch.PrevFastEnvelope * 0.96f;
 
                     if (!ch.ChargeConfirmed && !ch.ChargeDoneThisPull)
                     {
-                        // Leaky integrator: only arm Rattle after >= 360 ms unbroken deep hold
-                        // AND >= 140 ms of sustained charge audio (rejects ambient blips & single swings).
-                        if (ch.DeepHoldMs >= ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldMs
+                        // Leaky integrator: require role-aware deep hold (380 ms Light / 450 ms Heavy)
+                        // AND >= 140 ms of flat-or-rising sustained charge audio (rejects decaying single slams).
+                        if (ch.DeepHoldMs >= minChargeHoldMs
                             && dsp.GateGain >= 0.22f
-                            && liveImpact >= 0.18f)
+                            && liveImpact >= 0.18f
+                            && notDecayingTail)
                         {
                             ch.ChargeAudioAccumMs += dtMs;
                             if (ch.ChargeAudioAccumMs >= ApexFluxCombatTriggerModel.ChargeAudioRequiredAccumMs)
@@ -331,26 +344,29 @@ namespace PadForge.Engine.ApexFlux
                             ch.ChargeExecutionPeakSeen = true;
                         }
 
-                        if (dsp.GateGain < 0.08f)
-                            ch.ChargeSilenceMs += dtMs;
-                        else
-                            ch.ChargeSilenceMs = 0f;
+                        // Case 1 (auto-executed charge finished): after an execution peak, cut cleanly
+                        // to Off once impact drops below 0.18 for 350 ms (immune to faint ambient flicker).
+                        // Case 2 (hold-to-release quiet/windy late stage): NO premature quiet timeout
+                        // before an execution peak — sustains smoothly up to the 6 s safety cap.
+                        if (ch.ChargeExecutionPeakSeen)
+                        {
+                            if (liveImpact < ApexFluxCombatTriggerModel.ChargePostExecQuietImpact)
+                                ch.ChargeSilenceMs += dtMs;
+                            else
+                                ch.ChargeSilenceMs = MathF.Max(0f, ch.ChargeSilenceMs - dtMs * 2f);
+                        }
 
-                        // Case 1 (auto-executed charge finished): 500 ms silence after execution peak -> Off.
-                        // Case 2 (hold-to-release quieter late stage): generous 1600 ms silence timeout.
-                        // Hard safety cap: 3500 ms max charge rattle.
                         bool doneAfterExec = ch.ChargeExecutionPeakSeen
                             && ch.ChargeSilenceMs >= ApexFluxCombatTriggerModel.ChargePostExecSilenceMs;
-                        bool doneQuietTimeout = !ch.ChargeExecutionPeakSeen
-                            && ch.ChargeSilenceMs >= ApexFluxCombatTriggerModel.ChargeQuietStageSilenceMs;
                         bool doneMaxCap = ch.ChargeElapsedMs >= ApexFluxCombatTriggerModel.ChargeMaxDurationMs;
 
-                        if (doneAfterExec || doneQuietTimeout || doneMaxCap)
+                        if (doneAfterExec || doneMaxCap)
                         {
                             ch.ChargeConfirmed = false;
                             ch.ChargeDoneThisPull = true;
                         }
                     }
+                    ch.PrevFastEnvelope = dsp.FastEnvelope;
                 }
                 else
                 {
