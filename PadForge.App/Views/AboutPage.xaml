@@ -83,7 +83,7 @@
                         <TextBlock FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                    ToolTip="{Binding ApplicationVersion}"
-                                   AutomationProperties.AutomationId="About_Version"><Run Text="{Binding Common_PadForge, Source={x:Static strings:Strings.Instance}, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding VersionNumber, Mode=OneWay}" Typography.NumeralAlignment="Tabular" FontSize="14" FontWeight="Normal" Foreground="{DynamicResource ColdBrush}"/></TextBlock>
+                                   AutomationProperties.AutomationId="About_Version"><Run Text="ApexFlux"/><Run Text=" "/><Run Text="{Binding VersionNumber, Mode=OneWay}" Typography.NumeralAlignment="Tabular" FontSize="14" FontWeight="Normal" Foreground="{DynamicResource ColdBrush}"/></TextBlock>
                         <TextBlock x:Name="AboutSubLine" FontSize="13" TextWrapping="Wrap"
                                    common:LiveText.Polite="True"
                                    common:BidiText.Text="{Binding AboutSubLine}"
@@ -118,25 +118,13 @@
                 </controls:FlexLinePanel>
             </Border>
 
-            <!-- An Invitation: the verse, its reference as written, the
-                 doxology, and the invitation, whose ComeUntoChrist.org alone is
-                 the link. The code-behind builds that line, so the split
-                 follows the language. -->
+            <!-- Attribution: based on PadForge (CC BY-NC-SA 4.0). -->
             <Border Style="{StaticResource CardBorder}" Padding="20">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource SectionTitle}"
-                               common:BidiText.Text="{Binding About_Testimony, Source={x:Static strings:Strings.Instance}}"/>
-                    <TextBlock Margin="0,10,0,0" FontSize="14" FontStyle="Italic" TextWrapping="Wrap"
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Based on PadForge"/>
+                    <TextBlock Margin="0,8,0,0" FontSize="13" TextWrapping="Wrap"
                                Foreground="{DynamicResource SubRowTextBrush}"
-                               common:BidiText.Text="{Binding About_TestimonyScripture, Source={x:Static strings:Strings.Instance}}"/>
-                    <TextBlock Margin="0,6,0,0" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                               common:BidiText.Text="{Binding About_TestimonyRef, Source={x:Static strings:Strings.Instance}}"/>
-                    <TextBlock Margin="0,12,0,0" FontSize="14" TextWrapping="Wrap"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                               common:BidiText.Text="{Binding About_TestimonyDoxology, Source={x:Static strings:Strings.Instance}}"/>
-                    <TextBlock x:Name="InviteLine" Margin="0,6,0,0" FontSize="14" TextWrapping="Wrap"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                               Text="ApexFlux is an independent, unofficial fork based on PadForge by hifihedgehog (CC BY-NC-SA 4.0). Not affiliated with or endorsed by PadForge or Flydigi."/>
                 </StackPanel>
             </Border>
 

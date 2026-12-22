@@ -215,9 +215,9 @@ namespace PadForge.ViewModels
         private static string GetAppTitle()
         {
 #if DEBUG
-            return $"{Strings.Instance.Common_PadForge} - Debug";
+            return "ApexFlux - Debug";
 #else
-            return Strings.Instance.Common_PadForge;
+            return "ApexFlux";
 #endif
         }
 
