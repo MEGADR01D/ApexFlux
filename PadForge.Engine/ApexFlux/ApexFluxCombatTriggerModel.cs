@@ -77,8 +77,71 @@ namespace PadForge.Engine.ApexFlux
         private float _weight = 0.35f; // Start slightly below medium so light weapons feel swift immediately.
         private float _lightAnchor = DefaultLightSubShare;
         private float _heavyAnchor = DefaultHeavySubShare;
+        private ApexFluxGameWeaponProfile _weaponProfile;
+        private ApexFluxWeaponClass _matchedClass = ApexFluxWeaponClass.Light;
+        private int _pendingSwitchVotes;
+        private ApexFluxWeaponClass _pendingClass = ApexFluxWeaponClass.Light;
 
         public float CurrentWeight => _weight;
+
+        public ApexFluxWeaponClass CurrentWeaponClass
+        {
+            get
+            {
+                if (_weaponProfile != null && _weaponProfile.HasAnyCalibratedWeapon)
+                    return _matchedClass;
+                if (_weight < 0.36f) return ApexFluxWeaponClass.Light;
+                if (_weight < 0.68f) return ApexFluxWeaponClass.Medium;
+                return ApexFluxWeaponClass.Heavy;
+            }
+        }
+
+        public void SetWeaponProfile(ApexFluxGameWeaponProfile profile)
+        {
+            _weaponProfile = profile;
+        }
+
+        /// <summary>
+        /// Called when the user presses their optional controller weapon-swap combo.
+        /// Cycles to the next calibrated weapon class immediately and clears hysteresis
+        /// so the next swing locks onto the newly equipped weapon without delay.
+        /// </summary>
+        public void NotifyWeaponSwap()
+        {
+            _pendingSwitchVotes = 0;
+            if (_weaponProfile != null && _weaponProfile.HasAnyCalibratedWeapon)
+            {
+                var available = new System.Collections.Generic.List<ApexFluxWeaponClass>(3);
+                if (_weaponProfile.Light?.HasAnyData == true) available.Add(ApexFluxWeaponClass.Light);
+                if (_weaponProfile.Medium?.HasAnyData == true) available.Add(ApexFluxWeaponClass.Medium);
+                if (_weaponProfile.Heavy?.HasAnyData == true) available.Add(ApexFluxWeaponClass.Heavy);
+
+                if (available.Count >= 2)
+                {
+                    int idx = available.IndexOf(_matchedClass);
+                    _matchedClass = available[(idx + 1) % available.Count];
+                    _weight = _matchedClass switch
+                    {
+                        ApexFluxWeaponClass.Light => 0.15f,
+                        ApexFluxWeaponClass.Medium => 0.50f,
+                        _ => 0.88f,
+                    };
+                    return;
+                }
+            }
+
+            // Fallback toggle between Light and Heavy if no weapon profile is calibrated.
+            if (_weight < 0.50f)
+            {
+                _matchedClass = ApexFluxWeaponClass.Heavy;
+                _weight = 0.85f;
+            }
+            else
+            {
+                _matchedClass = ApexFluxWeaponClass.Light;
+                _weight = 0.18f;
+            }
+        }
 
         public void SetCalibrationAnchors(float? lightSubShare, float? heavySubShare)
         {
@@ -98,12 +161,15 @@ namespace PadForge.Engine.ApexFlux
         public void Reset()
         {
             _weight = 0.35f;
+            _matchedClass = ApexFluxWeaponClass.Light;
+            _pendingSwitchVotes = 0;
         }
 
         /// <summary>
         /// Updates the rolling weapon weight estimate only on clear combat impacts
-        /// using spectral timbre (90% sub-bass share, 10% loudness) so quiet air swings
-        /// never drag a heavy weapon's weight down or make light weapons drift heavy.
+        /// using spectral timbre (or nearest-neighbor matching against calibrated weapon
+        /// templates when available) so quiet air swings never drag a heavy weapon's
+        /// weight down or make light weapons drift heavy.
         /// </summary>
         public void ObserveTransient(in AudioHapticDspFrame dsp, bool attackTriggerActiveRecently)
         {
@@ -112,6 +178,66 @@ namespace PadForge.Engine.ApexFlux
             if (totalBand < 0.008f) return;
 
             float subShare = dsp.SubBassEnergy / totalBand;
+
+            if (_weaponProfile != null && _weaponProfile.HasAnyCalibratedWeapon)
+            {
+                float fastEnv = dsp.FastEnvelope;
+                float airRatio = (fastEnv + dsp.ChargeAirFastEnv) > 1e-5f
+                    ? dsp.ChargeAirFastEnv / (fastEnv + dsp.ChargeAirFastEnv)
+                    : 0.35f;
+
+                ApexFluxWeaponClass best = _matchedClass;
+                float bestDist = float.MaxValue;
+                int anchors = 0;
+
+                void Consider(ApexFluxWeaponClassProfile wp)
+                {
+                    if (wp == null || !wp.HasTimbreAnchor) return;
+                    anchors++;
+                    float dSub = subShare - wp.GetAverageSubBassShare();
+                    float dAir = (airRatio - wp.GetAverageAirBandRatio()) * 0.45f;
+                    float dEnv = (fastEnv - wp.GetAveragePeakFastEnv()) * 0.25f;
+                    float dist = dSub * dSub + dAir * dAir + dEnv * dEnv;
+                    if (dist < bestDist)
+                    {
+                        bestDist = dist;
+                        best = wp.WeaponClass;
+                    }
+                }
+
+                Consider(_weaponProfile.Light);
+                Consider(_weaponProfile.Medium);
+                Consider(_weaponProfile.Heavy);
+
+                if (anchors >= 2)
+                {
+                    if (best == _matchedClass)
+                    {
+                        _pendingSwitchVotes = 0;
+                    }
+                    else
+                    {
+                        if (best == _pendingClass) _pendingSwitchVotes++;
+                        else { _pendingClass = best; _pendingSwitchVotes = 1; }
+
+                        if (_pendingSwitchVotes >= 3)
+                        {
+                            _matchedClass = best;
+                            _pendingSwitchVotes = 0;
+                        }
+                    }
+
+                    float targetW = _matchedClass switch
+                    {
+                        ApexFluxWeaponClass.Light => 0.15f,
+                        ApexFluxWeaponClass.Medium => 0.50f,
+                        _ => 0.90f,
+                    };
+                    _weight += (targetW - _weight) * 0.30f;
+                    return;
+                }
+            }
+
             float span = MathF.Max(0.08f, _heavyAnchor - _lightAnchor);
             float normSub = Math.Clamp((subShare - _lightAnchor) / span, 0f, 1f);
             float loudnessCue = Math.Clamp((dsp.FastEnvelope - 0.025f) / 0.095f, 0f, 1f);
@@ -131,11 +257,11 @@ namespace PadForge.Engine.ApexFlux
         public const float ChargeAudioConfirmMinHoldHeavyWeaponMs = 420f;
         public const float ChargeAudioRequiredAccumMs = 160f;
         public const float ChargeDeepPullThreshold = 0.45f;
-        public const float ChargeExecPeakMinElapsedMs = 650f;
-        public const float ChargeExecPeakImpactThreshold = 0.58f;
+        public const float ChargeExecPeakMinElapsedMs = 250f;
+        public const float ChargeExecPeakImpactThreshold = 0.38f;
         public const float ChargePostExecSilenceMs = 350f;
         public const float ChargePostExecQuietImpact = 0.18f;
-        public const float ChargeMaxDurationMs = 12000f;
+        public const float ChargeMaxDurationMs = 8000f;
         public const float ChargedRecoilWindowMs = 200f;
         public const float ContactImpactFloor = 0.26f;
 

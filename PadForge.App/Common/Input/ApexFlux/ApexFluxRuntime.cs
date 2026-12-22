@@ -21,20 +21,31 @@ namespace PadForge.Common.Input.ApexFlux
             public volatile bool AudioFallbackActive;
             public volatile bool ForceSilence;
             public int LastStickX = 32768, LastStickY = 32768, LastStickRx = 32768, LastStickRy = 32768;
+            public string CachedWeaponPresetId;
+            public long CachedWeaponStoreVersion = -1;
+            public ApexFluxGameWeaponProfile CachedWeaponProfile;
+            public string[] SwapComboTokens = Array.Empty<string>();
+            public bool SwapComboWasDown;
 
             public void Dispose() => Pipeline.Dispose();
         }
 
         private static readonly ConcurrentDictionary<Guid, DeviceRuntime> s_devices = new();
 
-        // Tactile calibration confirmation pulse state (750 ms Start pulse; 2x 400 ms Stop double-tap with 200 ms gap).
+        // Tactile calibration confirmation pulse state (750 ms Start pulse; 2x 400 ms Stop double-tap; 220 ms Step pulse).
         private static long s_calPulseStartMs;
-        private static int s_calPulseMode; // 0 = none, 1 = start (750 ms), 2 = stop (400 ms on, 200 ms off, 400 ms on)
+        private static int s_calPulseMode; // 0 = none, 1 = start (750 ms), 2 = stop (400/200/400 ms), 3 = step (220 ms)
 
         internal static void TriggerCalibrationPulse(bool isStop, long nowMs)
         {
             System.Threading.Volatile.Write(ref s_calPulseStartMs, nowMs);
             System.Threading.Volatile.Write(ref s_calPulseMode, isStop ? 2 : 1);
+        }
+
+        internal static void TriggerWeaponStepPulse(long nowMs)
+        {
+            System.Threading.Volatile.Write(ref s_calPulseStartMs, nowMs);
+            System.Threading.Volatile.Write(ref s_calPulseMode, 3);
         }
 
         private static bool TryGetCalibrationPulse(long nowMs, out byte low, out byte high)
@@ -46,6 +57,12 @@ namespace PadForge.Common.Input.ApexFlux
             if (mode == 1)
             {
                 if (elapsed >= 0 && elapsed < 750) { low = 150; high = 120; return true; }
+                System.Threading.Volatile.Write(ref s_calPulseMode, 0);
+                low = 0; high = 0; return false;
+            }
+            if (mode == 3)
+            {
+                if (elapsed >= 0 && elapsed < 220) { low = 120; high = 140; return true; }
                 System.Threading.Volatile.Write(ref s_calPulseMode, 0);
                 low = 0; high = 0; return false;
             }
@@ -71,6 +88,20 @@ namespace PadForge.Common.Input.ApexFlux
             int rtPos = Math.Clamp(state.Axis[5], 0, 65535) >> 8;
             rt.LeftTriggerPos = lt;
             rt.RightTriggerPos = rtPos;
+
+            ApexFluxCalibrationService.RecordTriggerState((byte)lt, (byte)rtPos, nowMs);
+
+            if (!ApexFluxCalibrationService.TryFeedControllerInputForSwapCapture(state))
+            {
+                var swapTokens = rt.SwapComboTokens;
+                if (swapTokens != null && swapTokens.Length > 0)
+                {
+                    bool swapDown = ApexFluxControllerCombo.IsComboPressed(state, swapTokens);
+                    if (swapDown && !rt.SwapComboWasDown)
+                        rt.Guard.NotifyWeaponSwap();
+                    rt.SwapComboWasDown = swapDown;
+                }
+            }
 
             // Stick deflection >15% from center (or noticeable movement) or trigger pull >5%
             // counts as active gameplay input for the menu-inactivity attenuator.
@@ -117,6 +148,17 @@ namespace PadForge.Common.Input.ApexFlux
             rightTrigger = null;
 
             var rt = s_devices.GetOrAdd(device, static _ => new DeviceRuntime());
+            string presetId = cfg.ApexFluxSelectedPresetId ?? "genre:balanced";
+            long storeVer = ApexFluxWeaponProfileStore.Default.Version;
+            if (!string.Equals(rt.CachedWeaponPresetId, presetId, StringComparison.OrdinalIgnoreCase)
+                || rt.CachedWeaponStoreVersion != storeVer)
+            {
+                rt.CachedWeaponPresetId = presetId;
+                rt.CachedWeaponStoreVersion = storeVer;
+                rt.CachedWeaponProfile = ApexFluxWeaponProfileStore.Default.Get(presetId);
+                rt.SwapComboTokens = ApexFluxControllerCombo.ParseTokens(rt.CachedWeaponProfile?.WeaponSwapCombo);
+            }
+
             rt.Pipeline.SetTelemetryEnabled(cfg.ApexFluxTelemetryLogEnabled);
             rt.Pipeline.UpdateConfig(new AudioHapticDspConfig
             {
@@ -135,12 +177,13 @@ namespace PadForge.Common.Input.ApexFlux
                 LightSubShareAnchor = cfg.ApexFluxCalibratedLightSubShare,
                 HeavySubShareAnchor = cfg.ApexFluxCalibratedHeavySubShare,
                 ChargeRampSpeed = cfg.ApexFluxChargeRampSpeed,
+                WeaponProfile = rt.CachedWeaponProfile,
             });
 
             bool wantAudio = foregroundPid != 0 && (
                 decision.State == ApexFluxArbiterState.AudioFallback
                 || (decision.State == ApexFluxArbiterState.NativeDualSense && cfg.ApexFluxAudioAssistInDualSense));
-            bool wantDryRun = (cfg.ApexFluxTelemetryLogEnabled || ApexFluxCalibrationService.IsRecording)
+            bool wantDryRun = (cfg.ApexFluxTelemetryLogEnabled || ApexFluxCalibrationService.IsAnyRecording)
                 && !decision.ShouldHoldSilent
                 && foregroundPid != 0;
 

@@ -17,6 +17,12 @@ namespace PadForge.Engine.ApexFlux
         /// <summary>Mid-bass / punch band upper cutoff in Hz (balanced across genres while rejecting dialogue/UI).</summary>
         public float MidBassHighHz { get; init; } = 380f;
 
+        /// <summary>Charge-air / wind-swirl band lower cutoff in Hz (charge-hold sensor only; never drives grip rumble).</summary>
+        public float ChargeAirLowHz { get; init; } = 380f;
+
+        /// <summary>Charge-air / wind-swirl band upper cutoff in Hz (charge-hold sensor only; never drives grip rumble).</summary>
+        public float ChargeAirHighHz { get; init; } = 2500f;
+
         /// <summary>Fast envelope attack time constant in ms (5-10 ms captures sudden impacts).</summary>
         public float FastAttackMs { get; init; } = 7f;
 
@@ -77,5 +83,8 @@ namespace PadForge.Engine.ApexFlux
         float LeftGripTarget,
         float RightGripTarget,
         float TriggerTensionTarget,
-        float TriggerRattleTarget);
+        float TriggerRattleTarget,
+        float ChargeAirEnergy = 0f,
+        float ChargeAirFastEnv = 0f,
+        float ChargeAirSlowFloor = 0f);
 }

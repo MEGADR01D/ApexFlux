@@ -1,3 +1,5 @@
+using System;
+using PadForge.Engine;
 using PadForge.Engine.ApexFlux;
 using PadForge.Engine.Flydigi;
 using Xunit;
@@ -319,6 +321,209 @@ namespace PadForge.Tests
             Assert.Equal(ApexFluxGenre.RacingSim, ApexFluxGenreLookupService.MapSteamGenres(new[] { "Racing", "Sports" }, "Forza Horizon 5"));
             Assert.Equal(ApexFluxGenre.ActionRpgMelee, ApexFluxGenreLookupService.MapSteamGenres(new[] { "Action", "RPG", "Adventure" }, "Where Winds Meet"));
             Assert.Equal(ApexFluxGenre.FpsShooter, ApexFluxGenreLookupService.MapSteamGenres(new[] { "Action", "RPG" }, "Cyberpunk 2077"));
+        }
+
+        [Fact]
+        public void SingleSwingDecayTailIsRejectedWhileWindChargeArmsRattle()
+        {
+            var guard = new ApexFluxServoGuard(new ApexFluxServoGuardConfig
+            {
+                EngineMode = ApexFluxTriggerEngineMode.CombatAwareRamp,
+                TriggerScheme = ApexFluxTriggerScheme.MeleeL2LightR2Heavy,
+                PullDeadzone = 0.08f,
+                MaxTriggerForce = 0.9f,
+            });
+
+            // 1. Single loud swing at t=0..200ms followed by a long decaying reverb tail (still > 0.010 at 650ms):
+            //    Macro single-peak decay rejection must NOT arm Rattle!
+            for (long t = 1000; t <= 1800; t += 50)
+            {
+                float elapsed = t - 1000;
+                float env = elapsed <= 150 ? 0.14f : MathF.Max(0.015f, 0.14f * MathF.Exp(-(elapsed - 150f) / 260f));
+                var frame = MakeDsp(gateGain: elapsed <= 150 ? 1f : 0f, trigTension: elapsed <= 150 ? 0.4f : 0f, trigRattle: 0f) with
+                {
+                    FastEnvelope = env,
+                    SlowFloor = 0.005f,
+                    ChargeAirFastEnv = 0.003f,
+                    ChargeAirSlowFloor = 0.003f,
+                };
+                var res = guard.Evaluate(in frame, leftTriggerPos: 220, rightTriggerPos: 0, 0, 0, nowMs: t);
+                if (res.LeftTriggerToEmit.HasValue)
+                    Assert.NotEqual(FlydigiTriggerMode.Rattle, res.LeftTriggerToEmit.Value.Mode);
+            }
+
+            // Release L2.
+            var quiet = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f) with
+            {
+                FastEnvelope = 0.004f, SlowFloor = 0.004f, ChargeAirFastEnv = 0.003f, ChargeAirSlowFloor = 0.003f,
+            };
+            _ = guard.Evaluate(in quiet, 0, 0, 0, 0, nowMs: 1900);
+
+            // 2. Wind/air-band charge on R2 (quiet bass, sustained 380-2500 Hz wind swirl) -> MUST arm Rattle!
+            bool sawWindRattle = false;
+            for (long t = 2000; t <= 2800; t += 50)
+            {
+                var windFrame = quiet with
+                {
+                    FastEnvelope = 0.006f,
+                    SlowFloor = 0.004f,
+                    ChargeAirFastEnv = t >= 2100 ? 0.045f : 0.004f,
+                    ChargeAirSlowFloor = 0.004f,
+                };
+                var res = guard.Evaluate(in windFrame, 0, rightTriggerPos: 230, 0, 0, nowMs: t);
+                if (res.RightTriggerToEmit.HasValue && res.RightTriggerToEmit.Value.Mode == FlydigiTriggerMode.Rattle)
+                    sawWindRattle = true;
+            }
+            Assert.True(sawWindRattle, "380-2500 Hz wind/air charge should arm Rattle");
+        }
+
+        [Fact]
+        public void CalibratedWeaponNoneModeDisablesRattleAndHoldToReleaseCapsAtEightSeconds()
+        {
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:wwm" };
+            profile.Heavy.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, SubBassShare = 0.72f, AirBandRatio = 0.25f, PeakFastEnv = 0.09f };
+            profile.Heavy.LightCharged = new ApexFluxChargedMoveSignature { Mode = ApexFluxChargeMoveMode.None };
+            profile.Heavy.HeavyCharged = new ApexFluxChargedMoveSignature
+            {
+                Mode = ApexFluxChargeMoveMode.Calibrated,
+                ReleaseType = ApexFluxChargeReleaseType.HoldToRelease,
+                UsesAirBand = true,
+                TypicalDurationMs = 3000f,
+                ChargeSustainedEnv = 0.012f,
+                ChargeSustainedAirEnv = 0.040f,
+                ExecutionPeakEnv = 0.11f,
+            };
+            profile.Light.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, SubBassShare = 0.30f, AirBandRatio = 0.45f, PeakFastEnv = 0.04f };
+
+            var guard = new ApexFluxServoGuard(new ApexFluxServoGuardConfig
+            {
+                EngineMode = ApexFluxTriggerEngineMode.CombatAwareRamp,
+                TriggerScheme = ApexFluxTriggerScheme.MeleeL2LightR2Heavy,
+                PullDeadzone = 0.08f,
+                MaxTriggerForce = 0.9f,
+                WeaponProfile = profile,
+            });
+
+            // Swap immediately to Heavy weapon.
+            guard.NotifyWeaponSwap();
+            Assert.Equal(ApexFluxWeaponClass.Heavy, guard.CurrentWeaponClass);
+
+            // Hold L2 with loud sustained audio -> Mode == None guarantees 0% Rattle misfire!
+            var loud = MakeDsp(trigTension: 0.7f, trigRattle: 0.7f) with { FastEnvelope = 0.10f, SlowFloor = 0.005f };
+            for (long t = 1000; t <= 2200; t += 50)
+            {
+                var res = guard.Evaluate(in loud, leftTriggerPos: 230, rightTriggerPos: 0, 0, 0, nowMs: t);
+                if (res.LeftTriggerToEmit.HasValue)
+                    Assert.NotEqual(FlydigiTriggerMode.Rattle, res.LeftTriggerToEmit.Value.Mode);
+            }
+
+            // Hold R2 (Calibrated HoldToRelease + UsesAirBand): must survive mid-charge stage thud at t=4s
+            // and only drop to Off at the 8 s servo safety cap!
+            var wind = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f) with
+            {
+                FastEnvelope = 0.008f, SlowFloor = 0.005f, ChargeAirFastEnv = 0.045f, ChargeAirSlowFloor = 0.005f,
+            };
+            var midStageThud = loud with { ChargeAirFastEnv = 0.045f, ChargeAirSlowFloor = 0.005f };
+            bool sawRattle = false;
+            bool droppedBefore7500 = false;
+            bool droppedAfter8000 = false;
+            for (long t = 3000; t <= 12000; t += 50)
+            {
+                var f = (t >= 5000 && t <= 5150) ? midStageThud : wind;
+                var res = guard.Evaluate(in f, 0, rightTriggerPos: 230, 0, 0, nowMs: t);
+                if (res.RightTriggerToEmit.HasValue)
+                {
+                    if (res.RightTriggerToEmit.Value.Mode == FlydigiTriggerMode.Rattle) sawRattle = true;
+                    if (sawRattle && res.RightTriggerToEmit.Value.IsOff && t < 11000) droppedBefore7500 = true;
+                    if (sawRattle && res.RightTriggerToEmit.Value.IsOff && t >= 11000) droppedAfter8000 = true;
+                }
+            }
+            Assert.True(sawRattle);
+            Assert.False(droppedBefore7500, "Calibrated HoldToRelease must not prematurely exit on mid-charge thud");
+            Assert.True(droppedAfter8000, "HoldToRelease must cap cleanly at 8 s fallback");
+        }
+
+        [Fact]
+        public void DspChargeAirBandDetects1kHzWindWithoutLeakingIntoGripRumble()
+        {
+            var dsp = new AudioHapticDspEngine(new AudioHapticDspConfig(), initialSampleRate: 48000);
+            float[] buf = new float[480 * 2]; // 10 ms stereo at 48 kHz
+            AudioHapticDspFrame last = default;
+
+            for (int block = 0; block < 30; block++)
+            {
+                for (int i = 0; i < 480; i++)
+                {
+                    float sample = 0.25f * MathF.Sin(2f * MathF.PI * 1000f * (block * 480 + i) / 48000f);
+                    buf[i * 2] = sample;
+                    buf[i * 2 + 1] = sample;
+                }
+                last = dsp.ProcessInterleavedFloat(buf, channels: 2, sampleRate: 48000, nowMs: 1000 + block * 10);
+            }
+
+            Assert.True(last.ChargeAirFastEnv > 0.08f, $"Expected strong 1kHz air envelope, got {last.ChargeAirFastEnv}");
+            Assert.True(last.LeftGripTarget < 0.02f, "1kHz charge/wind band must not leak into left grip rumble");
+            Assert.True(last.RightGripTarget < 0.02f, "1kHz charge/wind band must not leak into right grip rumble");
+        }
+
+        [Fact]
+        public void ControllerComboCapturerCapturesTwoButtonCombo()
+        {
+            var capturer = new ApexFluxControllerComboCapturer();
+            capturer.BeginCapture();
+
+            var s1 = new CustomInputState { Buttons = new bool[32], Povs = new[] { -1 } };
+            s1.Buttons[4] = true; // L1
+            Assert.False(capturer.TryFeed(s1, out _));
+
+            var s2 = new CustomInputState { Buttons = new bool[32], Povs = new[] { 9000 } };
+            s2.Buttons[4] = true; // L1 + D-Pad Right
+            Assert.False(capturer.TryFeed(s2, out _));
+
+            var sRelease = new CustomInputState { Buttons = new bool[32], Povs = new[] { -1 } };
+            Assert.True(capturer.TryFeed(sRelease, out string combo));
+            Assert.Equal("L1 + D-Pad Right", combo);
+
+            var parsed = ApexFluxControllerCombo.ParseTokens(combo);
+            Assert.True(ApexFluxControllerCombo.IsComboPressed(s2, parsed));
+            Assert.False(ApexFluxControllerCombo.IsComboPressed(s1, parsed));
+        }
+
+        [Fact]
+        public void WeaponCalibratorAutoTransitionsAndDetectsChargeType()
+        {
+            var cal = new ApexFluxWeaponCalibrator();
+            var baseProfile = new ApexFluxGameWeaponProfile { PresetId = "test:wwm" };
+            cal.StartSingleMove(baseProfile, ApexFluxWeaponClass.Heavy, ApexFluxWeaponMoveKind.HeavyCharged, nowMs: 1000);
+
+            // Simulate Case 2 (HoldToRelease) with 380-2500 Hz wind sound held for 1.5s, then released -> burst after release.
+            cal.RecordTriggerState(0, 230, nowMs: 1000);
+            bool finished = false;
+            ApexFluxGameWeaponProfile saved = null;
+            for (long t = 1050; t <= 2500; t += 50)
+            {
+                var f = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f) with
+                {
+                    TimestampMs = t, FastEnvelope = 0.012f, SlowFloor = 0.005f, ChargeAirFastEnv = 0.045f, ChargeAirSlowFloor = 0.005f,
+                };
+                cal.RecordFrame(in f, out _, out finished, out saved);
+            }
+            cal.RecordTriggerState(0, 0, nowMs: 2550);
+            for (long t = 2600; t <= 3200; t += 50)
+            {
+                var f = MakeDsp(trigTension: 0.8f, trigRattle: 0.8f) with
+                {
+                    TimestampMs = t, FastEnvelope = t <= 2750 ? 0.12f : 0.006f, SlowFloor = 0.005f, ChargeAirFastEnv = 0.010f,
+                };
+                cal.RecordFrame(in f, out _, out finished, out saved);
+                if (finished) break;
+            }
+
+            Assert.True(finished);
+            Assert.NotNull(saved);
+            Assert.Equal(ApexFluxChargeMoveMode.Calibrated, saved.Heavy.HeavyCharged.Mode);
+            Assert.Equal(ApexFluxChargeReleaseType.HoldToRelease, saved.Heavy.HeavyCharged.ReleaseType);
+            Assert.True(saved.Heavy.HeavyCharged.UsesAirBand);
         }
     }
 }

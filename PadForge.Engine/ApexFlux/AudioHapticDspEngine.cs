@@ -29,9 +29,12 @@ namespace PadForge.Engine.ApexFlux
         // 4th-order band-pass = 2 cascaded 2nd-order HPF + 2 cascaded 2nd-order LPF per band.
         private Biquad _subHp1, _subHp2, _subLp1, _subLp2;
         private Biquad _midHp1, _midHp2, _midLp1, _midLp2;
+        private Biquad _airHp1, _airHp2, _airLp1, _airLp2;
 
         private float _fastEnv;
         private float _slowFloor;
+        private float _airFastEnv;
+        private float _airSlowFloor;
         private bool _gateOpen;
         private float _gateHoldRemainingMs;
         private float _gateGain;
@@ -60,7 +63,9 @@ namespace PadForge.Engine.ApexFlux
                 bool filterChanged = _config.SubBassLowHz != config.SubBassLowHz
                     || _config.SubBassHighHz != config.SubBassHighHz
                     || _config.MidBassLowHz != config.MidBassLowHz
-                    || _config.MidBassHighHz != config.MidBassHighHz;
+                    || _config.MidBassHighHz != config.MidBassHighHz
+                    || _config.ChargeAirLowHz != config.ChargeAirLowHz
+                    || _config.ChargeAirHighHz != config.ChargeAirHighHz;
                 _config = config;
                 if (filterChanged) RebuildFiltersLocked();
             }
@@ -72,8 +77,11 @@ namespace PadForge.Engine.ApexFlux
             {
                 _subHp1.Reset(); _subHp2.Reset(); _subLp1.Reset(); _subLp2.Reset();
                 _midHp1.Reset(); _midHp2.Reset(); _midLp1.Reset(); _midLp2.Reset();
+                _airHp1.Reset(); _airHp2.Reset(); _airLp1.Reset(); _airLp2.Reset();
                 _fastEnv = 0f;
                 _slowFloor = 0f;
+                _airFastEnv = 0f;
+                _airSlowFloor = 0f;
                 _gateOpen = false;
                 _gateHoldRemainingMs = 0f;
                 _gateGain = 0f;
@@ -121,6 +129,7 @@ namespace PadForge.Engine.ApexFlux
 
                 double subSqSum = 0.0;
                 double midSqSum = 0.0;
+                double airSqSum = 0.0;
                 float invCh = 1f / channels;
 
                 for (int f = 0; f < frameCount; f++)
@@ -133,13 +142,25 @@ namespace PadForge.Engine.ApexFlux
 
                     float sub = _subLp2.Process(_subLp1.Process(_subHp2.Process(_subHp1.Process(mono))));
                     float mid = _midLp2.Process(_midLp1.Process(_midHp2.Process(_midHp1.Process(mono))));
+                    float air = _airLp2.Process(_airLp1.Process(_airHp2.Process(_airHp1.Process(mono))));
 
                     subSqSum += sub * sub;
                     midSqSum += mid * mid;
+                    airSqSum += air * air;
                 }
 
                 float subRms = (float)Math.Sqrt(subSqSum / frameCount);
                 float midRms = (float)Math.Sqrt(midSqSum / frameCount);
+                float airRms = (float)Math.Sqrt(airSqSum / frameCount);
+
+                // Dedicated 380-2500 Hz charge/wind envelope (used only for charge-hold sensing,
+                // never mixed into grip rumble or non-charged swing triggers).
+                float airFastCoeff = airRms > _airFastEnv
+                    ? ExpCoeff(blockMs, Math.Max(1f, _config.FastAttackMs * 1.5f))
+                    : ExpCoeff(blockMs, Math.Max(10f, _config.FastReleaseMs * 1.6f));
+                _airFastEnv += (airRms - _airFastEnv) * airFastCoeff;
+                float airSlowCoeff = ExpCoeff(blockMs, Math.Max(100f, _config.SlowFloorMs * 1.5f));
+                _airSlowFloor += (airRms - _airSlowFloor) * airSlowCoeff;
 
                 // Combined low-frequency impact energy (sub + mid punch).
                 float combinedRms = MathF.Sqrt(subRms * subRms + midRms * midRms);
@@ -237,7 +258,10 @@ namespace PadForge.Engine.ApexFlux
                     LeftGripTarget: leftGrip,
                     RightGripTarget: rightGrip,
                     TriggerTensionTarget: trigTension,
-                    TriggerRattleTarget: trigRattle);
+                    TriggerRattleTarget: trigRattle,
+                    ChargeAirEnergy: airRms,
+                    ChargeAirFastEnv: _airFastEnv,
+                    ChargeAirSlowFloor: _airSlowFloor);
 
                 return _latest;
             }
@@ -250,6 +274,8 @@ namespace PadForge.Engine.ApexFlux
             float subHi = Math.Clamp(_config.SubBassHighHz, subLo + 10f, sr * 0.45f);
             float midLo = Math.Clamp(_config.MidBassLowHz, 20f, sr * 0.4f);
             float midHi = Math.Clamp(_config.MidBassHighHz, midLo + 10f, sr * 0.45f);
+            float airLo = Math.Clamp(_config.ChargeAirLowHz, 100f, sr * 0.4f);
+            float airHi = Math.Clamp(_config.ChargeAirHighHz, airLo + 50f, sr * 0.45f);
 
             // Butterworth 2nd-order Q = 0.70710678f, cascaded twice for 24 dB/oct roll-off.
             const float Q = 0.70710678f;
@@ -262,6 +288,11 @@ namespace PadForge.Engine.ApexFlux
             _midHp2 = Biquad.HighPass(sr, midLo, Q);
             _midLp1 = Biquad.LowPass(sr, midHi, Q);
             _midLp2 = Biquad.LowPass(sr, midHi, Q);
+
+            _airHp1 = Biquad.HighPass(sr, airLo, Q);
+            _airHp2 = Biquad.HighPass(sr, airLo, Q);
+            _airLp1 = Biquad.LowPass(sr, airHi, Q);
+            _airLp2 = Biquad.LowPass(sr, airHi, Q);
         }
 
         private static float ExpCoeff(float dtMs, float tauMs)

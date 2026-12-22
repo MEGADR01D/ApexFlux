@@ -8373,6 +8373,8 @@
                                     </controls:SettingRow>
 
                                     <StackPanel Margin="0,6,0,6">
+                                        <TextBlock Text="Auto-Calibrate Game Profile (Global Sensitivity &amp; Grip Gain)"
+                                                   FontWeight="SemiBold" FontSize="12.5" Margin="0,0,0,4"/>
                                         <WrapPanel Margin="0,0,0,4">
                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxCalibrationButtonText}"
                                                        Command="{Binding DeviceConfig.ToggleApexFluxCalibrationCommand}"
@@ -8385,7 +8387,7 @@
                                         <controls:SettingRow Grow="True" MinHeight="40">
                                             <TextBlock Text="Calibration Shortcut" Style="{StaticResource DzSubLabel}"/>
                                             <TextBox Text="{Binding DeviceConfig.ApexFluxCalibrationHotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                     ToolTip="Custom global shortcut (e.g. Ctrl+Shift+F12, Alt+F10, Ctrl+Alt+C). Default: Ctrl+Shift+F12."
+                                                     ToolTip="Custom global shortcut (e.g. Ctrl+Shift+F12, Alt+F10, Ctrl+Alt+C). Default: Ctrl+Shift+F12. Also skips the current step during Weapon Wizard."
                                                      MinWidth="150"/>
                                             <ui:Button Command="{Binding DeviceConfig.ResetApexFluxCalibrationHotkeyCommand}"
                                                        Style="{StaticResource ResetButton}"
@@ -8398,6 +8400,124 @@
                                         <TextBlock Text="Click-through corner overlay (zero hooks) + tactile confirmation (750 ms Start pulse, 2x 400 ms Stop double-tap)."
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
+
+                                    <!-- Calibrator 2: Auto-Calibrate Weapons for Triggers -->
+                                    <Expander Header="{Binding DeviceConfig.ApexFluxWeaponHeaderText}" IsExpanded="False" Margin="0,4,0,8">
+                                        <StackPanel Margin="6,6,6,4">
+                                            <controls:SettingRow Grow="True" MinHeight="38">
+                                                <TextBlock Text="Weapon Class" Style="{StaticResource DzSubLabel}"/>
+                                                <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxWeaponClassChoices}"
+                                                          DisplayMemberPath="Label"
+                                                          SelectedValuePath="Value"
+                                                          SelectedValue="{Binding DeviceConfig.ApexFluxSelectedWeaponClass, Mode=TwoWay}"
+                                                          MinWidth="180"/>
+                                            </controls:SettingRow>
+
+                                            <WrapPanel Margin="0,4,0,6">
+                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxWeaponWizardButtonText}"
+                                                           Command="{Binding DeviceConfig.ToggleApexFluxWeaponWizardCommand}"
+                                                           ToolTip="Guided auto-transition wizard for this weapon (no alt-tabbing). Press your Calibration Shortcut in-game to skip any move."
+                                                           Margin="0,0,8,4" Padding="12,5"/>
+                                                <ui:Button Content="Record Ambient (2s)"
+                                                           Command="{Binding DeviceConfig.RecordApexFluxWeaponAmbientCommand}"
+                                                           ToolTip="Record 2 seconds of quiet background audio to establish a baseline floor."
+                                                           Margin="0,0,8,4" Padding="10,5"/>
+                                                <ui:Button Content="Reset All Weapons"
+                                                           Command="{Binding DeviceConfig.ResetAllApexFluxWeaponsCommand}"
+                                                           ToolTip="Clear all calibrated weapon trigger data for this preset (reverts everything to Auto)."
+                                                           Margin="0,0,8,4" Padding="10,5"/>
+                                            </WrapPanel>
+
+                                            <TextBlock Text="{Binding DeviceConfig.ApexFluxWeaponCalStatus}"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,6"/>
+
+                                            <Border Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                    BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,6">
+                                                <StackPanel>
+                                                    <DockPanel Margin="0,2">
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding DeviceConfig.ApexFluxWeaponAmbientStatus}"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="Ambient Baseline" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    </DockPanel>
+
+                                                    <DockPanel Margin="0,3">
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                            <ui:Button Content="Record" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponLaCommand}"/>
+                                                            <ui:Button Content="Auto" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponLaCommand}"/>
+                                                        </StackPanel>
+                                                        <TextBlock VerticalAlignment="Center" FontSize="12">
+                                                            <Run Text="Light Attack (LA): " FontWeight="SemiBold"/>
+                                                            <Run Text="{Binding DeviceConfig.ApexFluxWeaponLaStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                        </TextBlock>
+                                                    </DockPanel>
+
+                                                    <DockPanel Margin="0,3">
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                            <ui:Button Content="Record" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponHaCommand}"/>
+                                                            <ui:Button Content="Auto" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponHaCommand}"/>
+                                                        </StackPanel>
+                                                        <TextBlock VerticalAlignment="Center" FontSize="12">
+                                                            <Run Text="Heavy Attack (HA): " FontWeight="SemiBold"/>
+                                                            <Run Text="{Binding DeviceConfig.ApexFluxWeaponHaStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                        </TextBlock>
+                                                    </DockPanel>
+
+                                                    <DockPanel Margin="0,3">
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                            <ui:Button Content="Record" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponLcaCommand}"/>
+                                                            <ui:Button Content="None" Padding="8,2" Margin="4,0,0,0" ToolTip="This weapon has no Light Charged attack (disables Rattle on L2 hold)."
+                                                                       Command="{Binding DeviceConfig.SetApexFluxWeaponLcaNoneCommand}"/>
+                                                            <ui:Button Content="Auto" Padding="8,2" Margin="4,0,0,0" ToolTip="Revert Light Charged to automatic detection."
+                                                                       Command="{Binding DeviceConfig.SetApexFluxWeaponLcaAutoCommand}"/>
+                                                        </StackPanel>
+                                                        <TextBlock VerticalAlignment="Center" FontSize="12">
+                                                            <Run Text="Light Charged (LCA): " FontWeight="SemiBold"/>
+                                                            <Run Text="{Binding DeviceConfig.ApexFluxWeaponLcaStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                        </TextBlock>
+                                                    </DockPanel>
+
+                                                    <DockPanel Margin="0,3">
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                            <ui:Button Content="Record" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponHcaCommand}"/>
+                                                            <ui:Button Content="None" Padding="8,2" Margin="4,0,0,0" ToolTip="This weapon has no Heavy Charged attack (disables Rattle on R2 hold)."
+                                                                       Command="{Binding DeviceConfig.SetApexFluxWeaponHcaNoneCommand}"/>
+                                                            <ui:Button Content="Auto" Padding="8,2" Margin="4,0,0,0" ToolTip="Revert Heavy Charged to automatic detection."
+                                                                       Command="{Binding DeviceConfig.SetApexFluxWeaponHcaAutoCommand}"/>
+                                                        </StackPanel>
+                                                        <TextBlock VerticalAlignment="Center" FontSize="12">
+                                                            <Run Text="Heavy Charged (HCA): " FontWeight="SemiBold"/>
+                                                            <Run Text="{Binding DeviceConfig.ApexFluxWeaponHcaStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                        </TextBlock>
+                                                    </DockPanel>
+
+                                                    <DockPanel Margin="0,3">
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                            <ui:Button Content="Record" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponPlungeCommand}"/>
+                                                            <ui:Button Content="Auto" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponPlungeCommand}"/>
+                                                        </StackPanel>
+                                                        <TextBlock VerticalAlignment="Center" FontSize="12">
+                                                            <Run Text="Plunge / Heavy Impact: " FontWeight="SemiBold"/>
+                                                            <Run Text="{Binding DeviceConfig.ApexFluxWeaponPlungeStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                        </TextBlock>
+                                                    </DockPanel>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <controls:SettingRow Grow="True" MinHeight="38">
+                                                <TextBlock Text="Weapon Swap Button (Optional)" Style="{StaticResource DzSubLabel}"
+                                                           ToolTip="Optional 1-button or 2-button controller input (e.g. D-Pad Right or L1 + D-Pad Left) to switch calibrated weapon classes instantly in-game."/>
+                                                <TextBlock Text="{Binding DeviceConfig.ApexFluxWeaponSwapComboDisplay}"
+                                                           VerticalAlignment="Center" FontSize="12" Margin="0,0,8,0"/>
+                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxWeaponSwapCaptureButtonText}"
+                                                           Command="{Binding DeviceConfig.ToggleCaptureApexFluxWeaponSwapCommand}"
+                                                           Padding="10,4" Margin="0,0,6,0"/>
+                                                <ui:Button Content="Clear"
+                                                           Command="{Binding DeviceConfig.ClearApexFluxWeaponSwapCommand}"
+                                                           Padding="8,4"/>
+                                            </controls:SettingRow>
+                                        </StackPanel>
+                                    </Expander>
 
                                     <StackPanel Margin="0,4,0,6">
                                         <WrapPanel Margin="0,0,0,6">

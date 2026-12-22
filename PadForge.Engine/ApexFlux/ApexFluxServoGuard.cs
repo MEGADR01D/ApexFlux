@@ -63,6 +63,9 @@ namespace PadForge.Engine.ApexFlux
         /// <summary>Ramp speed for charged-attack Rattle strength.</summary>
         public ApexFluxChargeRampSpeed ChargeRampSpeed { get; init; } = ApexFluxChargeRampSpeed.Medium;
 
+        /// <summary>Optional per-game calibrated weapon trigger signatures.</summary>
+        public ApexFluxGameWeaponProfile WeaponProfile { get; init; }
+
         public float ClampedPullDeadzone => Math.Clamp(PullDeadzone, 0f, 0.35f);
         public float ClampedDeltaDeadband => Math.Clamp(DeltaDeadband, 0.03f, 0.15f);
         public float ClampedMaxRateHz => Math.Clamp(MaxRateHz, 25f, 50f);
@@ -118,6 +121,11 @@ namespace PadForge.Engine.ApexFlux
             public float ChargeElapsedMs;
             public float ChargeSilenceMs;
             public float PullStartFloor;
+            public float PullStartAirFloor;
+            public float PullEarlyPeakEnv;
+            public float PullEarlyPeakAir;
+            public float PullPostSwingMinEnv;
+            public float PullPostSwingMinAir;
             public float PullPeakImpact;
             public bool WasPulledLastTick;
             public long LastActivePullMs;
@@ -133,10 +141,21 @@ namespace PadForge.Engine.ApexFlux
             get { lock (_gate) return _weaponWeight.CurrentWeight; }
         }
 
+        public ApexFluxWeaponClass CurrentWeaponClass
+        {
+            get { lock (_gate) return _weaponWeight.CurrentWeaponClass; }
+        }
+
+        public void NotifyWeaponSwap()
+        {
+            lock (_gate) _weaponWeight.NotifyWeaponSwap();
+        }
+
         public ApexFluxServoGuard(ApexFluxServoGuardConfig config = null)
         {
             _config = config ?? new ApexFluxServoGuardConfig();
             _weaponWeight.SetCalibrationAnchors(_config.LightSubShareAnchor, _config.HeavySubShareAnchor);
+            _weaponWeight.SetWeaponProfile(_config.WeaponProfile);
         }
 
         public void UpdateConfig(ApexFluxServoGuardConfig config)
@@ -146,6 +165,7 @@ namespace PadForge.Engine.ApexFlux
             {
                 _config = config;
                 _weaponWeight.SetCalibrationAnchors(_config.LightSubShareAnchor, _config.HeavySubShareAnchor);
+                _weaponWeight.SetWeaponProfile(_config.WeaponProfile);
             }
         }
 
@@ -281,19 +301,57 @@ namespace PadForge.Engine.ApexFlux
 
             float liveImpact = Math.Clamp(MathF.Max(dsp.TriggerTensionTarget, dsp.TriggerRattleTarget), 0f, 1f);
 
+            var role = ApexFluxCombatTriggerModel.ResolveRole(
+                _config.TriggerScheme, side, _config.CustomLeftRole, _config.CustomRightRole);
+            ApexFluxChargedMoveSignature calibratedCharge = null;
+            if (_config.WeaponProfile != null && _config.WeaponProfile.HasAnyCalibratedWeapon
+                && (role == ApexFluxSingleTriggerRole.LightAttack || role == ApexFluxSingleTriggerRole.HeavyAttack))
+            {
+                var activeWeapon = _config.WeaponProfile.GetWeapon(_weaponWeight.CurrentWeaponClass);
+                calibratedCharge = role == ApexFluxSingleTriggerRole.LightAttack
+                    ? activeWeapon?.LightCharged
+                    : activeWeapon?.HeavyCharged;
+            }
+            bool chargeExplicitlyDisabled = calibratedCharge?.Mode == ApexFluxChargeMoveMode.None;
+            bool chargeIsCalibrated = calibratedCharge?.Mode == ApexFluxChargeMoveMode.Calibrated;
+
             // Track unbroken deep-hold charge state and fresh-pull contact impact.
             if (pulled)
             {
                 if (!ch.WasPulledLastTick)
                 {
-                    // New pull: freeze the pre-pull ambient SlowFloor so continuous charge-up audio
-                    // stays detectable even after the DSP's adaptive SlowFloor rises and closes GateGain.
+                    // New pull: freeze pre-pull ambient floors (blending optional calibrated ambient floor)
+                    // so continuous charge-up audio stays detectable even after SlowFloor adapts upward.
+                    float calBass = (_config.WeaponProfile?.HasAmbientBaseline == true)
+                        ? _config.WeaponProfile.AmbientBassFloor * 0.5f : 0f;
+                    float calAir = (_config.WeaponProfile?.HasAmbientBaseline == true)
+                        ? _config.WeaponProfile.AmbientAirFloor * 0.5f : 0f;
+
                     ch.PullPeakImpact = 0f;
-                    ch.PullStartFloor = MathF.Max(dsp.SlowFloor, 0.002f);
+                    ch.PullStartFloor = MathF.Max(MathF.Max(dsp.SlowFloor, calBass), 0.002f);
+                    ch.PullStartAirFloor = MathF.Max(MathF.Max(dsp.ChargeAirSlowFloor, calAir), 0.002f);
+                    ch.PullEarlyPeakEnv = 0f;
+                    ch.PullEarlyPeakAir = 0f;
+                    ch.PullPostSwingMinEnv = float.MaxValue;
+                    ch.PullPostSwingMinAir = float.MaxValue;
                 }
                 ch.WasPulledLastTick = true;
                 ch.ReleasedIdleMs = 0f;
                 ch.PullHoldMs += dtMs;
+
+                // Track macro envelope shape: initial swing peak (0..250 ms) vs. post-swing valley (>200 ms)
+                // so a pure decaying single-swing reverb tail (e.g. HW LA) can be distinguished from a
+                // rising/sustained charge hum or follow-up onset.
+                if (ch.PullHoldMs <= 250f)
+                {
+                    if (dsp.FastEnvelope > ch.PullEarlyPeakEnv) ch.PullEarlyPeakEnv = dsp.FastEnvelope;
+                    if (dsp.ChargeAirFastEnv > ch.PullEarlyPeakAir) ch.PullEarlyPeakAir = dsp.ChargeAirFastEnv;
+                }
+                else
+                {
+                    if (dsp.FastEnvelope < ch.PullPostSwingMinEnv) ch.PullPostSwingMinEnv = dsp.FastEnvelope;
+                    if (dsp.ChargeAirFastEnv < ch.PullPostSwingMinAir) ch.PullPostSwingMinAir = dsp.ChargeAirFastEnv;
+                }
 
                 // Capture fresh rising transients during this pull with a crisp 180 ms decay.
                 float decay = MathF.Exp(-dtMs / 180f);
@@ -301,23 +359,56 @@ namespace PadForge.Engine.ApexFlux
                 if (dsp.GateOpen && dsp.GateGain >= 0.25f && liveImpact > ch.PullPeakImpact)
                     ch.PullPeakImpact = liveImpact;
 
-                // Scale charge-arm hold window by continuous WeaponWeight (320 ms Light -> 420 ms Heavy)
-                // so a Heavy Weapon's longer L2 light-swing echo never falsely arms Rattle.
+                // Scale charge-arm hold window by continuous WeaponWeight (320 ms Light -> 420 ms Heavy).
                 float minChargeHoldMs = ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldLightWeaponMs
                     + (ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldHeavyWeaponMs
                        - ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldLightWeaponMs) * _weaponWeight.CurrentWeight;
 
-                if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold)
+                if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold && !chargeExplicitlyDisabled)
                 {
                     ch.DeepHoldMs += dtMs;
-                    float chargeAudioThreshold = MathF.Max(0.010f, ch.PullStartFloor * 1.35f);
+                    float bassChargeThreshold = MathF.Max(0.010f, ch.PullStartFloor * 1.35f);
+                    float airChargeThreshold = MathF.Max(0.014f, ch.PullStartAirFloor * 1.55f);
 
                     if (!ch.ChargeConfirmed && !ch.ChargeDoneThisPull)
                     {
-                        // Compare raw ungated FastEnvelope against the frozen pre-pull ambient floor
-                        // so sustained charge hums are detected even after dsp.GateGain closes.
-                        if (ch.DeepHoldMs >= minChargeHoldMs
-                            && dsp.FastEnvelope >= chargeAudioThreshold)
+                        bool bassActive = dsp.FastEnvelope >= bassChargeThreshold;
+                        bool airActive = dsp.ChargeAirFastEnv >= airChargeThreshold;
+
+                        // Macro single-peak decay rejection: if there was a loud single swing in 0..250 ms
+                        // and both bass and 380-2500 Hz air bands are simply fading down with no new rising
+                        // onset or sustained wind/charge hum, reject it as a non-charged reverb tail.
+                        bool hasNewBassOnset = ch.PullPostSwingMinEnv < float.MaxValue
+                            && dsp.FastEnvelope >= ch.PullPostSwingMinEnv * 1.35f
+                            && dsp.FastEnvelope >= bassChargeThreshold;
+                        bool hasNewAirOnset = ch.PullPostSwingMinAir < float.MaxValue
+                            && dsp.ChargeAirFastEnv >= ch.PullPostSwingMinAir * 1.35f
+                            && dsp.ChargeAirFastEnv >= airChargeThreshold;
+
+                        bool isPureBassDecayTail = ch.PullEarlyPeakEnv >= 0.045f
+                            && dsp.FastEnvelope < ch.PullEarlyPeakEnv * 0.72f
+                            && !hasNewBassOnset;
+                        bool isPureAirDecayTail = !airActive
+                            || (ch.PullEarlyPeakAir >= 0.055f
+                                && dsp.ChargeAirFastEnv < ch.PullEarlyPeakAir * 0.72f
+                                && !hasNewAirOnset);
+
+                        bool sustainedChargeAudio;
+                        if (chargeIsCalibrated)
+                        {
+                            float calBassThresh = MathF.Max(0.008f, MathF.Min(bassChargeThreshold, calibratedCharge.ChargeSustainedEnv * 0.45f));
+                            float calAirThresh = MathF.Max(0.010f, MathF.Min(airChargeThreshold, calibratedCharge.ChargeSustainedAirEnv * 0.45f));
+                            sustainedChargeAudio = calibratedCharge.UsesAirBand
+                                ? (dsp.ChargeAirFastEnv >= calAirThresh || dsp.FastEnvelope >= calBassThresh)
+                                : (dsp.FastEnvelope >= calBassThresh || (airActive && !isPureAirDecayTail));
+                        }
+                        else
+                        {
+                            sustainedChargeAudio = (bassActive && !isPureBassDecayTail)
+                                || (airActive && !isPureAirDecayTail);
+                        }
+
+                        if (ch.DeepHoldMs >= minChargeHoldMs && sustainedChargeAudio)
                         {
                             ch.ChargeAudioAccumMs += dtMs;
                             if (ch.ChargeAudioAccumMs >= ApexFluxCombatTriggerModel.ChargeAudioRequiredAccumMs)
@@ -336,27 +427,45 @@ namespace PadForge.Engine.ApexFlux
                     else if (ch.ChargeConfirmed && !ch.ChargeDoneThisPull)
                     {
                         ch.ChargeElapsedMs += dtMs;
-                        float execThreshold = MathF.Max(0.045f, ch.PullStartFloor * 3.5f);
-                        if (ch.ChargeElapsedMs >= ApexFluxCombatTriggerModel.ChargeExecPeakMinElapsedMs
-                            && (liveImpact >= ApexFluxCombatTriggerModel.ChargeExecPeakImpactThreshold
-                                || (dsp.GateOpen && dsp.FastEnvelope >= execThreshold)))
+
+                        // Case 2 calibrated as HoldToRelease: never cut off early on mid-charge
+                        // stage-up thuds; sustain smoothly until release (or 8 s servo safety cap).
+                        bool isCalibratedHoldToRelease = chargeIsCalibrated
+                            && calibratedCharge.ReleaseType == ApexFluxChargeReleaseType.HoldToRelease;
+
+                        if (!isCalibratedHoldToRelease)
                         {
-                            ch.ChargeExecutionPeakSeen = true;
+                            float execThreshold = chargeIsCalibrated && calibratedCharge.ExecutionPeakEnv > 0.03f
+                                ? MathF.Max(0.025f, MathF.Min(calibratedCharge.ExecutionPeakEnv * 0.65f, ch.PullStartFloor * 2.2f))
+                                : MathF.Max(0.028f, ch.PullStartFloor * 2.2f);
+
+                            if (ch.ChargeElapsedMs >= ApexFluxCombatTriggerModel.ChargeExecPeakMinElapsedMs
+                                && (liveImpact >= ApexFluxCombatTriggerModel.ChargeExecPeakImpactThreshold
+                                    || (dsp.GateOpen && dsp.FastEnvelope >= execThreshold)))
+                            {
+                                ch.ChargeExecutionPeakSeen = true;
+                            }
+
+                            if (ch.ChargeExecutionPeakSeen)
+                            {
+                                float quietThreshold = MathF.Max(0.012f, ch.PullStartFloor * 1.25f);
+                                bool airQuiet = !chargeIsCalibrated || !calibratedCharge.UsesAirBand
+                                    || dsp.ChargeAirFastEnv < MathF.Max(0.014f, ch.PullStartAirFloor * 1.30f);
+                                if (dsp.FastEnvelope < quietThreshold
+                                    && liveImpact < ApexFluxCombatTriggerModel.ChargePostExecQuietImpact
+                                    && airQuiet)
+                                {
+                                    ch.ChargeSilenceMs += dtMs;
+                                }
+                                else
+                                {
+                                    ch.ChargeSilenceMs = MathF.Max(0f, ch.ChargeSilenceMs - dtMs * 2f);
+                                }
+                            }
                         }
 
-                        // Case 1 (auto-executed charge finished): after an execution peak, cut cleanly
-                        // to Off once FastEnvelope returns near PullStartFloor for 350 ms.
-                        // Case 2 (hold-to-release quiet/windy late stage): sustains smoothly up to 6 s cap.
-                        if (ch.ChargeExecutionPeakSeen)
-                        {
-                            float quietThreshold = MathF.Max(0.012f, ch.PullStartFloor * 1.25f);
-                            if (dsp.FastEnvelope < quietThreshold && liveImpact < ApexFluxCombatTriggerModel.ChargePostExecQuietImpact)
-                                ch.ChargeSilenceMs += dtMs;
-                            else
-                                ch.ChargeSilenceMs = MathF.Max(0f, ch.ChargeSilenceMs - dtMs * 2f);
-                        }
-
-                        bool doneAfterExec = ch.ChargeExecutionPeakSeen
+                        bool doneAfterExec = !isCalibratedHoldToRelease
+                            && ch.ChargeExecutionPeakSeen
                             && ch.ChargeSilenceMs >= ApexFluxCombatTriggerModel.ChargePostExecSilenceMs;
                         bool doneMaxCap = ch.ChargeElapsedMs >= ApexFluxCombatTriggerModel.ChargeMaxDurationMs;
 
@@ -369,8 +478,7 @@ namespace PadForge.Engine.ApexFlux
                 }
                 else
                 {
-                    // Lifting below 45% breaks deep hold immediately -> prevents rapid combo
-                    // spamming (90% -> 20% -> 90%) from ever accumulating DeepHoldMs or mini-rattling!
+                    // Lifting below 45% (or explicit Mode == None) breaks deep hold immediately.
                     ClearChargeState(ch);
                 }
             }
@@ -435,9 +543,6 @@ namespace PadForge.Engine.ApexFlux
             }
             else
             {
-                var role = ApexFluxCombatTriggerModel.ResolveRole(
-                    _config.TriggerScheme, side, _config.CustomLeftRole, _config.CustomRightRole);
-
                 active = ApexFluxCombatTriggerModel.ComputeCombatCommand(
                     side: side,
                     engineMode: _config.EngineMode,
