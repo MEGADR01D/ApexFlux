@@ -75,10 +75,6 @@ namespace PadForge.Common.Input.ApexFlux
         private static bool s_loadoutFav1PadWasDown;
         private static bool s_loadoutFav2PadWasDown;
         private static bool s_loadoutFav3PadWasDown;
-        private static ApexFluxHotkey? s_saveTempWeaponHotkey;
-        private static string[] s_saveTempWeaponPadTokens = Array.Empty<string>();
-        private static bool s_saveTempWeaponPadWasDown;
-        private static bool s_saveTempWeaponWasDown;
         private static readonly ApexFluxControllerComboCapturer s_loadoutPadCapturer = new();
         private static bool s_hotkeyWasDown;
         private static bool s_weaponHotkeyWasDown;
@@ -113,7 +109,6 @@ namespace PadForge.Common.Input.ApexFlux
         public static bool IsCapturingLoadoutFav1Hotkey => s_capturingHotkeyTarget == 5;
         public static bool IsCapturingLoadoutFav2Hotkey => s_capturingHotkeyTarget == 6;
         public static bool IsCapturingLoadoutFav3Hotkey => s_capturingHotkeyTarget == 7;
-        public static bool IsCapturingSaveTempWeaponHotkey => s_capturingHotkeyTarget == 8;
         public static string LastWeaponCalWarning => s_weaponCalibrator.LastWarning;
 
         public static string StatusSummary => s_calibrator.ComputeRecommendation().Summary;
@@ -165,7 +160,6 @@ namespace PadForge.Common.Input.ApexFlux
             else if (slot == 1) { s_loadoutFav1Hotkey = parsed; s_loadoutFav1PadTokens = padTokens; }
             else if (slot == 2) { s_loadoutFav2Hotkey = parsed; s_loadoutFav2PadTokens = padTokens; }
             else if (slot == 3) { s_loadoutFav3Hotkey = parsed; s_loadoutFav3PadTokens = padTokens; }
-            else if (slot == 4) { s_saveTempWeaponHotkey = parsed; s_saveTempWeaponPadTokens = padTokens; }
             NotifyWeaponChanged();
         }
 
@@ -183,8 +177,8 @@ namespace PadForge.Common.Input.ApexFlux
                 s_capturingHotkeyTarget = target;
                 // Clear stale GetAsyncKeyState low bits before listening so old keypresses don't fire immediately.
                 foreach (int vk in s_recordableVks) _ = GetAsyncKeyState(vk);
-                // For Loadout + Save Temp shortcuts (targets 4..8), ALSO listen for direct controller buttons / back paddles!
-                if (target >= 4 && target <= 8) s_loadoutPadCapturer.BeginCapture();
+                // For Loadout shortcuts (targets 4..7), ALSO listen for direct controller buttons / back paddles!
+                if (target >= 4 && target <= 7) s_loadoutPadCapturer.BeginCapture();
                 else s_loadoutPadCapturer.Cancel();
             }
             NotifyWeaponChanged();
@@ -196,7 +190,7 @@ namespace PadForge.Common.Input.ApexFlux
         /// </summary>
         public static bool ProcessControllerInputForLoadoutShortcuts(PadForge.Engine.CustomInputState state, bool inMenu)
         {
-            if (s_capturingHotkeyTarget >= 4 && s_capturingHotkeyTarget <= 8 && s_loadoutPadCapturer.IsCapturing)
+            if (s_capturingHotkeyTarget >= 4 && s_capturingHotkeyTarget <= 7 && s_loadoutPadCapturer.IsCapturing)
             {
                 if (s_loadoutPadCapturer.TryFeed(state, out string padCombo) && !string.IsNullOrWhiteSpace(padCombo))
                 {
@@ -213,7 +207,6 @@ namespace PadForge.Common.Input.ApexFlux
                             else if (target == 5) cfg.ApexFluxLoadoutFav1Hotkey = formatted;
                             else if (target == 6) cfg.ApexFluxLoadoutFav2Hotkey = formatted;
                             else if (target == 7) cfg.ApexFluxLoadoutFav3Hotkey = formatted;
-                            else if (target == 8) cfg.ApexFluxSaveTempWeaponHotkey = formatted;
                         }
                         if (app != null && !app.Dispatcher.CheckAccess()) app.Dispatcher.BeginInvoke(Apply);
                         else Apply();
@@ -245,16 +238,6 @@ namespace PadForge.Common.Input.ApexFlux
             CheckPad(s_loadoutFav1PadTokens, ref s_loadoutFav1PadWasDown, 1);
             CheckPad(s_loadoutFav2PadTokens, ref s_loadoutFav2PadWasDown, 2);
             CheckPad(s_loadoutFav3PadTokens, ref s_loadoutFav3PadWasDown, 3);
-            if (s_saveTempWeaponPadTokens != null && s_saveTempWeaponPadTokens.Length > 0)
-            {
-                bool down = ApexFluxControllerCombo.IsComboPressed(state, s_saveTempWeaponPadTokens);
-                if (down && !s_saveTempWeaponPadWasDown)
-                {
-                    s_saveTempWeaponPadWasDown = true;
-                    SaveActiveTempWeaponFromShortcut();
-                }
-                else if (!down) s_saveTempWeaponPadWasDown = false;
-            }
             return false;
         }
 
@@ -449,75 +432,9 @@ namespace PadForge.Common.Input.ApexFlux
             }
         }
 
-        public static void NotifySessionTempWeaponDetected(ApexFluxTempWeaponEntry tempWeapon)
-        {
-            if (tempWeapon == null) return;
-            s_liveWeaponClass = tempWeapon.Category;
-            s_liveWeaponName = tempWeapon.DisplayName;
-            NotifyWeaponChanged();
-
-            if (s_activeConfig?.ApexFluxOverlayWeaponSwapEnabled == true && !IsAnyRecording)
-            {
-                ShowTransientToast(
-                    tempWeapon.DisplayName,
-                    "Session Temp Weapon Detected",
-                    ApexFluxGameWeaponProfile.FindBuiltInTemplate(null, tempWeapon.Category).Id,
-                    tempWeapon.Category,
-                    null);
-            }
-        }
-
-        public static bool SaveTempWeaponToLibrary(ApexFluxTempWeaponEntry tempWeapon)
-        {
-            if (tempWeapon == null || s_activeConfig == null) return false;
-            string presetId = s_activeConfig.ApexFluxSelectedPresetId ?? "genre:balanced";
-            var profile = ApexFluxWeaponProfileStore.Default.GetOrCreate(presetId);
-
-            var saved = new ApexFluxNamedWeaponProfile
-            {
-                Id = "w:" + Guid.NewGuid().ToString("N")[..8],
-                Name = tempWeapon.DisplayName,
-                Category = tempWeapon.Category,
-                IsBuiltInBase = false,
-                BuiltInIconKey = ApexFluxGameWeaponProfile.FindBuiltInTemplate(null, tempWeapon.Category).Id,
-                Data = tempWeapon.Data?.Clone() ?? new ApexFluxWeaponClassProfile(),
-            };
-            profile.NamedWeapons.Add(saved);
-            ApexFluxWeaponProfileStore.Default.Save(profile);
-            ApexFluxRuntime.DiscardSessionTempWeapon(tempWeapon.Id);
-
-            if (!IsAnyRecording)
-            {
-                ShowTransientToast(
-                    $"Saved: {saved.Name}",
-                    "Added to Weapon Library",
-                    saved.BuiltInIconKey,
-                    saved.Category,
-                    null);
-            }
-            ApexFluxRuntime.TriggerWeaponStepPulse(Environment.TickCount64);
-            NotifyWeaponChanged();
-            return true;
-        }
-
-        public static void SaveActiveTempWeaponFromShortcut()
-        {
-            var activeTemp = ApexFluxRuntime.GetActiveSessionTempWeapon();
-            if (activeTemp == null)
-            {
-                if (!IsAnyRecording)
-                {
-                    ShowTransientToast("No Active Temp Weapon", "Swap weapons mid-game to detect one", "base-lw", ApexFluxWeaponClass.Light, null);
-                }
-                return;
-            }
-            SaveTempWeaponToLibrary(activeTemp);
-        }
-
         private static void TriggerLoadoutSwitch(int favSlotOrZeroToCycle)
         {
             if (s_activeConfig == null) return;
-            ApexFluxRuntime.ClearSessionSlotOverridesOnLoadoutSwitch();
             string presetId = s_activeConfig.ApexFluxSelectedPresetId ?? "genre:balanced";
             var profile = ApexFluxWeaponProfileStore.Default.GetOrCreate(presetId);
             if (profile.Loadouts.Count == 0) return;
@@ -629,7 +546,6 @@ namespace PadForge.Common.Input.ApexFlux
                 SetLoadoutHotkey(1, config.ApexFluxLoadoutFav1Hotkey);
                 SetLoadoutHotkey(2, config.ApexFluxLoadoutFav2Hotkey);
                 SetLoadoutHotkey(3, config.ApexFluxLoadoutFav3Hotkey);
-                SetLoadoutHotkey(4, config.ApexFluxSaveTempWeaponHotkey);
             }
             var app = Application.Current;
             if (app == null) return;
@@ -792,7 +708,6 @@ namespace PadForge.Common.Input.ApexFlux
                             else if (target == 5) cfg.ApexFluxLoadoutFav1Hotkey = formatted;
                             else if (target == 6) cfg.ApexFluxLoadoutFav2Hotkey = formatted;
                             else if (target == 7) cfg.ApexFluxLoadoutFav3Hotkey = formatted;
-                            else if (target == 8) cfg.ApexFluxSaveTempWeaponHotkey = formatted;
                         }
                         NotifyWeaponChanged();
                         return;
@@ -879,13 +794,6 @@ namespace PadForge.Common.Input.ApexFlux
                     bool d = CanFireKey(in lhk, gameFocused) && IsHotkeyDown(in lhk, includeTransitionBit: false);
                     if (d && !s_loadoutFav3WasDown) { s_loadoutFav3WasDown = true; TriggerLoadoutSwitch(3); return; }
                     if (!d) s_loadoutFav3WasDown = false;
-                }
-                if (s_saveTempWeaponHotkey.HasValue)
-                {
-                    var lhk = s_saveTempWeaponHotkey.Value;
-                    bool d = CanFireKey(in lhk, gameFocused) && IsHotkeyDown(in lhk, includeTransitionBit: false);
-                    if (d && !s_saveTempWeaponWasDown) { s_saveTempWeaponWasDown = true; SaveActiveTempWeaponFromShortcut(); return; }
-                    if (!d) s_saveTempWeaponWasDown = false;
                 }
             }
 

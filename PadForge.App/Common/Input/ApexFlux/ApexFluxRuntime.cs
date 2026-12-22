@@ -328,11 +328,6 @@ namespace PadForge.Common.Input.ApexFlux
                 ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
                     rt.CachedWeaponProfile, curClass, "Verified by Audio");
             }
-
-            if (rt.Guard.TryConsumePromotedTempWeapon(out var promotedTemp))
-            {
-                ApexFluxCalibrationService.NotifySessionTempWeaponDetected(promotedTemp);
-            }
         }
 
         internal static bool IsAnyGameForegroundActive
@@ -346,42 +341,6 @@ namespace PadForge.Common.Input.ApexFlux
                 }
                 return false;
             }
-        }
-
-        internal static System.Collections.Generic.List<ApexFluxTempWeaponEntry> GetSessionTempWeapons()
-        {
-            var result = new System.Collections.Generic.List<ApexFluxTempWeaponEntry>();
-            foreach (var rt in s_devices.Values)
-                result.AddRange(rt.Guard.GetSessionTempWeapons());
-            return result;
-        }
-
-        internal static ApexFluxTempWeaponEntry GetActiveSessionTempWeapon()
-        {
-            foreach (var rt in s_devices.Values)
-            {
-                var t = rt.Guard.GetActiveSessionTempWeapon();
-                if (t != null) return t;
-            }
-            return null;
-        }
-
-        internal static void DiscardSessionTempWeapon(string tempId)
-        {
-            foreach (var rt in s_devices.Values)
-                rt.Guard.DiscardSessionTempWeapon(tempId);
-        }
-
-        internal static void ClearSessionTempWeapons()
-        {
-            foreach (var rt in s_devices.Values)
-                rt.Guard.ClearSessionTempWeapons();
-        }
-
-        internal static void ClearSessionSlotOverridesOnLoadoutSwitch()
-        {
-            foreach (var rt in s_devices.Values)
-                rt.Guard.ClearSessionSlotOverrides();
         }
 
         /// <summary>

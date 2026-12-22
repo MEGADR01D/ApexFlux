@@ -134,8 +134,6 @@ namespace PadForge.Engine.ApexFlux
         private readonly TriggerChannel _left = new();
         private readonly TriggerChannel _right = new();
         private readonly ApexFluxWeaponWeightEstimator _weaponWeight = new();
-        private readonly ApexFluxSessionLoadoutTracker _sessionLoadout = new();
-        private ApexFluxTempWeaponEntry _pendingPromotedTemp;
         private long _lastEvalMs;
 
         public float EstimatedWeaponWeight
@@ -146,30 +144,6 @@ namespace PadForge.Engine.ApexFlux
         public ApexFluxWeaponClass CurrentWeaponClass
         {
             get { lock (_gate) return _weaponWeight.CurrentWeaponClass; }
-        }
-
-        public System.Collections.Generic.IReadOnlyList<ApexFluxTempWeaponEntry> GetSessionTempWeapons()
-            => _sessionLoadout.GetAllTempWeapons();
-
-        public ApexFluxTempWeaponEntry GetActiveSessionTempWeapon()
-        {
-            lock (_gate) return _sessionLoadout.GetActiveTempWeapon(_weaponWeight.CurrentWeaponClass);
-        }
-
-        public bool DiscardSessionTempWeapon(string tempId) => _sessionLoadout.DiscardTempWeapon(tempId);
-
-        public void ClearSessionTempWeapons() => _sessionLoadout.ClearAll();
-
-        public void ClearSessionSlotOverrides() => _sessionLoadout.ClearSlotOverridesOnly();
-
-        public bool TryConsumePromotedTempWeapon(out ApexFluxTempWeaponEntry promoted)
-        {
-            lock (_gate)
-            {
-                promoted = _pendingPromotedTemp;
-                _pendingPromotedTemp = null;
-                return promoted != null;
-            }
         }
 
         public void NotifyWeaponSwap()
@@ -321,25 +295,6 @@ namespace PadForge.Engine.ApexFlux
                     && ((_left.LastActivePullMs > 0 && nowMs - _left.LastActivePullMs <= 350)
                         || (_right.LastActivePullMs > 0 && nowMs - _right.LastActivePullMs <= 350));
                 _weaponWeight.ObserveTransient(in dsp, recentAttackPull);
-                if (recentAttackPull && _config.WeaponProfile != null)
-                {
-                    var activeSide = _left.LastActivePullMs >= _right.LastActivePullMs
-                        ? FlydigiTriggerSide.Left
-                        : FlydigiTriggerSide.Right;
-                    var activeRole = ApexFluxCombatTriggerModel.ResolveRole(
-                        _config.TriggerScheme, activeSide, _config.CustomLeftRole, _config.CustomRightRole);
-                    bool isLightAttack = activeRole != ApexFluxSingleTriggerRole.HeavyAttack;
-                    if (_sessionLoadout.ObserveSwing(
-                        _config.WeaponProfile,
-                        _weaponWeight.CurrentWeaponClass,
-                        _config.TriggerScheme,
-                        in dsp,
-                        isLightAttack,
-                        out var promoted))
-                    {
-                        _pendingPromotedTemp = promoted;
-                    }
-                }
 
                 // 2. Per-trigger controller-state gating, duty guard, deadband & token bucket.
                 var emitLeft = EvaluateTriggerLocked(_left, FlydigiTriggerSide.Left, in dsp, leftTriggerPos, dtMs, nowMs);
@@ -372,8 +327,7 @@ namespace PadForge.Engine.ApexFlux
             if (_config.WeaponProfile != null && _config.WeaponProfile.HasAnyCalibratedWeapon
                 && (role == ApexFluxSingleTriggerRole.LightAttack || role == ApexFluxSingleTriggerRole.HeavyAttack))
             {
-                var activeWeapon = _sessionLoadout.GetActiveOverride(_weaponWeight.CurrentWeaponClass)?.Data
-                    ?? _config.WeaponProfile.GetWeapon(_weaponWeight.CurrentWeaponClass);
+                var activeWeapon = _config.WeaponProfile.GetWeapon(_weaponWeight.CurrentWeaponClass);
                 calibratedCharge = role == ApexFluxSingleTriggerRole.LightAttack
                     ? activeWeapon?.LightCharged
                     : activeWeapon?.HeavyCharged;
@@ -429,9 +383,13 @@ namespace PadForge.Engine.ApexFlux
                     ch.PullPeakImpact = liveImpact;
 
                 // Scale charge-arm hold window by continuous WeaponWeight (320 ms Light -> 420 ms Heavy).
+                // For calibrated Hold-to-Release CAs, require a minimum 520 ms deep hold before arming
+                // so a slightly lingered regular HA/LA tap never accidentally triggers Rattle.
                 float minChargeHoldMs = ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldLightWeaponMs
                     + (ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldHeavyWeaponMs
                        - ApexFluxCombatTriggerModel.ChargeAudioConfirmMinHoldLightWeaponMs) * _weaponWeight.CurrentWeight;
+                if (chargeIsCalibrated && calibratedCharge.ReleaseType == ApexFluxChargeReleaseType.HoldToRelease)
+                    minChargeHoldMs = MathF.Max(minChargeHoldMs, 520f);
 
                 if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold && !chargeExplicitlyDisabled)
                 {
@@ -552,14 +510,6 @@ namespace PadForge.Engine.ApexFlux
 
                         if (doneAfterExec || doneCalibratedAutoExecDur || doneMaxCap)
                         {
-                            if (doneAfterExec)
-                            {
-                                _sessionLoadout.ObserveChargeHoldOutcome(
-                                    _weaponWeight.CurrentWeaponClass,
-                                    isLightCharge: role == ApexFluxSingleTriggerRole.LightAttack,
-                                    decayedBeforeRelease: true,
-                                    hadPostReleaseBurst: false);
-                            }
                             ch.ChargeConfirmed = false;
                             ch.ChargeDoneThisPull = true;
                         }

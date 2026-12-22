@@ -8594,60 +8594,8 @@
                                                                 <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav3ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav3HotkeyCommand}" Padding="8,3" Margin="4,0"/>
                                                                 <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav3HotkeyCommand}" Padding="8,3"/>
                                                             </controls:SettingRow>
-                                                            <controls:SettingRow Grow="True" MinHeight="34">
-                                                                <TextBlock Text="Save Temp Weapon" Style="{StaticResource DzSubLabel}" ToolTip="Saves the currently active auto-detected Session Temp Weapon directly to your Weapon Library without leaving the game."/>
-                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxSaveTempWeaponHotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
-                                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordSaveTempWeaponButtonText}" Command="{Binding DeviceConfig.RecordApexFluxSaveTempWeaponHotkeyCommand}" Padding="8,3" Margin="4,0"/>
-                                                                <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxSaveTempWeaponHotkeyCommand}" Padding="8,3"/>
-                                                            </controls:SettingRow>
                                                         </StackPanel>
                                                     </Expander>
-
-                                                    <!-- Session Temp Weapons (RAM-only auto-detected mid-game gear swaps; auto-clears on exit) -->
-                                                    <Border Background="#1A000000" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                                            BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,6,0,2">
-                                                        <StackPanel>
-                                                            <DockPanel LastChildFill="False" Margin="0,0,0,4">
-                                                                <TextBlock Text="Session Temp Weapons (Unsaved — clears on exit)" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" DockPanel.Dock="Left"/>
-                                                                <ui:Button Content="Clear All" Command="{Binding DeviceConfig.ClearAllSessionTempWeaponsCommand}"
-                                                                           Visibility="{Binding DeviceConfig.HasApexFluxSessionTempWeapons, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                                           Padding="8,2" FontSize="11" DockPanel.Dock="Right"/>
-                                                            </DockPanel>
-                                                            <TextBlock Text="None detected yet — equip an out-of-loadout weapon in-game (3–4 swings) to detect &amp; refine automatically."
-                                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" TextWrapping="Wrap">
-                                                                <TextBlock.Style>
-                                                                    <Style TargetType="TextBlock">
-                                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                                        <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding DeviceConfig.HasApexFluxSessionTempWeapons}" Value="True">
-                                                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                                            </DataTrigger>
-                                                                        </Style.Triggers>
-                                                                    </Style>
-                                                                </TextBlock.Style>
-                                                            </TextBlock>
-                                                            <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxSessionTempWeapons}">
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate>
-                                                                        <DockPanel Margin="0,2,0,2" LastChildFill="True">
-                                                                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                                                                                <ui:Button Content="Save"
-                                                                                           Command="{Binding DataContext.DeviceConfig.SaveSessionTempWeaponCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                                           CommandParameter="{Binding}"
-                                                                                           ToolTip="Promote this silently refined temp weapon into your saved Weapon Library."
-                                                                                           Padding="8,2" FontSize="11" Margin="6,0,4,0"/>
-                                                                                <ui:Button Content="Discard"
-                                                                                           Command="{Binding DataContext.DeviceConfig.DiscardSessionTempWeaponCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                                           CommandParameter="{Binding}"
-                                                                                           Padding="8,2" FontSize="11"/>
-                                                                            </StackPanel>
-                                                                            <TextBlock Text="{Binding DisplayName}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                                        </DockPanel>
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                        </StackPanel>
-                                                    </Border>
 
                                                     <Expander Header="Overlay &amp; Toast Settings (Opacity, Fade, Per-Action Toggles)" IsExpanded="False" Margin="0,4,0,0">
                                                         <StackPanel Margin="4,6,4,2">
