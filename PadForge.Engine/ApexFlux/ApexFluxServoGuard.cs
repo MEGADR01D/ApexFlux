@@ -120,6 +120,7 @@ namespace PadForge.Engine.ApexFlux
             public bool ChargeDoneThisPull;
             public float ChargeElapsedMs;
             public float ChargeSilenceMs;
+            public float ChargePeakPullNorm;
             public float PullStartFloor;
             public float PullStartAirFloor;
             public float PullEarlyPeakEnv;
@@ -129,6 +130,7 @@ namespace PadForge.Engine.ApexFlux
             public float PullPeakImpact;
             public bool WasPulledLastTick;
             public long LastActivePullMs;
+            public long LastChargeReleaseMs;
         }
 
         private readonly TriggerChannel _left = new();
@@ -223,6 +225,7 @@ namespace PadForge.Engine.ApexFlux
             ch.ChargeDoneThisPull = false;
             ch.ChargeElapsedMs = 0f;
             ch.ChargeSilenceMs = 0f;
+            ch.ChargePeakPullNorm = 0f;
         }
 
         private static void ResetChannel(TriggerChannel ch)
@@ -240,6 +243,7 @@ namespace PadForge.Engine.ApexFlux
             ch.PullPeakImpact = 0f;
             ch.WasPulledLastTick = false;
             ch.LastActivePullMs = 0;
+            ch.LastChargeReleaseMs = 0;
             ClearChargeState(ch);
         }
 
@@ -290,7 +294,9 @@ namespace PadForge.Engine.ApexFlux
                 if (leftTriggerPos / 255f >= dz) _left.LastActivePullMs = nowMs;
                 if (rightTriggerPos / 255f >= dz) _right.LastActivePullMs = nowMs;
                 bool anyChargingOrDeepHeld = _left.ChargeConfirmed || _right.ChargeConfirmed
-                    || _left.DeepHoldMs >= 140f || _right.DeepHoldMs >= 140f;
+                    || _left.DeepHoldMs >= 140f || _right.DeepHoldMs >= 140f
+                    || (_left.LastChargeReleaseMs > 0 && nowMs - _left.LastChargeReleaseMs <= 900)
+                    || (_right.LastChargeReleaseMs > 0 && nowMs - _right.LastChargeReleaseMs <= 900);
                 bool recentAttackPull = !anyChargingOrDeepHeld
                     && ((_left.LastActivePullMs > 0 && nowMs - _left.LastActivePullMs <= 350)
                         || (_right.LastActivePullMs > 0 && nowMs - _right.LastActivePullMs <= 350));
@@ -393,7 +399,26 @@ namespace PadForge.Engine.ApexFlux
 
                 if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold && !chargeExplicitlyDisabled)
                 {
-                    ch.DeepHoldMs += dtMs;
+                    if (pullNorm > ch.ChargePeakPullNorm)
+                        ch.ChargePeakPullNorm = pullNorm;
+
+                    // Partial lift-off release detector: if the user pulled deep (>= 70%) and then lifted
+                    // their finger back by >= 30% (e.g. 95% -> < 65% so the game executes a regular HA or
+                    // releases a Hold-Rel CA while finger still rests above 45%), stop Rattle immediately!
+                    bool partialRelease = ch.ChargePeakPullNorm >= 0.70f
+                        && pullNorm < ch.ChargePeakPullNorm - 0.30f;
+                    if (partialRelease)
+                    {
+                        if (ch.ChargeConfirmed || ch.DeepHoldMs >= 140f)
+                            ch.LastChargeReleaseMs = nowMs;
+                        ch.ChargeConfirmed = false;
+                        ch.ChargeDoneThisPull = true;
+                        ch.ChargeAudioAccumMs = 0f;
+                    }
+                    else
+                    {
+                        ch.DeepHoldMs += dtMs;
+                    }
                     float bassChargeThreshold = MathF.Max(0.010f, ch.PullStartFloor * 1.35f);
                     float airChargeThreshold = MathF.Max(0.014f, ch.PullStartAirFloor * 1.55f);
 
@@ -518,11 +543,15 @@ namespace PadForge.Engine.ApexFlux
                 else
                 {
                     // Lifting below 45% (or explicit Mode == None) breaks deep hold immediately.
+                    if (ch.ChargeConfirmed || ch.DeepHoldMs >= 140f)
+                        ch.LastChargeReleaseMs = nowMs;
                     ClearChargeState(ch);
                 }
             }
             else
             {
+                if (ch.ChargeConfirmed || ch.DeepHoldMs >= 140f)
+                    ch.LastChargeReleaseMs = nowMs;
                 ch.WasPulledLastTick = false;
                 ch.PullHoldMs = 0f;
                 ch.PullPeakImpact = 0f;
