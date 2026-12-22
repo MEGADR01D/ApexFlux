@@ -44,7 +44,7 @@ It does not hook game memory, inject DLLs, or write to the controller's onboard 
 3. **HidHide:** Add `PadForge.exe` to HidHide's Applications list and keep `Inverse application cloak` **unchecked**. Start PadForge (`Forging`) before launching a game so the physical controller is hidden cleanly. Leave `Keep HidHide cloaks between launches` off if you want Space Station to see the controller again as soon as you close PadForge.
 4. **SignalRGB:** You can keep SignalRGB running for your dock and desk gear, just disable the virtual `Sony DualSense Controller` inside SignalRGB so it does not overwrite PadForge's lighting.
 5. **Polling rate:** If the initial benchmark picked a lower rate, set `1000 Hz` directly under `Settings -> Polling Rate`.
-6. **Start at login:** Uses a Task Scheduler XML task with working directory, 3-second logon delay, no battery block, and `HighestAvailable` elevation (no UAC prompt).
+6. **Start at login:** Uses a Task Scheduler XML task with working directory, normal priority, no battery block, `HighestAvailable` elevation (no UAC prompt), and tray icon recovery after sign-in or Explorer restarts.
 
 ## Building from source
 

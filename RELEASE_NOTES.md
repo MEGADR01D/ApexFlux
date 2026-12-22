@@ -1,6 +1,6 @@
 # ApexFlux Release Notes
 
-Built on top of upstream PadForge v6.1.2 for the Flydigi Apex 5 (`37D7:2501`, vendor HID `0xFFA0`), with zero game hooks, zero DLL injection, and RAM-only writes.
+Built on top of upstream PadForge v6.1.4 for the Flydigi Apex 5 (`37D7:2501`, vendor HID `0xFFA0`), with zero game hooks, zero DLL injection, and RAM-only writes.
 
 ## What's new in this release
 
@@ -26,3 +26,7 @@ Built on top of upstream PadForge v6.1.2 for the Flydigi Apex 5 (`37D7:2501`, ve
 - Fixed cold-start overlay binding, rapid toast fade-out cancellation, and topmost Z-order persistence across repeated Alt-Tabs in games (`SetWindowPos` `HWND_TOPMOST | SWP_NOACTIVATE`).
 - Gated unmodified single-key loadout shortcuts to active game focus so typing while Alt-Tabbed never switches loadouts in the background (while modifier combos, `F13-F24`, and controller button binds remain global).
 - Raised `ScreenCaptureWorker`'s post-mode-change DXGI settle delay to 1600 ms (`WaitRetryMaxMs = 2000`) so HDR capture apps like HyperHDR cleanly re-acquire Desktop Duplication after exclusive-fullscreen Alt-Tabs without `DXGI_ERROR_NOT_CURRENTLY_AVAILABLE`.
+
+### Upstream PadForge v6.1.3 - v6.1.4 fixes included
+- **Start at Login & tray recovery (v6.1.4):** Runs Start at Login tasks on battery power without 72-hour stops, sets normal process priority and the exe's working directory, and lets Windows `TaskbarCreated` notifications through UIPI so the tray icon reappears automatically after sign-in or Explorer restarts.
+- **Deadlock fixes (v6.1.3):** Fixed UI/thread hangs when resetting or modifying the lightbar palette during Color Cycle or Input Reactive lighting, and when loading saved MIDI mappings while a controller reconnects under a new ID.

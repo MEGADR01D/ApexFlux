@@ -25,7 +25,7 @@ namespace PadForge.Engine.ApexFlux
     public sealed class ApexFluxGenreLookupService
     {
         private static readonly JsonSerializerOptions s_jsonOptions = new() { WriteIndented = true };
-        private static readonly HttpClient s_http = CreateHttpClient();
+        private static readonly Lazy<HttpClient> s_http = new(CreateHttpClient);
 
         private readonly object _gate = new();
         private readonly string _cachePath;
@@ -48,7 +48,8 @@ namespace PadForge.Engine.ApexFlux
 
         private static HttpClient CreateHttpClient()
         {
-            var client = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
+            var client = PadForge.Engine.Common.OutboundNetworkGate.NewHttpClient();
+            client.Timeout = TimeSpan.FromSeconds(6);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("ApexFlux/1.0");
             return client;
         }
@@ -173,7 +174,7 @@ namespace PadForge.Engine.ApexFlux
         private static async Task<int?> ResolveSteamAppIdByNameAsync(string displayName)
         {
             string url = $"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(displayName)}&l=english&cc=US";
-            using var resp = await s_http.GetAsync(url).ConfigureAwait(false);
+            using var resp = await s_http.Value.GetAsync(url).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode) return null;
             using var stream = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false);
             using var doc = await JsonDocument.ParseAsync(stream).ConfigureAwait(false);
@@ -190,7 +191,7 @@ namespace PadForge.Engine.ApexFlux
         private static async Task<List<string>> FetchSteamGenresAsync(int appId)
         {
             string url = $"https://store.steampowered.com/api/appdetails?appids={appId}&filters=genres";
-            using var resp = await s_http.GetAsync(url).ConfigureAwait(false);
+            using var resp = await s_http.Value.GetAsync(url).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode) return null;
             using var stream = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false);
             using var doc = await JsonDocument.ParseAsync(stream).ConfigureAwait(false);

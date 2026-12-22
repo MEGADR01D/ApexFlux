@@ -270,14 +270,14 @@ namespace PadForge.Tests
         [Fact]
         public void StartupHelperBuildsValidTaskSchedulerXmlWithWorkingDirAndNoBatteryBlock()
         {
-            string xml = PadForge.Common.StartupHelper.BuildTaskXml(@"D:\Apps\ApexFlux\PadForge.exe", @"MEGA\pc");
+            string xml = PadForge.Common.StartupHelper.TaskXml(@"D:\Apps\ApexFlux\PadForge.exe", "S-1-5-21-1000");
             Assert.Contains("<WorkingDirectory>D:\\Apps\\ApexFlux</WorkingDirectory>", xml);
-            Assert.Contains("<Delay>PT3S</Delay>", xml);
             Assert.Contains("<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>", xml);
             Assert.Contains("<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>", xml);
             Assert.Contains("<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>", xml);
             Assert.Contains("<RunLevel>HighestAvailable</RunLevel>", xml);
-            Assert.Contains("<UserId>MEGA\\pc</UserId>", xml);
+            Assert.Contains("<Priority>4</Priority>", xml);
+            Assert.Contains("<UserId>S-1-5-21-1000</UserId>", xml);
         }
 
         [Fact]
