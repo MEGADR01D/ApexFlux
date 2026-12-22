@@ -84,6 +84,10 @@ namespace PadForge.Engine.ApexFlux
         private int _swapVerifySwingsRemaining;
         private readonly float[] _swapSimilarityAccum = new float[6];
         private long _lastSwingObserveMs;
+        private bool _lockedUntilNextSwap;
+        private ApexFluxWeaponClass? _preTemporaryClass;
+        private ApexFluxWeaponClass? _preToggleClass;
+        private bool _hasConfiguredSwapRules;
 
         public float CurrentWeight => _weight;
 
@@ -102,39 +106,55 @@ namespace PadForge.Engine.ApexFlux
         public void SetWeaponProfile(ApexFluxGameWeaponProfile profile)
         {
             _weaponProfile = profile;
+            _hasConfiguredSwapRules = profile?.SwapRules != null && profile.SwapRules.Exists(r => !string.IsNullOrWhiteSpace(r.Combo));
+            if (_hasConfiguredSwapRules && _swapVerifySwingsRemaining == 0)
+                _lockedUntilNextSwap = true;
         }
 
         /// <summary>
-        /// Called when the user presses either optional controller weapon-swap combo.
-        /// Optimistically switches to the next calibrated weapon in the active Loadout
-        /// immediately and arms a 3-swing verification window (1st swing optimistic verify +
-        /// 2 follow-up swings double/triple-check using cumulative similarity scores).
+        /// Cycles to the next weapon strictly in the active Loadout's ordered list,
+        /// and arms a 3-swing verification window (after which the weapon locks until the next swap).
         /// </summary>
         public void NotifyWeaponSwap()
         {
             _pendingSwitchVotes = 0;
+            _preTemporaryClass = null;
+            _preToggleClass = null;
+            _lockedUntilNextSwap = false;
             _swapVerifySwingsRemaining = 3;
             Array.Clear(_swapSimilarityAccum, 0, _swapSimilarityAccum.Length);
 
             if (_weaponProfile != null && _weaponProfile.HasAnyCalibratedWeapon)
             {
-                var available = new System.Collections.Generic.List<ApexFluxWeaponClass>(6);
-                void AddIfActive(ApexFluxWeaponClass cls)
+                var ordered = new System.Collections.Generic.List<ApexFluxWeaponClass>(6);
+                var activeL = _weaponProfile.GetActiveLoadout();
+                activeL.EnsureWeaponIdsMigrated();
+                foreach (string wid in activeL.WeaponIds)
                 {
-                    if (_weaponProfile.GetWeapon(cls)?.HasAnyData == true)
-                        available.Add(cls);
+                    var w = _weaponProfile.FindNamedWeapon(wid);
+                    if (w != null && !ordered.Contains(w.Category))
+                        ordered.Add(w.Category);
                 }
-                AddIfActive(ApexFluxWeaponClass.Light);
-                AddIfActive(ApexFluxWeaponClass.Medium);
-                AddIfActive(ApexFluxWeaponClass.Heavy);
-                AddIfActive(ApexFluxWeaponClass.BowCrossbow);
-                AddIfActive(ApexFluxWeaponClass.MagicSkills);
-                AddIfActive(ApexFluxWeaponClass.Firearms);
 
-                if (available.Count >= 2)
+                if (ordered.Count < 2)
                 {
-                    int idx = available.IndexOf(_matchedClass);
-                    _matchedClass = available[(idx + 1) % available.Count];
+                    void AddIfActive(ApexFluxWeaponClass cls)
+                    {
+                        if (_weaponProfile.GetWeapon(cls)?.HasAnyData == true && !ordered.Contains(cls))
+                            ordered.Add(cls);
+                    }
+                    AddIfActive(ApexFluxWeaponClass.Light);
+                    AddIfActive(ApexFluxWeaponClass.Medium);
+                    AddIfActive(ApexFluxWeaponClass.Heavy);
+                    AddIfActive(ApexFluxWeaponClass.BowCrossbow);
+                    AddIfActive(ApexFluxWeaponClass.MagicSkills);
+                    AddIfActive(ApexFluxWeaponClass.Firearms);
+                }
+
+                if (ordered.Count >= 2)
+                {
+                    int idx = ordered.IndexOf(_matchedClass);
+                    _matchedClass = ordered[(idx + 1) % ordered.Count];
                     _weight = ClassToDefaultWeight(_matchedClass);
                     return;
                 }
@@ -151,6 +171,46 @@ namespace PadForge.Engine.ApexFlux
                 _matchedClass = ApexFluxWeaponClass.Light;
                 _weight = 0.18f;
             }
+        }
+
+        /// <summary>Temporarily switches to <paramref name="target"/> while a Hold-Release swap combo (e.g. L1+R2 Bow) is held.</summary>
+        public void EnterTemporaryWeapon(ApexFluxWeaponClass target)
+        {
+            if (!_preTemporaryClass.HasValue)
+                _preTemporaryClass = _matchedClass;
+            _matchedClass = target;
+            _weight = ClassToDefaultWeight(target);
+            _swapVerifySwingsRemaining = 0;
+            _lockedUntilNextSwap = true;
+        }
+
+        /// <summary>Restores the weapon held before <see cref="EnterTemporaryWeapon"/> when the Hold-Release combo is released.</summary>
+        public void ExitTemporaryWeapon()
+        {
+            if (!_preTemporaryClass.HasValue) return;
+            _matchedClass = _preTemporaryClass.Value;
+            _weight = ClassToDefaultWeight(_matchedClass);
+            _preTemporaryClass = null;
+            _lockedUntilNextSwap = _hasConfiguredSwapRules;
+        }
+
+        /// <summary>Toggles to <paramref name="target"/>, or returns to the previous weapon if already on <paramref name="target"/>.</summary>
+        public void ToggleTargetWeapon(ApexFluxWeaponClass target)
+        {
+            _preTemporaryClass = null;
+            _swapVerifySwingsRemaining = 0;
+            if (_matchedClass == target && _preToggleClass.HasValue)
+            {
+                _matchedClass = _preToggleClass.Value;
+                _preToggleClass = null;
+            }
+            else
+            {
+                _preToggleClass = _matchedClass;
+                _matchedClass = target;
+            }
+            _weight = ClassToDefaultWeight(_matchedClass);
+            _lockedUntilNextSwap = _hasConfiguredSwapRules;
         }
 
         private static float ClassToDefaultWeight(ApexFluxWeaponClass cls) => cls switch
@@ -184,6 +244,9 @@ namespace PadForge.Engine.ApexFlux
             _matchedClass = ApexFluxWeaponClass.Light;
             _pendingSwitchVotes = 0;
             _swapVerifySwingsRemaining = 0;
+            _lockedUntilNextSwap = false;
+            _preTemporaryClass = null;
+            _preToggleClass = null;
             Array.Clear(_swapSimilarityAccum, 0, _swapSimilarityAccum.Length);
             _lastSwingObserveMs = 0;
         }
@@ -270,9 +333,14 @@ namespace PadForge.Engine.ApexFlux
                             {
                                 _matchedClass = cumBest;
                             }
+
+                            // Once 3-swing post-swap verification completes and the user has swap rules configured,
+                            // lock the active weapon until the next swap press so loud attacks/background noise cannot flip it!
+                            if (_swapVerifySwingsRemaining == 0 && _hasConfiguredSwapRules)
+                                _lockedUntilNextSwap = true;
                         }
                     }
-                    else if (isNewSwing)
+                    else if (isNewSwing && !_lockedUntilNextSwap)
                     {
                         _lastSwingObserveMs = dsp.TimestampMs;
                         if (best == _matchedClass)

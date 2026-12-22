@@ -61,7 +61,7 @@ namespace PadForge.Common.Input.ApexFlux
         private static bool s_loadoutFav2WasDown;
         private static bool s_loadoutFav3WasDown;
         private static int s_capturingHotkeyTarget; // 0=none, 1=Profile, 2=WeaponSave, 3=WeaponSkip, 4=Cycle, 5=Fav1, 6=Fav2, 7=Fav3
-        private static int s_capturingSwapSlot; // 0=none, 1=Swap1, 2=Swap2
+        private static string s_capturingSwapRuleId;
         private static long s_toastUntilMs;
         private static ApexFluxWeaponClass s_liveWeaponClass = ApexFluxWeaponClass.Light;
         private static string s_liveWeaponName = "Light Weapon";
@@ -78,8 +78,7 @@ namespace PadForge.Common.Input.ApexFlux
         public static bool IsRecording => s_calibrator.IsRecording;
         public static bool IsWeaponCalibrating => s_weaponCalibrator.IsActive;
         public static bool IsAnyRecording => s_calibrator.IsRecording || s_weaponCalibrator.IsActive;
-        public static bool IsCapturingSwapCombo => s_swapComboCapturer.IsCapturing && s_capturingSwapSlot == 1;
-        public static bool IsCapturingSwapCombo2 => s_swapComboCapturer.IsCapturing && s_capturingSwapSlot == 2;
+        public static string CapturingSwapRuleId => s_swapComboCapturer.IsCapturing ? s_capturingSwapRuleId : null;
         public static bool IsCapturingProfileHotkey => s_capturingHotkeyTarget == 1;
         public static bool IsCapturingWeaponHotkey => s_capturingHotkeyTarget == 2;
         public static bool IsCapturingWeaponSkipHotkey => s_capturingHotkeyTarget == 3;
@@ -174,30 +173,33 @@ namespace PadForge.Common.Input.ApexFlux
             if (!s_swapComboCapturer.IsCapturing) return false;
             if (s_swapComboCapturer.TryFeed(state, out string combo) && !string.IsNullOrWhiteSpace(combo))
             {
-                int slot = s_capturingSwapSlot;
-                s_capturingSwapSlot = 0;
+                string ruleId = s_capturingSwapRuleId;
+                s_capturingSwapRuleId = null;
                 string presetId = s_activeConfig?.ApexFluxSelectedPresetId ?? "genre:balanced";
                 var profile = ApexFluxWeaponProfileStore.Default.GetOrCreate(presetId);
-                if (slot == 2) profile.WeaponSwapCombo2 = combo;
-                else profile.WeaponSwapCombo = combo;
-                ApexFluxWeaponProfileStore.Default.Save(profile);
+                var rule = profile.SwapRules.Find(r => string.Equals(r.Id, ruleId, StringComparison.OrdinalIgnoreCase));
+                if (rule != null)
+                {
+                    rule.Combo = combo;
+                    ApexFluxWeaponProfileStore.Default.Save(profile);
+                }
                 ApexFluxRuntime.TriggerWeaponStepPulse(Environment.TickCount64);
                 NotifyWeaponChanged();
             }
             return true;
         }
 
-        public static void BeginCaptureSwapCombo(DeviceSlotConfig targetConfig, int slot = 1)
+        public static void BeginCaptureSwapRule(DeviceSlotConfig targetConfig, string ruleId)
         {
             if (targetConfig != null) s_activeConfig = targetConfig;
-            s_capturingSwapSlot = slot == 2 ? 2 : 1;
+            s_capturingSwapRuleId = ruleId;
             s_swapComboCapturer.BeginCapture();
             NotifyWeaponChanged();
         }
 
         public static void CancelCaptureSwapCombo()
         {
-            s_capturingSwapSlot = 0;
+            s_capturingSwapRuleId = null;
             s_swapComboCapturer.Cancel();
             NotifyWeaponChanged();
         }
@@ -665,7 +667,7 @@ namespace PadForge.Common.Input.ApexFlux
 
             if (s_weaponCalibrator.IsActive && s_overlay != null)
             {
-                double opacity = (s_activeConfig?.ApexFluxOverlayOpacityPercent ?? 82) / 100.0;
+                double opacity = (s_activeConfig?.ApexFluxOverlayOpacityPercent ?? 100) / 100.0;
                 var st = s_weaponCalibrator.GetStatus(whk.DisplayText, wsk.DisplayText);
                 s_overlay.UpdateStatus(st.Headline, st.Instruction, opacity, isRecordingAccent: true);
                 StatusChanged?.Invoke();
@@ -674,7 +676,7 @@ namespace PadForge.Common.Input.ApexFlux
 
             if (s_calibrator.IsRecording && s_overlay != null)
             {
-                double opacity = (s_activeConfig?.ApexFluxOverlayOpacityPercent ?? 82) / 100.0;
+                double opacity = (s_activeConfig?.ApexFluxOverlayOpacityPercent ?? 100) / 100.0;
                 long elapsedMs = s_calibrator.ElapsedRecordingMs(Environment.TickCount64);
                 var rec = s_calibrator.ComputeRecommendation();
                 string sensPart = rec.HasEnoughData ? $" | Rec Sens: {rec.RecommendedSensitivity:F1}" : string.Empty;
@@ -697,7 +699,7 @@ namespace PadForge.Common.Input.ApexFlux
         private static void ShowOverlay()
         {
             if (s_activeConfig?.ApexFluxOverlayProfileCalEnabled == false) return;
-            double opacity = (s_activeConfig?.ApexFluxOverlayOpacityPercent ?? 82) / 100.0;
+            double opacity = (s_activeConfig?.ApexFluxOverlayOpacityPercent ?? 100) / 100.0;
             var app = Application.Current;
             if (app == null) return;
             app.Dispatcher.BeginInvoke(() =>
@@ -720,7 +722,7 @@ namespace PadForge.Common.Input.ApexFlux
         private static void ShowWeaponOverlay()
         {
             if (s_activeConfig?.ApexFluxOverlayWeaponCalEnabled == false) return;
-            double opacity = (s_activeConfig?.ApexFluxOverlayOpacityPercent ?? 82) / 100.0;
+            double opacity = (s_activeConfig?.ApexFluxOverlayOpacityPercent ?? 100) / 100.0;
             var app = Application.Current;
             if (app == null) return;
             app.Dispatcher.BeginInvoke(() =>

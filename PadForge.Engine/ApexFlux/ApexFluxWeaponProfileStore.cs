@@ -237,14 +237,39 @@ namespace PadForge.Engine.ApexFlux
         };
     }
 
+    public enum ApexFluxSwapRuleMode
+    {
+        CycleLoadout = 0,
+        HoldReleaseTarget = 1,
+        ToggleTarget = 2,
+    }
+
+    public sealed class ApexFluxWeaponSwapRule
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+        public string Combo { get; set; } = string.Empty;
+        public ApexFluxSwapRuleMode Mode { get; set; } = ApexFluxSwapRuleMode.CycleLoadout;
+        public ApexFluxWeaponClass TargetCategory { get; set; } = ApexFluxWeaponClass.BowCrossbow;
+
+        public ApexFluxWeaponSwapRule Clone() => new()
+        {
+            Id = Id,
+            Combo = Combo ?? string.Empty,
+            Mode = Mode,
+            TargetCategory = TargetCategory,
+        };
+    }
+
     public sealed class ApexFluxGameWeaponProfile
     {
         public string PresetId { get; set; } = string.Empty;
         public bool HasAmbientBaseline { get; set; }
         public float AmbientBassFloor { get; set; }
         public float AmbientAirFloor { get; set; }
+        // Legacy swap fields migrated automatically into SwapRules
         public string WeaponSwapCombo { get; set; } = string.Empty;
         public string WeaponSwapCombo2 { get; set; } = string.Empty;
+        public List<ApexFluxWeaponSwapRule> SwapRules { get; set; } = new();
 
         public ApexFluxWeaponClassProfile Light { get; set; } = new() { WeaponClass = ApexFluxWeaponClass.Light };
         public ApexFluxWeaponClassProfile Medium { get; set; } = new() { WeaponClass = ApexFluxWeaponClass.Medium };
@@ -421,12 +446,21 @@ namespace PadForge.Engine.ApexFlux
         {
             NamedWeapons ??= new();
             Loadouts ??= new();
+            SwapRules ??= new();
+
+            // Migrate legacy WeaponSwapCombo / WeaponSwapCombo2 into SwapRules once
+            if (SwapRules.Count == 0)
+            {
+                if (!string.IsNullOrWhiteSpace(WeaponSwapCombo))
+                    SwapRules.Add(new ApexFluxWeaponSwapRule { Combo = WeaponSwapCombo.Trim(), Mode = ApexFluxSwapRuleMode.CycleLoadout });
+                if (!string.IsNullOrWhiteSpace(WeaponSwapCombo2))
+                    SwapRules.Add(new ApexFluxWeaponSwapRule { Combo = WeaponSwapCombo2.Trim(), Mode = ApexFluxSwapRuleMode.CycleLoadout });
+            }
 
             bool hadLegacyOnly = NamedWeapons.Count == 0;
             var bases = CreateBuiltInBaseWeapons();
 
-            // Promote any legacy default-lw/mw/hw that the user renamed (e.g. "Snowparting Blade",
-            // "Phalanxbane Blade") to a normal user weapon so the true Base profile stays clean at the top!
+            // Promote any legacy default-lw/mw/hw that was renamed to a normal user weapon.
             foreach (var w in NamedWeapons)
             {
                 bool isLegacyDefault = string.Equals(w.Id, "default-lw", StringComparison.OrdinalIgnoreCase)
@@ -450,16 +484,63 @@ namespace PadForge.Engine.ApexFlux
 
                 if (existing != null)
                 {
+                    // If user previously calibrated directly onto a base-* profile before bases became read-only,
+                    // extract their calibrated data safely into a new user weapon and restore the clean Base!
+                    bool hadUserCalibration = HasUserModifications(existing.Data, baseDef.Data);
+                    if (hadUserCalibration)
+                    {
+                        string extractedId = "user-" + baseDef.Id;
+                        if (!NamedWeapons.Any(w => string.Equals(w.Id, extractedId, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            string cleanName = baseDef.Name.Replace(" (Base)", string.Empty) + " (My Calibrated)";
+                            NamedWeapons.Add(new ApexFluxNamedWeaponProfile
+                            {
+                                Id = extractedId,
+                                Name = cleanName,
+                                Category = baseDef.Category,
+                                IsBuiltInBase = false,
+                                BaseTemplateId = baseDef.Id,
+                                BuiltInIconKey = baseDef.Id,
+                                Data = existing.Data.Clone(),
+                            });
+                            foreach (var l in Loadouts)
+                            {
+                                l.EnsureWeaponIdsMigrated();
+                                for (int i = 0; i < l.WeaponIds.Count; i++)
+                                {
+                                    if (string.Equals(l.WeaponIds[i], existing.Id, StringComparison.OrdinalIgnoreCase))
+                                        l.WeaponIds[i] = extractedId;
+                                }
+                            }
+                        }
+                    }
+
+                    // Enforce clean read-only built-in Base defaults!
                     existing.IsBuiltInBase = true;
                     existing.Name = baseDef.Name;
                     existing.BaseTemplateId = baseDef.Id;
                     existing.BuiltInIconKey = baseDef.Id;
+                    existing.CustomIconPath = string.Empty;
+                    existing.Data = baseDef.Data.Clone();
                 }
                 else
                 {
-                    if (hadLegacyOnly && GetWeapon(baseDef.Category).HasAnyData)
-                        baseDef.Data = GetWeapon(baseDef.Category).Clone();
                     NamedWeapons.Add(baseDef);
+                    if (hadLegacyOnly && GetWeapon(baseDef.Category).HasAnyData)
+                    {
+                        string extractedId = "user-" + baseDef.Id;
+                        string cleanName = baseDef.Name.Replace(" (Base)", string.Empty) + " (My Calibrated)";
+                        NamedWeapons.Add(new ApexFluxNamedWeaponProfile
+                        {
+                            Id = extractedId,
+                            Name = cleanName,
+                            Category = baseDef.Category,
+                            IsBuiltInBase = false,
+                            BaseTemplateId = baseDef.Id,
+                            BuiltInIconKey = baseDef.Id,
+                            Data = GetWeapon(baseDef.Category).Clone(),
+                        });
+                    }
                 }
             }
 
@@ -494,6 +575,22 @@ namespace PadForge.Engine.ApexFlux
                 ActiveLoadoutId = Loadouts[0].Id;
 
             SyncActiveLoadoutToSlots();
+        }
+
+        private static bool HasUserModifications(ApexFluxWeaponClassProfile current, ApexFluxWeaponClassProfile template)
+        {
+            if (current == null || template == null) return false;
+            if ((current.LightAttack?.PassCount ?? 0) > 0 || (current.HeavyAttack?.PassCount ?? 0) > 0 || (current.PlungeAttack?.PassCount ?? 0) > 0)
+                return true;
+            if ((current.LightCharged?.PassCount ?? 0) > 0 || (current.HeavyCharged?.PassCount ?? 0) > 0)
+                return true;
+            if ((current.LightCharged?.Mode ?? ApexFluxChargeMoveMode.Auto) != (template.LightCharged?.Mode ?? ApexFluxChargeMoveMode.Auto))
+                return true;
+            if ((current.HeavyCharged?.Mode ?? ApexFluxChargeMoveMode.Auto) != (template.HeavyCharged?.Mode ?? ApexFluxChargeMoveMode.Auto))
+                return true;
+            if (current.LightAttack?.IsCalibrated == true && MathF.Abs(current.LightAttack.DurationMs - template.LightAttack.DurationMs) > 5f)
+                return true;
+            return false;
         }
 
         public ApexFluxWeaponLoadout GetActiveLoadout()
@@ -600,6 +697,7 @@ namespace PadForge.Engine.ApexFlux
             AmbientAirFloor = AmbientAirFloor,
             WeaponSwapCombo = WeaponSwapCombo ?? string.Empty,
             WeaponSwapCombo2 = WeaponSwapCombo2 ?? string.Empty,
+            SwapRules = SwapRules?.Select(r => r.Clone()).ToList() ?? new(),
             Light = Light?.Clone() ?? new() { WeaponClass = ApexFluxWeaponClass.Light },
             Medium = Medium?.Clone() ?? new() { WeaponClass = ApexFluxWeaponClass.Medium },
             Heavy = Heavy?.Clone() ?? new() { WeaponClass = ApexFluxWeaponClass.Heavy },

@@ -36,7 +36,7 @@ namespace PadForge.Engine.ApexFlux
             (21, "Extra 5"),
         };
 
-        /// <summary>Returns canonical names of all currently pressed controller buttons/D-pad directions (excluding Guide/L2/R2).</summary>
+        /// <summary>Returns canonical names of all currently pressed controller buttons, D-pad directions, and deep trigger pulls (L2/R2).</summary>
         public static List<string> GetPressedTokens(CustomInputState state)
         {
             var tokens = new List<string>(4);
@@ -49,6 +49,12 @@ namespace PadForge.Engine.ApexFlux
                     if (idx < state.Buttons.Length && state.Buttons[idx])
                         tokens.Add(name);
                 }
+            }
+
+            if (state.Axis != null && state.Axis.Length >= 6)
+            {
+                if (state.Axis[2] >= 25000) tokens.Add("L2");
+                if (state.Axis[5] >= 25000) tokens.Add("R2");
             }
 
             if (state.Povs != null && state.Povs.Length > 0)

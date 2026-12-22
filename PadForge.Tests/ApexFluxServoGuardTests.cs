@@ -592,23 +592,90 @@ namespace PadForge.Tests
             activeL.WeaponIds.Add(hw.Id);
             Assert.Equal("Nameless Sword + Mo Blade", profile.GetLoadoutDisplayName(activeL));
 
-            // Record an accidental Heavy swing (Sub ~60%) while refining Nameless Sword (Sub 20%) -> rejected!
+            // Clean single-pass Record replaces the move cleanly (no stale multi-pass carryover).
             var cal = new ApexFluxWeaponCalibrator();
             cal.StartSingleMove(profile, ApexFluxWeaponClass.Light, ApexFluxWeaponMoveKind.LightAttack, nowMs: 1000, targetWeaponId: lw.Id);
             cal.RecordTriggerState(200, 0, nowMs: 1000);
             for (long t = 1020; t <= 1200; t += 40)
             {
                 var f = new AudioHapticDspFrame(
-                    t, SubBassEnergy: 0.060f, MidBassEnergy: 0.040f,
-                    FastEnvelope: 0.08f, SlowFloor: 0.005f, TransientRatio: 5f,
+                    t, SubBassEnergy: 0.018f, MidBassEnergy: 0.062f,
+                    FastEnvelope: 0.06f, SlowFloor: 0.005f, TransientRatio: 5f,
                     GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0f, 0f, 0f, 0f);
                 cal.RecordFrame(in f, out _, out _, out _);
             }
             cal.RecordTriggerState(0, 0, nowMs: 1220);
-            cal.SaveCurrentStepAndAdvance(nowMs: 1500, out var saved, out _);
+            cal.SaveCurrentStepAndAdvance(nowMs: 1500, out var saved, out bool hadData);
 
-            Assert.Contains("Pass ignored", cal.LastWarning);
+            Assert.True(hadData);
             Assert.Equal(1, saved.FindNamedWeapon(lw.Id).Data.LightAttack.PassCount);
+        }
+
+        [Fact]
+        public void LoudChargedLcaNeverAutoSwitchesToHeavyAndHoldReleaseBowReturnsOnRelease()
+        {
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:lca-lock" };
+            profile.EnsureLibraryInitialized();
+            profile.SwapRules.Add(new ApexFluxWeaponSwapRule { Combo = "L1 + A / Cross", Mode = ApexFluxSwapRuleMode.CycleLoadout });
+            profile.SwapRules.Add(new ApexFluxWeaponSwapRule { Combo = "L1 + R2", Mode = ApexFluxSwapRuleMode.HoldReleaseTarget, TargetCategory = ApexFluxWeaponClass.BowCrossbow });
+
+            var lw = new ApexFluxNamedWeaponProfile { Id = "u-lw", Name = "Snowparting", Category = ApexFluxWeaponClass.Light };
+            lw.Data.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, SubBassShare = 0.20f, PeakFastEnv = 0.04f, PassCount = 1 };
+            lw.Data.LightCharged = new ApexFluxChargedMoveSignature
+            {
+                Mode = ApexFluxChargeMoveMode.Calibrated,
+                ReleaseType = ApexFluxChargeReleaseType.AutoExecute,
+                UsesAirBand = true,
+                ChargeSustainedEnv = 0.015f,
+                ChargeSustainedAirEnv = 0.025f,
+                ExecutionPeakEnv = 0.09f,
+                PassCount = 1,
+            };
+
+            var hw = new ApexFluxNamedWeaponProfile { Id = "u-hw", Name = "Phalanxbane", Category = ApexFluxWeaponClass.Heavy };
+            hw.Data.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, SubBassShare = 0.60f, PeakFastEnv = 0.09f, PassCount = 1 };
+            hw.Data.LightCharged = new ApexFluxChargedMoveSignature { Mode = ApexFluxChargeMoveMode.None };
+
+            profile.NamedWeapons.Add(lw);
+            profile.NamedWeapons.Add(hw);
+            var activeL = profile.GetActiveLoadout();
+            activeL.WeaponIds.Clear();
+            activeL.WeaponIds.Add(lw.Id);
+            activeL.WeaponIds.Add(hw.Id);
+            profile.SyncActiveLoadoutToSlots();
+
+            var guard = new ApexFluxServoGuard(new ApexFluxServoGuardConfig
+            {
+                EngineMode = ApexFluxTriggerEngineMode.CombatAwareRamp,
+                TriggerScheme = ApexFluxTriggerScheme.MeleeL2LightR2Heavy,
+                PullDeadzone = 0.08f,
+                MaxTriggerForce = 0.9f,
+                WeaponProfile = profile,
+            });
+
+            // Hold L2 deeply with loud heavy-sounding LCA charge audio -> MUST stay on Light and arm Rattle!
+            bool sawLcaRattle = false;
+            var loudLca = new AudioHapticDspFrame(
+                1000, SubBassEnergy: 0.065f, MidBassEnergy: 0.035f,
+                FastEnvelope: 0.085f, SlowFloor: 0.005f, TransientRatio: 5f,
+                GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0.5f, 0.5f, 0.5f, 0.5f,
+                ChargeAirFastEnv: 0.040f, ChargeAirSlowFloor: 0.004f);
+
+            for (long t = 1000; t <= 1800; t += 50)
+            {
+                var f = loudLca with { TimestampMs = t };
+                var res = guard.Evaluate(in f, leftTriggerPos: 230, rightTriggerPos: 0, 0, 0, nowMs: t);
+                if (res.LeftTriggerToEmit.HasValue && res.LeftTriggerToEmit.Value.Mode == FlydigiTriggerMode.Rattle)
+                    sawLcaRattle = true;
+            }
+            Assert.Equal(ApexFluxWeaponClass.Light, guard.CurrentWeaponClass);
+            Assert.True(sawLcaRattle, "Loud LCA must stay on Light Weapon and trigger Rattle");
+
+            // L1 + R2 Hold-Release Bow switches to BowCrossbow while held and returns to Light on release!
+            guard.EnterTemporaryWeapon(ApexFluxWeaponClass.BowCrossbow);
+            Assert.Equal(ApexFluxWeaponClass.BowCrossbow, guard.CurrentWeaponClass);
+            guard.ExitTemporaryWeapon();
+            Assert.Equal(ApexFluxWeaponClass.Light, guard.CurrentWeaponClass);
         }
 
         [Fact]

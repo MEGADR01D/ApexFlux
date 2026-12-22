@@ -1295,8 +1295,8 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _apexFluxTelemetryLogEnabled, value);
         }
 
-        // Overlay transparency, fade duration, and per-action toggles
-        private int _apexFluxOverlayOpacityPercent = 82;
+        // Overlay transparency, fade duration, and per-action toggles (fully opaque by default)
+        private int _apexFluxOverlayOpacityPercent = 100;
         public int ApexFluxOverlayOpacityPercent
         {
             get => _apexFluxOverlayOpacityPercent;
@@ -2089,14 +2089,35 @@ namespace PadForge.ViewModels
         private readonly System.Collections.ObjectModel.ObservableCollection<ApexFluxLoadoutSlotItem> _apexFluxActiveLoadoutSlots = new();
         public System.Collections.ObjectModel.ObservableCollection<ApexFluxLoadoutSlotItem> ApexFluxActiveLoadoutSlots => _apexFluxActiveLoadoutSlots;
 
-        private readonly System.Collections.ObjectModel.ObservableCollection<ApexFluxIdLabelItem> _apexFluxAllWeaponsForLoadoutAdd = new();
-        public System.Collections.ObjectModel.ObservableCollection<ApexFluxIdLabelItem> ApexFluxAllWeaponsForLoadoutAdd => _apexFluxAllWeaponsForLoadoutAdd;
+        private readonly System.Collections.ObjectModel.ObservableCollection<ApexFluxSwapRuleItem> _apexFluxSwapRules = new();
+        public System.Collections.ObjectModel.ObservableCollection<ApexFluxSwapRuleItem> ApexFluxSwapRules => _apexFluxSwapRules;
 
-        private string _apexFluxWeaponIdToAddToLoadout = string.Empty;
-        public string ApexFluxWeaponIdToAddToLoadout
+        private static readonly System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode>> s_swapRuleModes =
+            new[]
+            {
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode>(PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode.CycleLoadout, "Cycle Loadout"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode>(PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode.HoldReleaseTarget, "Hold-Release →"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode>(PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode.ToggleTarget, "Toggle →"),
+            };
+        public System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode>> ApexFluxSwapRuleModeChoices => s_swapRuleModes;
+
+        private static readonly System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxWeaponClass>> s_allWeaponCategoriesFlat =
+            new[]
+            {
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxWeaponClass>(PadForge.Engine.ApexFlux.ApexFluxWeaponClass.Light, "Light Weapon"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxWeaponClass>(PadForge.Engine.ApexFlux.ApexFluxWeaponClass.Medium, "Medium Weapon"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxWeaponClass>(PadForge.Engine.ApexFlux.ApexFluxWeaponClass.Heavy, "Heavy Weapon"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxWeaponClass>(PadForge.Engine.ApexFlux.ApexFluxWeaponClass.BowCrossbow, "Bow / Crossbow"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxWeaponClass>(PadForge.Engine.ApexFlux.ApexFluxWeaponClass.MagicSkills, "Magic / Skills"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxWeaponClass>(PadForge.Engine.ApexFlux.ApexFluxWeaponClass.Firearms, "Guns / Firearms"),
+            };
+        public System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxWeaponClass>> ApexFluxFlatWeaponCategoryChoices => s_allWeaponCategoriesFlat;
+
+        private PadForge.Engine.ApexFlux.ApexFluxWeaponClass _apexFluxCategoryToAddToLoadout = PadForge.Engine.ApexFlux.ApexFluxWeaponClass.BowCrossbow;
+        public PadForge.Engine.ApexFlux.ApexFluxWeaponClass ApexFluxCategoryToAddToLoadout
         {
-            get => _apexFluxWeaponIdToAddToLoadout;
-            set => SetProperty(ref _apexFluxWeaponIdToAddToLoadout, value ?? string.Empty);
+            get => _apexFluxCategoryToAddToLoadout;
+            set => SetProperty(ref _apexFluxCategoryToAddToLoadout, value);
         }
 
         public string ApexFluxLiveActiveWeaponDisplay =>
@@ -2142,6 +2163,8 @@ namespace PadForge.ViewModels
                     NotifyMoveStatuses();
                     OnPropertyChanged(nameof(CanDeleteSelectedApexFluxWeapon));
                     OnPropertyChanged(nameof(CanRenameSelectedApexFluxWeapon));
+                    OnPropertyChanged(nameof(CanEditSelectedApexFluxWeapon));
+                    OnPropertyChanged(nameof(ApexFluxWeaponCalStatus));
                 }
             }
         }
@@ -2177,40 +2200,67 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _apexFluxLoadoutRenameText, value ?? string.Empty);
         }
 
-        public RelayCommand AddWeaponToActiveLoadoutCommand => _addWepToLoadoutCmd ??= new RelayCommand(() =>
+        public RelayCommand AddCategoryToActiveLoadoutCommand => _addWepToLoadoutCmd ??= new RelayCommand(() =>
         {
-            if (string.IsNullOrWhiteSpace(ApexFluxWeaponIdToAddToLoadout)) return;
             var p = GetActiveWeaponProfile();
             var l = p.GetActiveLoadout();
             l.EnsureWeaponIdsMigrated();
-            var targetW = p.FindNamedWeapon(ApexFluxWeaponIdToAddToLoadout);
-            if (targetW == null) return;
-            // Replace any existing weapon of the same category in this loadout so each category stays clean,
-            // or append if new category.
-            l.WeaponIds.RemoveAll(id =>
-            {
-                var existing = p.FindNamedWeapon(id);
-                return existing != null && existing.Category == targetW.Category;
-            });
-            l.WeaponIds.Add(targetW.Id);
+            // Pick user weapon in that category if one exists, else the category's Base profile.
+            var pick = System.Linq.Enumerable.FirstOrDefault(p.NamedWeapons, w => w.Category == ApexFluxCategoryToAddToLoadout && !w.IsBuiltInBase)
+                ?? System.Linq.Enumerable.FirstOrDefault(p.NamedWeapons, w => w.Category == ApexFluxCategoryToAddToLoadout);
+            if (pick == null) return;
+            if (!System.Linq.Enumerable.Any(l.WeaponIds, id => p.FindNamedWeapon(id)?.Category == ApexFluxCategoryToAddToLoadout))
+                l.WeaponIds.Add(pick.Id);
             p.SyncActiveLoadoutToSlots();
             PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Save(p);
             RefreshWeaponProfileUi();
         });
         private RelayCommand _addWepToLoadoutCmd;
 
-        public RelayCommand<string> RemoveWeaponFromActiveLoadoutCommand => _remWepFromLoadoutCmd ??= new RelayCommand<string>(wid =>
+        public RelayCommand<int> RemoveLoadoutSlotAtCommand => _remLoadoutSlotCmd ??= new RelayCommand<int>(idx =>
         {
-            if (string.IsNullOrWhiteSpace(wid)) return;
             var p = GetActiveWeaponProfile();
             var l = p.GetActiveLoadout();
             l.EnsureWeaponIdsMigrated();
-            l.WeaponIds.RemoveAll(id => string.Equals(id, wid, StringComparison.OrdinalIgnoreCase));
+            if (idx < 0 || idx >= l.WeaponIds.Count) return;
+            l.WeaponIds.RemoveAt(idx);
             p.SyncActiveLoadoutToSlots();
             PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Save(p);
             RefreshWeaponProfileUi();
         });
-        private RelayCommand<string> _remWepFromLoadoutCmd;
+        private RelayCommand<int> _remLoadoutSlotCmd;
+
+        public RelayCommand<int> MoveLoadoutSlotLeftCommand => _moveLeftCmd ??= new RelayCommand<int>(idx => MoveLoadoutSlot(idx, -1));
+        private RelayCommand<int> _moveLeftCmd;
+
+        public RelayCommand<int> MoveLoadoutSlotRightCommand => _moveRightCmd ??= new RelayCommand<int>(idx => MoveLoadoutSlot(idx, +1));
+        private RelayCommand<int> _moveRightCmd;
+
+        private void MoveLoadoutSlot(int idx, int delta)
+        {
+            var p = GetActiveWeaponProfile();
+            var l = p.GetActiveLoadout();
+            l.EnsureWeaponIdsMigrated();
+            int target = idx + delta;
+            if (idx < 0 || idx >= l.WeaponIds.Count || target < 0 || target >= l.WeaponIds.Count) return;
+            (l.WeaponIds[idx], l.WeaponIds[target]) = (l.WeaponIds[target], l.WeaponIds[idx]);
+            p.SyncActiveLoadoutToSlots();
+            PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Save(p);
+            RefreshWeaponProfileUi();
+        }
+
+        private void OnLoadoutSlotWeaponChanged(int slotIndex, string newWeaponId)
+        {
+            if (_updatingWeaponUi || string.IsNullOrWhiteSpace(newWeaponId)) return;
+            var p = GetActiveWeaponProfile();
+            var l = p.GetActiveLoadout();
+            l.EnsureWeaponIdsMigrated();
+            if (slotIndex < 0 || slotIndex >= l.WeaponIds.Count) return;
+            l.WeaponIds[slotIndex] = newWeaponId;
+            p.SyncActiveLoadoutToSlots();
+            PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Save(p);
+            RefreshWeaponProfileUi();
+        }
 
         public string ApexFluxLoadoutFavoriteButtonText
         {
@@ -2343,10 +2393,9 @@ namespace PadForge.ViewModels
                 var st = PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.CurrentWeaponStatus;
                 if (st.IsActive)
                     return $"{st.Headline} — {st.Instruction}";
-                string warn = PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.LastWeaponCalWarning;
-                if (!string.IsNullOrWhiteSpace(warn))
-                    return warn;
-                return "Record iteratively to refine passes (Clear wipes to Auto). Uncalibrated moves default to Auto.";
+                if (!CanEditSelectedApexFluxWeapon)
+                    return "Built-in Base profile (read-only). Click '+ Duplicate' to create a calibratable weapon.";
+                return "Record performs a clean single pass (do as many attacks as you want, then press Save).";
             }
         }
 
@@ -2367,8 +2416,8 @@ namespace PadForge.ViewModels
         public string ApexFluxWeaponLcaStatus => FormatChargedMoveStatus(GetSelectedNamedWeaponData().LightCharged);
         public string ApexFluxWeaponHcaStatus => FormatChargedMoveStatus(GetSelectedNamedWeaponData().HeavyCharged);
 
-        public bool IsApexFluxLcaCalibrated => GetSelectedNamedWeaponData().LightCharged?.Mode == PadForge.Engine.ApexFlux.ApexFluxChargeMoveMode.Calibrated;
-        public bool IsApexFluxHcaCalibrated => GetSelectedNamedWeaponData().HeavyCharged?.Mode == PadForge.Engine.ApexFlux.ApexFluxChargeMoveMode.Calibrated;
+        public bool IsApexFluxLcaCalibrated => CanEditSelectedApexFluxWeapon && GetSelectedNamedWeaponData().LightCharged?.Mode == PadForge.Engine.ApexFlux.ApexFluxChargeMoveMode.Calibrated;
+        public bool IsApexFluxHcaCalibrated => CanEditSelectedApexFluxWeapon && GetSelectedNamedWeaponData().HeavyCharged?.Mode == PadForge.Engine.ApexFlux.ApexFluxChargeMoveMode.Calibrated;
 
         public string ApexFluxLcaFlipText =>
             GetSelectedNamedWeaponData().LightCharged?.ReleaseType == PadForge.Engine.ApexFlux.ApexFluxChargeReleaseType.AutoExecute
@@ -2404,42 +2453,6 @@ namespace PadForge.ViewModels
             string passes = sig.PassCount > 1 ? $"{sig.PassCount}p, " : string.Empty;
             return $"Calibrated ({passes}{kind}, {sig.TypicalDurationMs / 1000f:F1}s{band})";
         }
-
-        public string ApexFluxWeaponSwapComboDisplay
-        {
-            get
-            {
-                if (PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingSwapCombo)
-                    return "Press 1 or 2 buttons on controller now...";
-                var p = PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Get(_apexFluxSelectedPresetId);
-                return string.IsNullOrWhiteSpace(p?.WeaponSwapCombo)
-                    ? "Not set (Audio auto-detect)"
-                    : p.WeaponSwapCombo;
-            }
-        }
-
-        public string ApexFluxWeaponSwapCaptureButtonText =>
-            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingSwapCombo
-                ? "Cancel Capture"
-                : "Capture Swap 1";
-
-        public string ApexFluxWeaponSwapCombo2Display
-        {
-            get
-            {
-                if (PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingSwapCombo2)
-                    return "Press 1 or 2 buttons on controller now...";
-                var p = PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Get(_apexFluxSelectedPresetId);
-                return string.IsNullOrWhiteSpace(p?.WeaponSwapCombo2)
-                    ? "Not set (Optional 2nd swap)"
-                    : p.WeaponSwapCombo2;
-            }
-        }
-
-        public string ApexFluxWeaponSwap2CaptureButtonText =>
-            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingSwapCombo2
-                ? "Cancel Capture"
-                : "Capture Swap 2";
 
         private void RebuildGenreSortedCategories()
         {
@@ -2532,14 +2545,14 @@ namespace PadForge.ViewModels
                 _apexFluxSelectedLoadoutId = activeL.Id;
                 _apexFluxLoadoutRenameText = activeL.CustomName ?? string.Empty;
 
-                // Populate dynamic Active Loadout slots list
+                // Populate reorderable clickable Active Loadout slot cards
                 _apexFluxActiveLoadoutSlots.Clear();
-                foreach (string wid in activeL.WeaponIds)
+                int slotCount = activeL.WeaponIds.Count;
+                for (int i = 0; i < slotCount; i++)
                 {
+                    string wid = activeL.WeaponIds[i];
                     var w = p.FindNamedWeapon(wid);
                     if (w == null) continue;
-                    var img = PadForge.Common.Input.ApexFlux.ApexFluxWeaponIcons.TryLoadCustomImage(w.CustomIconPath);
-                    var vec = img == null ? PadForge.Common.Input.ApexFlux.ApexFluxWeaponIcons.GetVectorIcon(w.BuiltInIconKey, w.Category) : null;
                     string badge = w.Category switch
                     {
                         PadForge.Engine.ApexFlux.ApexFluxWeaponClass.Light => "LW",
@@ -2549,37 +2562,43 @@ namespace PadForge.ViewModels
                         PadForge.Engine.ApexFlux.ApexFluxWeaponClass.MagicSkills => "Skill",
                         _ => "Gun",
                     };
-                    _apexFluxActiveLoadoutSlots.Add(new ApexFluxLoadoutSlotItem
+                    var catChoices = new System.Collections.Generic.List<ApexFluxIdLabelItem>();
+                    foreach (var cw in System.Linq.Enumerable.OrderBy(
+                        System.Linq.Enumerable.Where(p.NamedWeapons, x => x.Category == w.Category),
+                        x => x.IsBuiltInBase ? 0 : 1))
                     {
-                        WeaponId = w.Id,
-                        DisplayName = w.Name,
-                        CategoryBadge = badge,
-                        VectorIcon = vec,
-                        CustomImage = img,
-                    });
+                        var img = PadForge.Common.Input.ApexFlux.ApexFluxWeaponIcons.TryLoadCustomImage(cw.CustomIconPath);
+                        var vec = img == null ? PadForge.Common.Input.ApexFlux.ApexFluxWeaponIcons.GetVectorIcon(cw.BuiltInIconKey, cw.Category) : null;
+                        catChoices.Add(new ApexFluxIdLabelItem { Id = cw.Id, DisplayName = cw.Name, VectorIcon = vec, CustomImage = img });
+                    }
+                    _apexFluxActiveLoadoutSlots.Add(new ApexFluxLoadoutSlotItem(
+                        slotIndex: i,
+                        category: w.Category,
+                        categoryBadge: badge,
+                        selectedWeaponId: w.Id,
+                        choices: catChoices,
+                        canMoveLeft: i > 0,
+                        canMoveRight: i < slotCount - 1,
+                        onWeaponChanged: OnLoadoutSlotWeaponChanged));
                 }
 
-                // Populate "Add Weapon to Loadout" picker across ALL categories (user weapons first, then bases)
-                _apexFluxAllWeaponsForLoadoutAdd.Clear();
-                var orderedAll = System.Linq.Enumerable.OrderBy(
-                    System.Linq.Enumerable.ThenBy(
-                        System.Linq.Enumerable.OrderBy(p.NamedWeapons, w => w.Category),
-                        w => w.IsBuiltInBase ? 1 : 0),
-                    w => w.Category);
-                foreach (var w in orderedAll)
+                // Populate dynamic Swap Rules list
+                _apexFluxSwapRules.Clear();
+                string capturingId = PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.CapturingSwapRuleId;
+                foreach (var rule in p.SwapRules)
                 {
-                    var img = PadForge.Common.Input.ApexFlux.ApexFluxWeaponIcons.TryLoadCustomImage(w.CustomIconPath);
-                    var vec = img == null ? PadForge.Common.Input.ApexFlux.ApexFluxWeaponIcons.GetVectorIcon(w.BuiltInIconKey, w.Category) : null;
-                    _apexFluxAllWeaponsForLoadoutAdd.Add(new ApexFluxIdLabelItem
-                    {
-                        Id = w.Id,
-                        DisplayName = w.Name,
-                        VectorIcon = vec,
-                        CustomImage = img,
-                    });
+                    bool cap = string.Equals(capturingId, rule.Id, StringComparison.OrdinalIgnoreCase);
+                    string comboText = cap
+                        ? "Press 1 or 2 controller inputs..."
+                        : (string.IsNullOrWhiteSpace(rule.Combo) ? "Not set" : rule.Combo);
+                    _apexFluxSwapRules.Add(new ApexFluxSwapRuleItem(
+                        rule.Id,
+                        comboText,
+                        cap ? "Cancel" : "Capture",
+                        rule.Mode,
+                        rule.TargetCategory,
+                        OnSwapRuleUpdated));
                 }
-                if (string.IsNullOrWhiteSpace(_apexFluxWeaponIdToAddToLoadout) && _apexFluxAllWeaponsForLoadoutAdd.Count > 0)
-                    _apexFluxWeaponIdToAddToLoadout = _apexFluxAllWeaponsForLoadoutAdd[0].Id;
             }
             finally
             {
@@ -2591,9 +2610,9 @@ namespace PadForge.ViewModels
             OnPropertyChanged(nameof(ApexFluxNamedWeaponRenameText));
             OnPropertyChanged(nameof(CanDeleteSelectedApexFluxWeapon));
             OnPropertyChanged(nameof(CanRenameSelectedApexFluxWeapon));
+            OnPropertyChanged(nameof(CanEditSelectedApexFluxWeapon));
             OnPropertyChanged(nameof(ApexFluxSelectedLoadoutId));
             OnPropertyChanged(nameof(ApexFluxLoadoutRenameText));
-            OnPropertyChanged(nameof(ApexFluxWeaponIdToAddToLoadout));
             OnPropertyChanged(nameof(ApexFluxLoadoutFavoriteButtonText));
             OnPropertyChanged(nameof(ApexFluxLiveActiveWeaponDisplay));
             OnPropertyChanged(nameof(ApexFluxWeaponHeaderText));
@@ -2601,10 +2620,6 @@ namespace PadForge.ViewModels
             OnPropertyChanged(nameof(ApexFluxWeaponCalStatus));
             OnPropertyChanged(nameof(ApexFluxWeaponAmbientStatus));
             NotifyMoveStatuses();
-            OnPropertyChanged(nameof(ApexFluxWeaponSwapComboDisplay));
-            OnPropertyChanged(nameof(ApexFluxWeaponSwapCaptureButtonText));
-            OnPropertyChanged(nameof(ApexFluxWeaponSwapCombo2Display));
-            OnPropertyChanged(nameof(ApexFluxWeaponSwap2CaptureButtonText));
             OnPropertyChanged(nameof(ApexFluxRecordProfileHotkeyButtonText));
             OnPropertyChanged(nameof(ApexFluxRecordWeaponHotkeyButtonText));
             OnPropertyChanged(nameof(ApexFluxRecordWeaponSkipHotkeyButtonText));
@@ -2680,6 +2695,54 @@ namespace PadForge.ViewModels
         }
 
         public bool CanRenameSelectedApexFluxWeapon => CanDeleteSelectedApexFluxWeapon;
+        public bool CanEditSelectedApexFluxWeapon => CanDeleteSelectedApexFluxWeapon;
+
+        // Dynamic Swap Rules Commands
+        public RelayCommand AddApexFluxSwapRuleCommand => _addSwapRuleCmd ??= new RelayCommand(() =>
+        {
+            var p = GetActiveWeaponProfile();
+            p.SwapRules.Add(new PadForge.Engine.ApexFlux.ApexFluxWeaponSwapRule
+            {
+                Mode = PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode.CycleLoadout,
+                TargetCategory = PadForge.Engine.ApexFlux.ApexFluxWeaponClass.BowCrossbow,
+            });
+            PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Save(p);
+            RefreshWeaponProfileUi();
+        });
+        private RelayCommand _addSwapRuleCmd;
+
+        public RelayCommand<string> RemoveApexFluxSwapRuleCommand => _remSwapRuleCmd ??= new RelayCommand<string>(ruleId =>
+        {
+            if (string.IsNullOrWhiteSpace(ruleId)) return;
+            var p = GetActiveWeaponProfile();
+            p.SwapRules.RemoveAll(r => string.Equals(r.Id, ruleId, StringComparison.OrdinalIgnoreCase));
+            PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Save(p);
+            RefreshWeaponProfileUi();
+        });
+        private RelayCommand<string> _remSwapRuleCmd;
+
+        public RelayCommand<string> CaptureApexFluxSwapRuleCommand => _capSwapRuleCmd ??= new RelayCommand<string>(ruleId =>
+        {
+            if (string.IsNullOrWhiteSpace(ruleId)) return;
+            HookCalibrationEvents();
+            if (string.Equals(PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.CapturingSwapRuleId, ruleId, StringComparison.OrdinalIgnoreCase))
+                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.CancelCaptureSwapCombo();
+            else
+                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.BeginCaptureSwapRule(this, ruleId);
+        });
+        private RelayCommand<string> _capSwapRuleCmd;
+
+        private void OnSwapRuleUpdated(string ruleId, PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode mode, PadForge.Engine.ApexFlux.ApexFluxWeaponClass targetCat)
+        {
+            if (_updatingWeaponUi || string.IsNullOrWhiteSpace(ruleId)) return;
+            var p = GetActiveWeaponProfile();
+            var rule = p.SwapRules.Find(r => string.Equals(r.Id, ruleId, StringComparison.OrdinalIgnoreCase));
+            if (rule == null) return;
+            rule.Mode = mode;
+            rule.TargetCategory = targetCat;
+            PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Save(p);
+            RefreshWeaponProfileUi();
+        }
 
         // Named Weapon Management Commands (+ Duplicate/Inherit ANY profile, Base or Custom!)
         public RelayCommand CreateNewApexFluxWeaponCommand => _newNamedWepCmd ??= new RelayCommand(() =>
@@ -2915,55 +2978,13 @@ namespace PadForge.ViewModels
             });
         private RelayCommand _resetAllApexFluxWeapons;
 
-        public RelayCommand ToggleCaptureApexFluxWeaponSwapCommand =>
-            _toggleCaptureApexFluxWeaponSwap ??= new RelayCommand(() =>
-            {
-                HookCalibrationEvents();
-                if (PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingSwapCombo)
-                    PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.CancelCaptureSwapCombo();
-                else
-                    PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.BeginCaptureSwapCombo(this, slot: 1);
-            });
-        private RelayCommand _toggleCaptureApexFluxWeaponSwap;
-
-        public RelayCommand ClearApexFluxWeaponSwapCommand =>
-            _clearApexFluxWeaponSwap ??= new RelayCommand(() =>
-            {
-                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.CancelCaptureSwapCombo();
-                var p = GetActiveWeaponProfile();
-                p.WeaponSwapCombo = string.Empty;
-                PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Save(p);
-                RefreshWeaponProfileUi();
-            });
-        private RelayCommand _clearApexFluxWeaponSwap;
-
-        public RelayCommand ToggleCaptureApexFluxWeaponSwap2Command =>
-            _toggleCaptureApexFluxWeaponSwap2 ??= new RelayCommand(() =>
-            {
-                HookCalibrationEvents();
-                if (PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingSwapCombo2)
-                    PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.CancelCaptureSwapCombo();
-                else
-                    PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.BeginCaptureSwapCombo(this, slot: 2);
-            });
-        private RelayCommand _toggleCaptureApexFluxWeaponSwap2;
-
-        public RelayCommand ClearApexFluxWeaponSwap2Command =>
-            _clearApexFluxWeaponSwap2 ??= new RelayCommand(() =>
-            {
-                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.CancelCaptureSwapCombo();
-                var p = GetActiveWeaponProfile();
-                p.WeaponSwapCombo2 = string.Empty;
-                PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Save(p);
-                RefreshWeaponProfileUi();
-            });
-        private RelayCommand _clearApexFluxWeaponSwap2;
-
         private void SetChargedMoveMode(bool isHeavy, PadForge.Engine.ApexFlux.ApexFluxChargeMoveMode mode)
         {
+            if (!CanEditSelectedApexFluxWeapon) return;
             var p = GetActiveWeaponProfile();
             var named = p.FindNamedWeapon(_apexFluxSelectedNamedWeaponId);
-            var wp = named?.Data ?? p.GetWeapon(_apexFluxSelectedWeaponClass);
+            if (named == null || named.IsBuiltInBase) return;
+            var wp = named.Data;
             var sig = isHeavy ? wp.HeavyCharged : wp.LightCharged;
             sig.Mode = mode;
             if (mode != PadForge.Engine.ApexFlux.ApexFluxChargeMoveMode.Calibrated)
@@ -2979,9 +3000,11 @@ namespace PadForge.ViewModels
 
         private void SetRegularMoveMode(PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind kind, bool disabled)
         {
+            if (!CanEditSelectedApexFluxWeapon) return;
             var p = GetActiveWeaponProfile();
             var named = p.FindNamedWeapon(_apexFluxSelectedNamedWeaponId);
-            var wp = named?.Data ?? p.GetWeapon(_apexFluxSelectedWeaponClass);
+            if (named == null || named.IsBuiltInBase) return;
+            var wp = named.Data;
             var sig = new PadForge.Engine.ApexFlux.ApexFluxMoveSignature { IsDisabled = disabled };
             if (kind == PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.LightAttack) wp.LightAttack = sig;
             else if (kind == PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.HeavyAttack) wp.HeavyAttack = sig;
@@ -4370,7 +4393,7 @@ namespace PadForge.ViewModels
 #else
         [XmlAttribute] public bool ApexFluxTelemetryLogEnabled { get; set; } = false;
 #endif
-        [XmlAttribute] public int ApexFluxOverlayOpacityPercent { get; set; } = 82;
+        [XmlAttribute] public int ApexFluxOverlayOpacityPercent { get; set; } = 100;
         [XmlAttribute] public double ApexFluxOverlayDurationSeconds { get; set; } = 1.5;
         [XmlAttribute] public bool ApexFluxOverlayProfileCalEnabled { get; set; } = true;
         [XmlAttribute] public bool ApexFluxOverlayWeaponCalEnabled { get; set; } = true;

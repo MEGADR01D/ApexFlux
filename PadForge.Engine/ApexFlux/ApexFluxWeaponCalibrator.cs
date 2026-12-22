@@ -503,7 +503,8 @@ namespace PadForge.Engine.ApexFlux
         {
             if (_swingSamples.Count == 0) return;
 
-            // Median inside the pass rejects any single accidental wrong swing.
+            // Median across all swings in this single pass rejects any accidental flub,
+            // and cleanly replaces the move signature (no stale multi-pass carryover).
             float medSub = Median(_swingSamples.Select(s => s.subShare).ToList());
             float medAir = Median(_swingSamples.Select(s => s.airRatio).ToList());
             float medDur = Median(_swingSamples.Select(s => s.durMs).ToList());
@@ -511,54 +512,18 @@ namespace PadForge.Engine.ApexFlux
             float peakAir = _swingSamples.Max(s => s.peakAir);
 
             var wp = ResolveTargetWeaponLocked();
-            var existing = move switch
+            var sig = new ApexFluxMoveSignature
             {
-                ApexFluxWeaponMoveKind.LightAttack => wp.LightAttack,
-                ApexFluxWeaponMoveKind.HeavyAttack => wp.HeavyAttack,
-                _ => wp.PlungeAttack,
+                IsCalibrated = true,
+                IsDisabled = false,
+                SubBassShare = medSub,
+                AirBandRatio = medAir,
+                PeakFastEnv = peakFast,
+                PeakAirEnv = peakAir,
+                DurationMs = medDur,
+                SampleCount = _swingSamples.Count,
+                PassCount = 1,
             };
-
-            ApexFluxMoveSignature sig;
-            if (existing != null && existing.IsCalibrated && !existing.IsDisabled)
-            {
-                // Outlier guard: reject pass if SubBassShare differs by > 22% from existing signature.
-                if (MathF.Abs(medSub - existing.SubBassShare) > 0.22f)
-                {
-                    _lastWarning = $"Pass ignored: Sub {medSub * 100f:F0}% didn't match existing {existing.SubBassShare * 100f:F0}% (click Clear to re-record fresh).";
-                    return;
-                }
-
-                int prevPasses = Math.Max(1, existing.PassCount);
-                float oldW = prevPasses / (float)(prevPasses + 1);
-                float newW = 1f - oldW;
-                sig = new ApexFluxMoveSignature
-                {
-                    IsCalibrated = true,
-                    IsDisabled = false,
-                    SubBassShare = existing.SubBassShare * oldW + medSub * newW,
-                    AirBandRatio = existing.AirBandRatio * oldW + medAir * newW,
-                    PeakFastEnv = existing.PeakFastEnv * oldW + peakFast * newW,
-                    PeakAirEnv = existing.PeakAirEnv * oldW + peakAir * newW,
-                    DurationMs = existing.DurationMs * oldW + medDur * newW,
-                    SampleCount = existing.SampleCount + _swingSamples.Count,
-                    PassCount = prevPasses + 1,
-                };
-            }
-            else
-            {
-                sig = new ApexFluxMoveSignature
-                {
-                    IsCalibrated = true,
-                    IsDisabled = false,
-                    SubBassShare = medSub,
-                    AirBandRatio = medAir,
-                    PeakFastEnv = peakFast,
-                    PeakAirEnv = peakAir,
-                    DurationMs = medDur,
-                    SampleCount = _swingSamples.Count,
-                    PassCount = 1,
-                };
-            }
 
             if (move == ApexFluxWeaponMoveKind.LightAttack) wp.LightAttack = sig;
             else if (move == ApexFluxWeaponMoveKind.HeavyAttack) wp.HeavyAttack = sig;
@@ -570,15 +535,14 @@ namespace PadForge.Engine.ApexFlux
         {
             if (_chargedSamples.Count == 0) return;
 
-            // Tight +-220 ms fixed-duration epsilon + hold-duration variance + post-release burst check:
+            // Tight +-220 ms fixed-duration epsilon + hold-duration variance + real rising post-release burst check:
             // - Bows / Crossbows always default to HoldToRelease.
-            // - If the user intentionally held for varying durations (>= 450 ms spread) OR any hold
-            //   had a post-release audio burst (>= 0.015 and >= 1.35x pre-release level), classify as HoldToRelease!
-            // - AutoExecute ONLY applies if peak timing was fixed within +-220 ms AND holds didn't vary
-            //   with post-release bursts AND all holds decayed cleanly while still held.
+            // - A real post-release attack burst must be clearly louder than pre-release (>= 0.030 & >= 1.6x pre-release)
+            //   so a tiny reverb tail after an auto-executed LCA never misclassifies it as HoldToRelease!
             int postReleaseBurstCount = _chargedSamples.Count(s =>
-                s.peakPostRelease >= 0.015f
-                && (s.peakPostRelease >= s.preReleaseEnv * 1.35f || s.peakPostRelease >= s.peakDuringHold * 0.35f));
+                s.peakPostRelease >= 0.030f
+                && s.peakPostRelease >= s.preReleaseEnv * 1.6f
+                && s.peakPostRelease >= s.peakDuringHold * 0.35f);
             int decayedPreReleaseCount = _chargedSamples.Count(s => s.decayedBeforeRelease);
 
             ApexFluxChargeReleaseType releaseType;
@@ -600,10 +564,8 @@ namespace PadForge.Engine.ApexFlux
                 bool fixedTiming = peakSpanMs <= 440; // +-220 ms epsilon
                 bool noPostReleaseBursts = postReleaseBurstCount == 0;
                 bool mostlyDecayedWhileHeld = decayedPreReleaseCount * 2 >= _chargedSamples.Count;
-
-                // If user varied hold durations AND there was any post-release burst, it's definitively HoldToRelease.
-                // Even without a loud post-release burst, varying holds where the user released before silence -> HoldToRelease.
                 bool allHeldPastPeakAndSilent = _chargedSamples.All(s => s.decayedBeforeRelease && s.holdDurMs >= s.peakDuringHoldMs + 350);
+
                 releaseType = (fixedTiming && noPostReleaseBursts && mostlyDecayedWhileHeld && (!varyingHoldDurations || allHeldPastPeakAndSilent))
                     ? ApexFluxChargeReleaseType.AutoExecute
                     : ApexFluxChargeReleaseType.HoldToRelease;
@@ -612,7 +574,7 @@ namespace PadForge.Engine.ApexFlux
             {
                 var s = _chargedSamples[0];
                 bool clearAutoExec = s.decayedBeforeRelease
-                    && s.peakPostRelease < 0.015f
+                    && s.peakPostRelease < 0.030f
                     && s.peakDuringHold > s.peakPostRelease * 1.6f;
                 releaseType = clearAutoExec
                     ? ApexFluxChargeReleaseType.AutoExecute
@@ -628,42 +590,18 @@ namespace PadForge.Engine.ApexFlux
             bool usesAir = _chargedSamples.Any(s => s.usesAir);
 
             var wp = ResolveTargetWeaponLocked();
-            var existing = move == ApexFluxWeaponMoveKind.LightCharged ? wp.LightCharged : wp.HeavyCharged;
-            int prevPasses = (existing?.Mode == ApexFluxChargeMoveMode.Calibrated) ? Math.Max(1, existing.PassCount) : 0;
-
-            ApexFluxChargedMoveSignature sig;
-            if (prevPasses > 0)
+            var sig = new ApexFluxChargedMoveSignature
             {
-                float oldW = prevPasses / (float)(prevPasses + 1);
-                float newW = 1f - oldW;
-                sig = new ApexFluxChargedMoveSignature
-                {
-                    Mode = ApexFluxChargeMoveMode.Calibrated,
-                    ReleaseType = releaseType,
-                    UsesAirBand = existing.UsesAirBand || usesAir,
-                    TypicalDurationMs = existing.TypicalDurationMs * oldW + typicalDurMs * newW,
-                    ChargeSustainedEnv = existing.ChargeSustainedEnv * oldW + avgBass * newW,
-                    ChargeSustainedAirEnv = existing.ChargeSustainedAirEnv * oldW + avgAir * newW,
-                    ExecutionPeakEnv = MathF.Max(existing.ExecutionPeakEnv, execPeak),
-                    SampleCount = existing.SampleCount + _chargedSamples.Count,
-                    PassCount = prevPasses + 1,
-                };
-            }
-            else
-            {
-                sig = new ApexFluxChargedMoveSignature
-                {
-                    Mode = ApexFluxChargeMoveMode.Calibrated,
-                    ReleaseType = releaseType,
-                    UsesAirBand = usesAir,
-                    TypicalDurationMs = typicalDurMs,
-                    ChargeSustainedEnv = avgBass,
-                    ChargeSustainedAirEnv = avgAir,
-                    ExecutionPeakEnv = execPeak,
-                    SampleCount = _chargedSamples.Count,
-                    PassCount = 1,
-                };
-            }
+                Mode = ApexFluxChargeMoveMode.Calibrated,
+                ReleaseType = releaseType,
+                UsesAirBand = usesAir,
+                TypicalDurationMs = typicalDurMs,
+                ChargeSustainedEnv = avgBass,
+                ChargeSustainedAirEnv = avgAir,
+                ExecutionPeakEnv = execPeak,
+                SampleCount = _chargedSamples.Count,
+                PassCount = 1,
+            };
 
             if (move == ApexFluxWeaponMoveKind.LightCharged) wp.LightCharged = sig;
             else if (move == ApexFluxWeaponMoveKind.HeavyCharged) wp.HeavyCharged = sig;

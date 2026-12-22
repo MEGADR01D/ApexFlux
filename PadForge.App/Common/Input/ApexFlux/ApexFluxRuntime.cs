@@ -12,6 +12,13 @@ namespace PadForge.Common.Input.ApexFlux
     /// </summary>
     internal static class ApexFluxRuntime
     {
+        private sealed class RuntimeSwapRule
+        {
+            public ApexFluxWeaponSwapRule Rule;
+            public string[] Tokens;
+            public bool WasDown;
+        }
+
         private sealed class DeviceRuntime : IDisposable
         {
             public readonly ApexFluxAudioPipeline Pipeline = new();
@@ -24,10 +31,7 @@ namespace PadForge.Common.Input.ApexFlux
             public string CachedWeaponPresetId;
             public long CachedWeaponStoreVersion = -1;
             public ApexFluxGameWeaponProfile CachedWeaponProfile;
-            public string[] SwapComboTokens = Array.Empty<string>();
-            public bool SwapComboWasDown;
-            public string[] SwapCombo2Tokens = Array.Empty<string>();
-            public bool SwapCombo2WasDown;
+            public RuntimeSwapRule[] SwapRules = Array.Empty<RuntimeSwapRule>();
             public ApexFluxWeaponClass LastReportedWeaponClass = ApexFluxWeaponClass.Light;
             public bool HasReportedWeaponClass;
 
@@ -99,35 +103,51 @@ namespace PadForge.Common.Input.ApexFlux
             {
                 // Ignore swap presses while idle in a menu (MenuAttenuation < 0.85).
                 bool inMenu = rt.Pipeline.LatestFrame.MenuAttenuation > 0f && rt.Pipeline.LatestFrame.MenuAttenuation < 0.85f;
-
-                var swapTokens = rt.SwapComboTokens;
-                if (swapTokens != null && swapTokens.Length > 0)
+                var rules = rt.SwapRules;
+                if (rules != null)
                 {
-                    bool swapDown = ApexFluxControllerCombo.IsComboPressed(state, swapTokens);
-                    if (swapDown && !rt.SwapComboWasDown && !inMenu)
+                    for (int i = 0; i < rules.Length; i++)
                     {
-                        rt.Guard.NotifyWeaponSwap();
-                        rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
-                        rt.HasReportedWeaponClass = true;
-                        ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
-                            rt.CachedWeaponProfile, rt.LastReportedWeaponClass, "Swapped via Swap 1");
+                        var r = rules[i];
+                        if (r.Tokens == null || r.Tokens.Length == 0) continue;
+                        bool down = ApexFluxControllerCombo.IsComboPressed(state, r.Tokens);
+                        if (down && !r.WasDown && !inMenu)
+                        {
+                            if (r.Rule.Mode == ApexFluxSwapRuleMode.CycleLoadout)
+                            {
+                                rt.Guard.NotifyWeaponSwap();
+                                rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
+                                rt.HasReportedWeaponClass = true;
+                                ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
+                                    rt.CachedWeaponProfile, rt.LastReportedWeaponClass, $"Swapped ({r.Rule.Combo})");
+                            }
+                            else if (r.Rule.Mode == ApexFluxSwapRuleMode.HoldReleaseTarget)
+                            {
+                                rt.Guard.EnterTemporaryWeapon(r.Rule.TargetCategory);
+                                rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
+                                rt.HasReportedWeaponClass = true;
+                                ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
+                                    rt.CachedWeaponProfile, rt.LastReportedWeaponClass, $"Held ({r.Rule.Combo})");
+                            }
+                            else if (r.Rule.Mode == ApexFluxSwapRuleMode.ToggleTarget)
+                            {
+                                rt.Guard.ToggleTargetWeapon(r.Rule.TargetCategory);
+                                rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
+                                rt.HasReportedWeaponClass = true;
+                                ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
+                                    rt.CachedWeaponProfile, rt.LastReportedWeaponClass, $"Toggled ({r.Rule.Combo})");
+                            }
+                        }
+                        else if (!down && r.WasDown && r.Rule.Mode == ApexFluxSwapRuleMode.HoldReleaseTarget)
+                        {
+                            rt.Guard.ExitTemporaryWeapon();
+                            rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
+                            rt.HasReportedWeaponClass = true;
+                            ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
+                                rt.CachedWeaponProfile, rt.LastReportedWeaponClass, "Returned to previous weapon");
+                        }
+                        r.WasDown = down;
                     }
-                    rt.SwapComboWasDown = swapDown;
-                }
-
-                var swap2Tokens = rt.SwapCombo2Tokens;
-                if (swap2Tokens != null && swap2Tokens.Length > 0)
-                {
-                    bool swap2Down = ApexFluxControllerCombo.IsComboPressed(state, swap2Tokens);
-                    if (swap2Down && !rt.SwapCombo2WasDown && !inMenu)
-                    {
-                        rt.Guard.NotifyWeaponSwap();
-                        rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
-                        rt.HasReportedWeaponClass = true;
-                        ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
-                            rt.CachedWeaponProfile, rt.LastReportedWeaponClass, "Swapped via Swap 2");
-                    }
-                    rt.SwapCombo2WasDown = swap2Down;
                 }
             }
 
@@ -184,8 +204,24 @@ namespace PadForge.Common.Input.ApexFlux
                 rt.CachedWeaponPresetId = presetId;
                 rt.CachedWeaponStoreVersion = storeVer;
                 rt.CachedWeaponProfile = ApexFluxWeaponProfileStore.Default.Get(presetId);
-                rt.SwapComboTokens = ApexFluxControllerCombo.ParseTokens(rt.CachedWeaponProfile?.WeaponSwapCombo);
-                rt.SwapCombo2Tokens = ApexFluxControllerCombo.ParseTokens(rt.CachedWeaponProfile?.WeaponSwapCombo2);
+                var rawRules = rt.CachedWeaponProfile?.SwapRules;
+                if (rawRules != null && rawRules.Count > 0)
+                {
+                    var compiled = new RuntimeSwapRule[rawRules.Count];
+                    for (int i = 0; i < rawRules.Count; i++)
+                    {
+                        compiled[i] = new RuntimeSwapRule
+                        {
+                            Rule = rawRules[i],
+                            Tokens = ApexFluxControllerCombo.ParseTokens(rawRules[i].Combo),
+                        };
+                    }
+                    rt.SwapRules = compiled;
+                }
+                else
+                {
+                    rt.SwapRules = Array.Empty<RuntimeSwapRule>();
+                }
             }
 
             rt.Pipeline.SetTelemetryEnabled(cfg.ApexFluxTelemetryLogEnabled);

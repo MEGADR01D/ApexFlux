@@ -8441,7 +8441,7 @@
                                                                    Padding="10,4" Margin="0,0,0,4"/>
                                                     </WrapPanel>
 
-                                                    <!-- Dynamic Loadout Weapon Slots (+ / - any category!) -->
+                                                    <!-- Reorderable Clickable Loadout Weapon Cards (◀ / ▶ order = cycling order!) -->
                                                     <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxActiveLoadoutSlots}" Margin="0,0,0,4">
                                                         <ItemsControl.ItemsPanel>
                                                             <ItemsPanelTemplate>
@@ -8452,22 +8452,39 @@
                                                             <DataTemplate>
                                                                 <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
                                                                         BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                                                        BorderThickness="1" CornerRadius="5" Padding="6,3" Margin="0,0,6,4">
+                                                                        BorderThickness="1" CornerRadius="6" Padding="6,4" Margin="0,0,6,4">
                                                                     <StackPanel Orientation="Horizontal">
-                                                                        <Path Data="{Binding VectorIcon}" Fill="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                                                              Stretch="Uniform" Width="14" Height="14" Margin="0,0,5,0"
-                                                                              VerticalAlignment="Center" Visibility="{Binding HasVectorIconVisibility}"/>
-                                                                        <Image Source="{Binding CustomImage}" Width="16" Height="16" Stretch="UniformToFill"
-                                                                               Margin="0,0,5,0" VerticalAlignment="Center" Visibility="{Binding HasCustomImageVisibility}"/>
-                                                                        <TextBlock VerticalAlignment="Center" FontSize="11.5">
-                                                                            <Run Text="{Binding CategoryBadge, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                                            <Run Text=": " Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                                            <Run Text="{Binding DisplayName, Mode=OneWay}" FontWeight="SemiBold"/>
-                                                                        </TextBlock>
-                                                                        <ui:Button Content="−" Padding="6,0" Margin="6,0,0,0" FontWeight="Bold"
-                                                                                   ToolTip="Remove weapon from this loadout"
-                                                                                   Command="{Binding DataContext.DeviceConfig.RemoveWeaponFromActiveLoadoutCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                                   CommandParameter="{Binding WeaponId}"/>
+                                                                        <ui:Button Content="◀" Padding="5,1" Margin="0,0,2,0" FontSize="10"
+                                                                                   IsEnabled="{Binding CanMoveLeft}" ToolTip="Move left in cycle order"
+                                                                                   Command="{Binding DataContext.DeviceConfig.MoveLoadoutSlotLeftCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                                   CommandParameter="{Binding SlotIndex}"/>
+                                                                        <ui:Button Content="▶" Padding="5,1" Margin="0,0,5,0" FontSize="10"
+                                                                                   IsEnabled="{Binding CanMoveRight}" ToolTip="Move right in cycle order"
+                                                                                   Command="{Binding DataContext.DeviceConfig.MoveLoadoutSlotRightCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                                   CommandParameter="{Binding SlotIndex}"/>
+                                                                        <TextBlock Text="{Binding CategoryBadge}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                                   FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                                                        <ComboBox ItemsSource="{Binding Choices}"
+                                                                                  SelectedValuePath="Id"
+                                                                                  SelectedValue="{Binding SelectedWeaponId, Mode=TwoWay}"
+                                                                                  MinWidth="145" Margin="0,0,5,0">
+                                                                            <ComboBox.ItemTemplate>
+                                                                                <DataTemplate>
+                                                                                    <StackPanel Orientation="Horizontal">
+                                                                                        <Path Data="{Binding VectorIcon}" Fill="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                                              Stretch="Uniform" Width="13" Height="13" Margin="0,0,5,0"
+                                                                                              VerticalAlignment="Center" Visibility="{Binding HasVectorIconVisibility}"/>
+                                                                                        <Image Source="{Binding CustomImage}" Width="15" Height="15" Stretch="UniformToFill"
+                                                                                               Margin="0,0,5,0" VerticalAlignment="Center" Visibility="{Binding HasCustomImageVisibility}"/>
+                                                                                        <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" FontSize="11.5"/>
+                                                                                    </StackPanel>
+                                                                                </DataTemplate>
+                                                                            </ComboBox.ItemTemplate>
+                                                                        </ComboBox>
+                                                                        <ui:Button Content="−" Padding="6,1" FontWeight="Bold"
+                                                                                   ToolTip="Remove category from this loadout"
+                                                                                   Command="{Binding DataContext.DeviceConfig.RemoveLoadoutSlotAtCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                                   CommandParameter="{Binding SlotIndex}"/>
                                                                     </StackPanel>
                                                                 </Border>
                                                             </DataTemplate>
@@ -8475,25 +8492,12 @@
                                                     </ItemsControl>
 
                                                     <WrapPanel Margin="0,0,0,4">
-                                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxAllWeaponsForLoadoutAdd}"
-                                                                  SelectedValuePath="Id"
-                                                                  SelectedValue="{Binding DeviceConfig.ApexFluxWeaponIdToAddToLoadout, Mode=TwoWay}"
-                                                                  MinWidth="200" Margin="0,0,6,4">
-                                                            <ComboBox.ItemTemplate>
-                                                                <DataTemplate>
-                                                                    <StackPanel Orientation="Horizontal">
-                                                                        <Path Data="{Binding VectorIcon}" Fill="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                                                              Stretch="Uniform" Width="14" Height="14" Margin="0,0,6,0"
-                                                                              VerticalAlignment="Center" Visibility="{Binding HasVectorIconVisibility}"/>
-                                                                        <Image Source="{Binding CustomImage}" Width="16" Height="16" Stretch="UniformToFill"
-                                                                               Margin="0,0,6,0" VerticalAlignment="Center" Visibility="{Binding HasCustomImageVisibility}"/>
-                                                                        <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"/>
-                                                                    </StackPanel>
-                                                                </DataTemplate>
-                                                            </ComboBox.ItemTemplate>
-                                                        </ComboBox>
-                                                        <ui:Button Content="+ Add to Loadout" Command="{Binding DeviceConfig.AddWeaponToActiveLoadoutCommand}"
-                                                                   ToolTip="Add any weapon category (Melee, Bow, Skills, Firearms) to this loadout."
+                                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxFlatWeaponCategoryChoices}"
+                                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                                  SelectedValue="{Binding DeviceConfig.ApexFluxCategoryToAddToLoadout, Mode=TwoWay}"
+                                                                  MinWidth="170" Margin="0,0,6,4"/>
+                                                        <ui:Button Content="+ Add Category" Command="{Binding DeviceConfig.AddCategoryToActiveLoadoutCommand}"
+                                                                   ToolTip="Add a weapon category slot to this loadout."
                                                                    Padding="10,4" Margin="0,0,0,4"/>
                                                     </WrapPanel>
 
@@ -8626,7 +8630,8 @@
                                             <WrapPanel Margin="0,4,0,6">
                                                 <ui:Button Content="{Binding DeviceConfig.ApexFluxWeaponWizardButtonText}"
                                                            Command="{Binding DeviceConfig.ToggleApexFluxWeaponWizardCommand}"
-                                                           ToolTip="Start or cancel the guided Weapon Wizard for the selected weapon."
+                                                           IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}"
+                                                           ToolTip="Start or cancel the guided Weapon Wizard for the selected user weapon."
                                                            Margin="0,0,8,4" Padding="12,5"/>
                                                 <ui:Button Content="Save &amp; Next"
                                                            Command="{Binding DeviceConfig.SaveAndAdvanceApexFluxWeaponStepCommand}"
@@ -8660,9 +8665,9 @@
                                                     </DockPanel>
 
                                                     <DockPanel Margin="0,3">
-                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                            <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" ToolTip="Iteratively refine Light Attack (median + outlier protection)." Command="{Binding DeviceConfig.RecordApexFluxWeaponLaCommand}"/>
-                                                            <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" ToolTip="Wipe Light Attack back to Auto for a clean re-record." Command="{Binding DeviceConfig.ResetApexFluxWeaponLaCommand}"/>
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
+                                                            <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" ToolTip="Record Light Attack in one clean pass (median rejects flubs)." Command="{Binding DeviceConfig.RecordApexFluxWeaponLaCommand}"/>
+                                                            <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" ToolTip="Wipe Light Attack back to Auto." Command="{Binding DeviceConfig.ResetApexFluxWeaponLaCommand}"/>
                                                             <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon/game has no Light Attack on this trigger (disables melee trigger force)." Command="{Binding DeviceConfig.SetApexFluxWeaponLaNoneCommand}"/>
                                                             <ui:Button Content="Auto" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponLaCommand}"/>
                                                         </StackPanel>
@@ -8673,9 +8678,9 @@
                                                     </DockPanel>
 
                                                     <DockPanel Margin="0,3">
-                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                            <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" ToolTip="Iteratively refine Heavy Attack (median + outlier protection)." Command="{Binding DeviceConfig.RecordApexFluxWeaponHaCommand}"/>
-                                                            <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" ToolTip="Wipe Heavy Attack back to Auto for a clean re-record." Command="{Binding DeviceConfig.ResetApexFluxWeaponHaCommand}"/>
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
+                                                            <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" ToolTip="Record Heavy Attack in one clean pass (median rejects flubs)." Command="{Binding DeviceConfig.RecordApexFluxWeaponHaCommand}"/>
+                                                            <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" ToolTip="Wipe Heavy Attack back to Auto." Command="{Binding DeviceConfig.ResetApexFluxWeaponHaCommand}"/>
                                                             <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon/game has no Heavy Attack on this trigger (disables melee trigger force)." Command="{Binding DeviceConfig.SetApexFluxWeaponHaNoneCommand}"/>
                                                             <ui:Button Content="Auto" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponHaCommand}"/>
                                                         </StackPanel>
@@ -8686,7 +8691,7 @@
                                                     </DockPanel>
 
                                                     <DockPanel Margin="0,3">
-                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
                                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxLcaFlipText}" Padding="7,2" Margin="3,0,0,0"
                                                                        IsEnabled="{Binding DeviceConfig.IsApexFluxLcaCalibrated}"
                                                                        ToolTip="Flip calibrated Light Charged between Auto-Execute (Case 1) and Hold-to-Release (Case 2)."
@@ -8703,7 +8708,7 @@
                                                     </DockPanel>
 
                                                     <DockPanel Margin="0,3">
-                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
                                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxHcaFlipText}" Padding="7,2" Margin="3,0,0,0"
                                                                        IsEnabled="{Binding DeviceConfig.IsApexFluxHcaCalibrated}"
                                                                        ToolTip="Flip calibrated Heavy Charged between Auto-Execute (Case 1) and Hold-to-Release (Case 2)."
@@ -8720,7 +8725,7 @@
                                                     </DockPanel>
 
                                                     <DockPanel Margin="0,3">
-                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
                                                             <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponPlungeCommand}"/>
                                                             <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponPlungeCommand}"/>
                                                             <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon/game has no Plunge attack." Command="{Binding DeviceConfig.SetApexFluxWeaponPlungeNoneCommand}"/>
@@ -8734,34 +8739,41 @@
                                                 </StackPanel>
                                             </Border>
 
-                                            <!-- 3. Dual Weapon Swap Controller Inputs (Switching Attack + Silent Swap) -->
+                                            <!-- 3. Unlimited Controller Swap Rules (Cycle / Hold-Release / Toggle) -->
                                             <StackPanel Margin="0,4,0,2">
-                                                <TextBlock Text="Weapon Swap Buttons (Optional — Supports 2 Swap Inputs)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"
-                                                           ToolTip="Capture up to 2 controller inputs (e.g. Swap 1 = L1 + A switching attack, Swap 2 = D-Pad Down silent swap). Uses 3-swing audio verification to self-correct."/>
-                                                <WrapPanel VerticalAlignment="Center" Margin="0,0,0,2">
-                                                    <TextBlock Text="Swap 1:" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,4"/>
-                                                    <TextBlock Text="{Binding DeviceConfig.ApexFluxWeaponSwapComboDisplay}"
-                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                               VerticalAlignment="Center" FontSize="12" Margin="0,0,10,4"/>
-                                                    <ui:Button Content="{Binding DeviceConfig.ApexFluxWeaponSwapCaptureButtonText}"
-                                                               Command="{Binding DeviceConfig.ToggleCaptureApexFluxWeaponSwapCommand}"
-                                                               Padding="9,3" Margin="0,0,6,4"/>
-                                                    <ui:Button Content="Clear"
-                                                               Command="{Binding DeviceConfig.ClearApexFluxWeaponSwapCommand}"
-                                                               Padding="8,3" Margin="0,0,0,4"/>
-                                                </WrapPanel>
-                                                <WrapPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Swap 2:" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,4"/>
-                                                    <TextBlock Text="{Binding DeviceConfig.ApexFluxWeaponSwapCombo2Display}"
-                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                               VerticalAlignment="Center" FontSize="12" Margin="0,0,10,4"/>
-                                                    <ui:Button Content="{Binding DeviceConfig.ApexFluxWeaponSwap2CaptureButtonText}"
-                                                               Command="{Binding DeviceConfig.ToggleCaptureApexFluxWeaponSwap2Command}"
-                                                               Padding="9,3" Margin="0,0,6,4"/>
-                                                    <ui:Button Content="Clear"
-                                                               Command="{Binding DeviceConfig.ClearApexFluxWeaponSwap2Command}"
-                                                               Padding="8,3" Margin="0,0,0,4"/>
-                                                </WrapPanel>
+                                                <DockPanel Margin="0,0,0,4">
+                                                    <ui:Button DockPanel.Dock="Right" Content="+ Add Swap Rule"
+                                                               Command="{Binding DeviceConfig.AddApexFluxSwapRuleCommand}"
+                                                               Padding="9,3"/>
+                                                    <TextBlock Text="Weapon Swap Rules (Cycle, Hold-Release e.g. L1+R2 Bow, or Toggle)"
+                                                               FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                </DockPanel>
+                                                <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxSwapRules}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <WrapPanel Margin="0,2,0,4" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding ComboDisplay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                           VerticalAlignment="Center" FontSize="12" MinWidth="110" Margin="0,0,6,2"/>
+                                                                <ui:Button Content="{Binding CaptureButtonText}"
+                                                                           Command="{Binding DataContext.DeviceConfig.CaptureApexFluxSwapRuleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                           CommandParameter="{Binding RuleId}"
+                                                                           Padding="8,3" Margin="0,0,6,2"/>
+                                                                <ComboBox ItemsSource="{Binding DataContext.DeviceConfig.ApexFluxSwapRuleModeChoices, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                          DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                                          SelectedValue="{Binding Mode, Mode=TwoWay}"
+                                                                          MinWidth="125" Margin="0,0,6,2"/>
+                                                                <ComboBox ItemsSource="{Binding DataContext.DeviceConfig.ApexFluxFlatWeaponCategoryChoices, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                          DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                                          SelectedValue="{Binding TargetCategory, Mode=TwoWay}"
+                                                                          Visibility="{Binding TargetCategoryVisibility}"
+                                                                          MinWidth="135" Margin="0,0,6,2"/>
+                                                                <ui:Button Content="−" Padding="7,2" FontWeight="Bold" ToolTip="Remove swap rule"
+                                                                           Command="{Binding DataContext.DeviceConfig.RemoveApexFluxSwapRuleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                           CommandParameter="{Binding RuleId}" Margin="0,0,0,2"/>
+                                                            </WrapPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
                                             </StackPanel>
                                         </StackPanel>
                                     </Expander>

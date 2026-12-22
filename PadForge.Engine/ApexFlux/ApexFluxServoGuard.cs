@@ -151,6 +151,21 @@ namespace PadForge.Engine.ApexFlux
             lock (_gate) _weaponWeight.NotifyWeaponSwap();
         }
 
+        public void EnterTemporaryWeapon(ApexFluxWeaponClass target)
+        {
+            lock (_gate) _weaponWeight.EnterTemporaryWeapon(target);
+        }
+
+        public void ExitTemporaryWeapon()
+        {
+            lock (_gate) _weaponWeight.ExitTemporaryWeapon();
+        }
+
+        public void ToggleTargetWeapon(ApexFluxWeaponClass target)
+        {
+            lock (_gate) _weaponWeight.ToggleTargetWeapon(target);
+        }
+
         public ApexFluxServoGuard(ApexFluxServoGuardConfig config = null)
         {
             _config = config ?? new ApexFluxServoGuardConfig();
@@ -269,12 +284,16 @@ namespace PadForge.Engine.ApexFlux
                 // 1. Decoupled grip rumble (fires even with fingers off triggers).
                 var (gripLow, gripHigh) = EvaluateGripOnly(in dsp, gameRumbleLow, gameRumbleHigh);
 
-                // Update weapon-weight estimator when either trigger was recently pulled.
+                // Update weapon-weight estimator ONLY on regular non-charged swings (NEVER during a deep
+                // hold / charged attack so loud LCA audio can never flip Light -> Heavy mid-charge!).
                 float dz = _config.ClampedPullDeadzone;
                 if (leftTriggerPos / 255f >= dz) _left.LastActivePullMs = nowMs;
                 if (rightTriggerPos / 255f >= dz) _right.LastActivePullMs = nowMs;
-                bool recentAttackPull = (_left.LastActivePullMs > 0 && nowMs - _left.LastActivePullMs <= 350)
-                    || (_right.LastActivePullMs > 0 && nowMs - _right.LastActivePullMs <= 350);
+                bool anyChargingOrDeepHeld = _left.ChargeConfirmed || _right.ChargeConfirmed
+                    || _left.DeepHoldMs >= 180f || _right.DeepHoldMs >= 180f;
+                bool recentAttackPull = !anyChargingOrDeepHeld
+                    && ((_left.LastActivePullMs > 0 && nowMs - _left.LastActivePullMs <= 350)
+                        || (_right.LastActivePullMs > 0 && nowMs - _right.LastActivePullMs <= 350));
                 _weaponWeight.ObserveTransient(in dsp, recentAttackPull);
 
                 // 2. Per-trigger controller-state gating, duty guard, deadband & token bucket.
