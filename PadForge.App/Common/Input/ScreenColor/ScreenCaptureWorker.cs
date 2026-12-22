@@ -72,7 +72,10 @@ namespace PadForge.Common.Input.ScreenColor
         internal const int WorkShare = 4;
 
         internal const int GrabTimeoutMs = 100;
-        internal const int RetryMinMs = 250;
+        // Wait 1600 ms after an exclusive-fullscreen mode switch (ACCESS_LOST) so HDR
+        // screen-capture apps like HyperHDR (~1050 ms) / SignalRGB / Chroma re-acquire
+        // DXGI Desktop Duplication cleanly first without DXGI_ERROR_NOT_CURRENTLY_AVAILABLE.
+        internal const int RetryMinMs = 1600;
         /// <summary>The longest wait while no way of reading the screen runs on
         /// this PC.</summary>
         internal const int RetryMaxMs = 8000;

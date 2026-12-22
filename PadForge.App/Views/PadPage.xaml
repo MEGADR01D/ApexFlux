@@ -8305,13 +8305,17 @@
                                                   IsChecked="{Binding DeviceConfig.PeripheralLightingEnabled, Mode=TwoWay}"/>
                                     </controls:SettingRow>
 
-                                    <controls:SettingRow Grow="True" MinHeight="44">
-                                        <TextBlock Text="Genre / Game Preset" Style="{StaticResource DzSubLabel}" VerticalAlignment="Top" Margin="0,10,0,0"/>
-                                        <WrapPanel VerticalAlignment="Center">
+                                    <Grid Margin="0,4,0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Genre / Game Preset" Style="{StaticResource DzSubLabel}" VerticalAlignment="Top" Margin="0,10,12,0"/>
+                                        <WrapPanel Grid.Column="1" VerticalAlignment="Center">
                                             <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxPresetChoices}"
                                                       DisplayMemberPath="DisplayName" SelectedValuePath="Id"
                                                       SelectedValue="{Binding DeviceConfig.ApexFluxSelectedPresetId, Mode=TwoWay}"
-                                                      MinWidth="230" Margin="0,2,8,4" VerticalAlignment="Center">
+                                                      MinWidth="230" MaxWidth="360" Margin="0,2,8,4" VerticalAlignment="Center">
                                                 <ComboBox.ItemContainerStyle>
                                                     <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
                                                         <Setter Property="IsEnabled" Value="{Binding IsSelectable}"/>
@@ -8344,7 +8348,7 @@
                                                        ToolTip="View and apply saved timestamped calibration runs for the selected preset."
                                                        Margin="0,2,0,4" Padding="10,4"/>
                                         </WrapPanel>
-                                    </controls:SettingRow>
+                                    </Grid>
 
                                     <Border Visibility="{Binding DeviceConfig.NewApexFluxPresetPanelOpen, Converter={StaticResource BoolToVisibilityConverter}}"
                                             Background="{DynamicResource ControlFillColorDefaultBrush}"
@@ -8438,9 +8442,9 @@
                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxCalibrationButtonText}"
                                                        Command="{Binding DeviceConfig.ToggleApexFluxCalibrationCommand}"
                                                        Margin="0,0,8,4" Padding="12,5"/>
-                                            <ui:Button Content="Reset to Pass 1 (Light Weapons)"
+                                            <ui:Button Content="Reset to Pass 1"
                                                        Command="{Binding DeviceConfig.ResetApexFluxCalibrationCommand}"
-                                                       ToolTip="Reset calibration back to Pass 1 (Light weapons) regardless of saved calibration runs."
+                                                       ToolTip="Reset game-profile calibration back to Pass 1 (fresh global sensitivity &amp; grip-gain baseline)."
                                                        Margin="0,0,8,4" Padding="10,5"/>
                                         </WrapPanel>
                                         <controls:SettingRow Grow="True" MinHeight="40">
