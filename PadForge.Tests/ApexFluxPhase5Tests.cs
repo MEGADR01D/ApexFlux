@@ -83,12 +83,15 @@ namespace PadForge.Tests
         }
 
         [Fact]
-        public void HotkeyParserDefaultsToCtrlShiftF12AndParsesCustomShortcuts()
+        public void HotkeyParserDefaultsToCtrlShiftF10AndParsesCustomShortcuts()
         {
             var def = ApexFluxHotkeyParser.ParseOrDefault(null);
-            Assert.Equal("Ctrl+Shift+F12", def.DisplayText);
+            Assert.Equal("Ctrl+Shift+F10", def.DisplayText);
             Assert.True(def.Ctrl && def.Shift && !def.Alt);
-            Assert.Equal(0x7B, def.VirtualKey);
+            Assert.Equal(0x79, def.VirtualKey);
+
+            Assert.Equal("Ctrl+Shift+F11", ApexFluxHotkeyParser.DefaultWeaponSkip.DisplayText);
+            Assert.Equal("Ctrl+Shift+F12", ApexFluxHotkeyParser.DefaultWeapon.DisplayText);
 
             var custom = ApexFluxHotkeyParser.ParseOrDefault("alt + f10");
             Assert.Equal("Alt+F10", custom.DisplayText);
@@ -96,7 +99,7 @@ namespace PadForge.Tests
             Assert.Equal(0x79, custom.VirtualKey);
 
             var invalid = ApexFluxHotkeyParser.ParseOrDefault("not-a-key");
-            Assert.Equal("Ctrl+Shift+F12", invalid.DisplayText);
+            Assert.Equal("Ctrl+Shift+F10", invalid.DisplayText);
         }
 
         [Fact]
