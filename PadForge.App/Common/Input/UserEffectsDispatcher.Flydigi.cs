@@ -58,6 +58,7 @@ namespace PadForge.Common.Input
         private readonly Dictionary<Guid, uint> _pinnedGamePid = new();
         private readonly Dictionary<Guid, string> _lastAutoMatchedExe = new();
         private readonly Dictionary<Guid, bool> _yieldedToSpaceStation = new();
+        private readonly Dictionary<Guid, bool> _wasApexFluxHybridEnabled = new();
         private long _lastSpaceStationWarnMs;
 
         /// <summary>A Flydigi pad on this slot shows a game's, a mod's or
@@ -133,20 +134,77 @@ namespace PadForge.Common.Input
             }
             _yieldedToSpaceStation[ud.InstanceGuid] = false;
 
+            // Run foreground game auto-matching even when a competitive profile disabled ApexFlux,
+            // so switching out of e.g. Rocket League into another game re-enables the engine automatically.
+            if (session.Identity.Model == FlydigiApexModel.Apex5)
+            {
+                TryAutoMatchApexFluxPreset(ud, devCfg);
+            }
+
             // Opt-in ApexFlux hybrid arbiter for Flydigi Apex 5.
             if (devCfg.ApexFluxHybridEnabled && session.Identity.Model == FlydigiApexModel.Apex5)
             {
+                _wasApexFluxHybridEnabled[ud.InstanceGuid] = true;
                 return DriveApexFluxTriggers(ud, session, sides, devCfg, left, right, haveLeft, haveRight, nowMs);
             }
 
-            // Hybrid arbiter is OFF: ensure no stale ForceSilence or loopback remains active.
+            // Hybrid arbiter is OFF: ensure no stale ForceSilence, trigger hold, or loopback remains active.
             ApexFluxRuntime.ClearHybridState(ud.InstanceGuid);
+            if (_wasApexFluxHybridEnabled.TryGetValue(ud.InstanceGuid, out bool wasHybridOn) && wasHybridOn)
+            {
+                _wasApexFluxHybridEnabled[ud.InstanceGuid] = false;
+                session.FlushCleanTeardown();
+            }
 
             bool held = DriveFlydigiSide(session, sides, 1, FlydigiTriggerSide.Right, right, haveRight,
                 impulseRight, rightLinger, steerVib, steerRes, devCfg, nowMs);
             held |= DriveFlydigiSide(session, sides, 0, FlydigiTriggerSide.Left, left, haveLeft,
                 impulseLeft, leftLinger, steerVib, steerRes, devCfg, nowMs);
             return held;
+        }
+
+        private void TryAutoMatchApexFluxPreset(UserDevice ud, DeviceSlotConfig devCfg)
+        {
+            if (!devCfg.ApexFluxAutoMatchCuratedGames) return;
+            string matchedProfile = ForegroundMonitorService.CurrentMatchedProfileId;
+            string fgExe = ForegroundMonitorService.CurrentForegroundExePath;
+            uint fgPid = ForegroundMonitorService.CurrentForegroundPid;
+            bool fgIsNonGame = fgPid == 0 || IsDesktopOrNonGameExe(fgExe);
+            if (fgIsNonGame || string.IsNullOrEmpty(fgExe)) return;
+
+            if (_lastAutoMatchedExe.TryGetValue(ud.InstanceGuid, out string prevExe)
+                && string.Equals(prevExe, fgExe, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            _lastAutoMatchedExe[ud.InstanceGuid] = fgExe;
+            if (!string.IsNullOrEmpty(matchedProfile)) return;
+
+            var customMatch = ApexFluxCustomPresetStore.Default.FindByExecutable(fgExe);
+            if (customMatch != null)
+            {
+                devCfg.ApplyCustomApexFluxPreset(customMatch);
+                return;
+            }
+
+            DiscoveredGame scannedFg = null;
+            bool fgIsKnownGame = ApexFluxGameLibraryScanner.TryLookupScannedGame(fgExe, out scannedFg)
+                || ApexFluxPresets.TryMatchGame(null, null, fgExe, out _);
+
+            ApexFluxPreset chosen = null;
+            if (ApexFluxPresets.TryMatchGame(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, out var curated))
+                chosen = curated;
+            else if (fgIsKnownGame)
+                chosen = ApexFluxPresets.InferGenrePreset(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, scannedFg?.SteamAppId);
+
+            if (chosen != null)
+            {
+                var latestCal = ApexFluxCalibrationStore.Default.GetLatestForPreset(chosen.Id);
+                if (latestCal != null)
+                    devCfg.ApplyCalibratedSnapshot(latestCal);
+                else
+                    devCfg.ApplyApexFluxPreset(chosen);
+            }
         }
 
         private bool DriveApexFluxTriggers(UserDevice ud, FlydigiApexSession session, FlydigiSides sides, DeviceSlotConfig devCfg,
@@ -161,45 +219,9 @@ namespace PadForge.Common.Input
             string fgExe = ForegroundMonitorService.CurrentForegroundExePath;
             uint fgPid = ForegroundMonitorService.CurrentForegroundPid;
             bool fgIsNonGame = fgPid == 0 || IsDesktopOrNonGameExe(fgExe);
-            DiscoveredGame scannedFg = null;
             bool fgIsKnownGame = !fgIsNonGame
-                && (ApexFluxGameLibraryScanner.TryLookupScannedGame(fgExe, out scannedFg)
+                && (ApexFluxGameLibraryScanner.TryLookupScannedGame(fgExe, out _)
                     || ApexFluxPresets.TryMatchGame(null, null, fgExe, out _));
-
-            // Auto-apply preset on foreground game change: custom profile -> curated game -> genre -> balanced.
-            if (devCfg.ApexFluxAutoMatchCuratedGames && !fgIsNonGame && !string.IsNullOrEmpty(fgExe))
-            {
-                if (!_lastAutoMatchedExe.TryGetValue(ud.InstanceGuid, out string prevExe)
-                    || !string.Equals(prevExe, fgExe, StringComparison.OrdinalIgnoreCase))
-                {
-                    _lastAutoMatchedExe[ud.InstanceGuid] = fgExe;
-                    if (string.IsNullOrEmpty(matchedProfile))
-                    {
-                        var customMatch = ApexFluxCustomPresetStore.Default.FindByExecutable(fgExe);
-                        if (customMatch != null)
-                        {
-                            devCfg.ApplyCustomApexFluxPreset(customMatch);
-                        }
-                        else
-                        {
-                            ApexFluxPreset chosen = null;
-                            if (ApexFluxPresets.TryMatchGame(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, out var curated))
-                                chosen = curated;
-                            else if (fgIsKnownGame)
-                                chosen = ApexFluxPresets.InferGenrePreset(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, scannedFg?.SteamAppId);
-
-                            if (chosen != null)
-                            {
-                                var latestCal = ApexFluxCalibrationStore.Default.GetLatestForPreset(chosen.Id);
-                                if (latestCal != null)
-                                    devCfg.ApplyCalibratedSnapshot(latestCal);
-                                else
-                                    devCfg.ApplyApexFluxPreset(chosen);
-                            }
-                        }
-                    }
-                }
-            }
 
             // Tracked game detection:
             // - With Auto-Profile Switching configured, the matched profile owns focus.

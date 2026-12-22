@@ -1460,6 +1460,8 @@ namespace PadForge.ViewModels
             void DoApply()
             {
                 SetApexFluxSelectedPresetIdSilent(entry.PresetId);
+                ApexFluxHybridEnabled = true;
+                Apex5Custom12ZoneEnabled = true;
                 ApexFluxTransientSensitivity = entry.Sensitivity;
                 ApexFluxGripGainPercent = entry.GripGainPercent;
                 ApexFluxPullDeadzonePercent = entry.PullDeadzonePercent;
@@ -2165,6 +2167,8 @@ namespace PadForge.ViewModels
             void DoApply()
             {
                 SetApexFluxSelectedPresetIdSilent(preset.Id);
+                ApexFluxHybridEnabled = true;
+                Apex5Custom12ZoneEnabled = true;
                 ApexFluxTransientSensitivity = preset.TransientSensitivity;
                 ApexFluxPullDeadzonePercent = preset.PullDeadzonePercent;
                 ApexFluxMaxTriggerForcePercent = preset.MaxTriggerForcePercent;
@@ -2188,6 +2192,8 @@ namespace PadForge.ViewModels
             void DoApply()
             {
                 SetApexFluxSelectedPresetIdSilent(custom.Id);
+                ApexFluxHybridEnabled = custom.HybridEnabled;
+                Apex5Custom12ZoneEnabled = custom.Lighting12ZoneEnabled;
                 ApexFluxTransientSensitivity = custom.TransientSensitivity;
                 ApexFluxPullDeadzonePercent = custom.PullDeadzonePercent;
                 ApexFluxMaxTriggerForcePercent = custom.MaxTriggerForcePercent;
@@ -2241,7 +2247,9 @@ namespace PadForge.ViewModels
                     ApexFluxTriggerScheme,
                     ApexFluxCustomLeftTriggerRole,
                     ApexFluxCustomRightTriggerRole,
-                    ApexFluxYieldToSpaceStation);
+                    ApexFluxYieldToSpaceStation,
+                    ApexFluxHybridEnabled,
+                    Apex5Custom12ZoneEnabled);
                 if (saved != null)
                 {
                     // Existing custom preset list didn't change — avoid rebuilding ItemsSource so ComboBox stays rock-solid.
@@ -2273,7 +2281,9 @@ namespace PadForge.ViewModels
                     ApexFluxTriggerScheme,
                     ApexFluxCustomLeftTriggerRole,
                     ApexFluxCustomRightTriggerRole,
-                    ApexFluxYieldToSpaceStation);
+                    ApexFluxYieldToSpaceStation,
+                    ApexFluxHybridEnabled,
+                    Apex5Custom12ZoneEnabled);
                 NewApexFluxPresetName = string.Empty;
                 NewApexFluxPresetExeHint = string.Empty;
                 NewApexFluxPresetPanelOpen = false;

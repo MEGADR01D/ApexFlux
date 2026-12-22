@@ -2372,11 +2372,14 @@ namespace PadForge.Common.Input
 
         private static bool AnyApexFluxHybridEnabled(DeviceSlotConfig cfg, IReadOnlyDictionary<Guid, DeviceSlotConfig> perDeviceCfgs)
         {
-            if (cfg?.ApexFluxHybridEnabled == true) return true;
+            static bool WantsLane(DeviceSlotConfig c) => c != null && (c.ApexFluxHybridEnabled
+                || (c.ApexFluxAutoMatchCuratedGames && PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.Default.HasAnyDisabledProfile()));
+
+            if (WantsLane(cfg)) return true;
             if (perDeviceCfgs != null)
             {
                 foreach (var pair in perDeviceCfgs)
-                    if (pair.Value?.ApexFluxHybridEnabled == true) return true;
+                    if (WantsLane(pair.Value)) return true;
             }
             return false;
         }

@@ -19,7 +19,9 @@ namespace PadForge.Engine.ApexFlux
         ApexFluxTriggerScheme TriggerScheme,
         ApexFluxSingleTriggerRole CustomLeftRole,
         ApexFluxSingleTriggerRole CustomRightRole,
-        bool YieldToSpaceStation);
+        bool YieldToSpaceStation,
+        bool HybridEnabled = true,
+        bool Lighting12ZoneEnabled = true);
 
     /// <summary>
     /// Persists user-created custom presets (and the built-in editable "user:custom" slot)
@@ -87,6 +89,15 @@ namespace PadForge.Engine.ApexFlux
             }
         }
 
+        public bool HasAnyDisabledProfile()
+        {
+            lock (_gate)
+            {
+                EnsureLoadedLocked();
+                return _presets.Any(p => !p.HybridEnabled);
+            }
+        }
+
         public ApexFluxCustomPreset CreateNew(
             string displayName,
             string executableHint,
@@ -99,7 +110,9 @@ namespace PadForge.Engine.ApexFlux
             ApexFluxTriggerScheme triggerScheme,
             ApexFluxSingleTriggerRole customLeftRole,
             ApexFluxSingleTriggerRole customRightRole,
-            bool yieldToSpaceStation)
+            bool yieldToSpaceStation,
+            bool hybridEnabled = true,
+            bool lighting12ZoneEnabled = true)
         {
             string cleanName = string.IsNullOrWhiteSpace(displayName)
                 ? $"Custom Profile ({DateTime.Now:yyyy-MM-dd HH:mm:ss})"
@@ -118,7 +131,9 @@ namespace PadForge.Engine.ApexFlux
                 TriggerScheme: triggerScheme,
                 CustomLeftRole: customLeftRole,
                 CustomRightRole: customRightRole,
-                YieldToSpaceStation: yieldToSpaceStation);
+                YieldToSpaceStation: yieldToSpaceStation,
+                HybridEnabled: hybridEnabled,
+                Lighting12ZoneEnabled: lighting12ZoneEnabled);
 
             lock (_gate)
             {
@@ -140,7 +155,9 @@ namespace PadForge.Engine.ApexFlux
             ApexFluxTriggerScheme triggerScheme,
             ApexFluxSingleTriggerRole customLeftRole,
             ApexFluxSingleTriggerRole customRightRole,
-            bool yieldToSpaceStation)
+            bool yieldToSpaceStation,
+            bool hybridEnabled = true,
+            bool lighting12ZoneEnabled = true)
         {
             if (!IsCustomPresetId(id)) return null;
 
@@ -166,7 +183,9 @@ namespace PadForge.Engine.ApexFlux
                     TriggerScheme: triggerScheme,
                     CustomLeftRole: customLeftRole,
                     CustomRightRole: customRightRole,
-                    YieldToSpaceStation: yieldToSpaceStation);
+                    YieldToSpaceStation: yieldToSpaceStation,
+                    HybridEnabled: hybridEnabled,
+                    Lighting12ZoneEnabled: lighting12ZoneEnabled);
 
                 if (idx >= 0)
                     _presets[idx] = updated;

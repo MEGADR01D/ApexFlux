@@ -8117,21 +8117,27 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- ApexFlux Hybrid Engine: DualSense + WASAPI audio-gated fallback for Apex 5 -->
+                        <!-- ApexFlux Engine: DualSense + WASAPI audio-gated fallback for Apex 5 -->
                         <Border x:Name="ApexFluxHybridCard" Style="{StaticResource CardBorder}" Margin="0,12,0,0">
                             <StackPanel>
-                                <DockPanel LastChildFill="False" Margin="0,2,0,6">
-                                    <TextBlock Text="ApexFlux Hybrid Engine" Style="{StaticResource HeroCardTitle}"/>
-                                    <Border Style="{StaticResource ChipSteel}" Margin="10,0,0,0">
-                                        <TextBlock Text="Apex 5" VerticalAlignment="Center"/>
-                                    </Border>
-                                </DockPanel>
-
-                                <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
-                                    <TextBlock Text="Enable Hybrid Arbiter &amp; Audio Fallback" Style="{StaticResource EndsLabel}"/>
-                                    <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
-                                              IsChecked="{Binding DeviceConfig.ApexFluxHybridEnabled, Mode=TwoWay}"/>
-                                </controls:SettingRow>
+                                <!-- Darker header strip with master power switch (saved per profile, ON by default) -->
+                                <Border Background="#26000000" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                        BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,8">
+                                    <DockPanel LastChildFill="False">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Left">
+                                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7E8;"
+                                                       FontSize="15" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                            <TextBlock Text="ApexFlux Engine" Style="{StaticResource HeroCardTitle}" VerticalAlignment="Center"/>
+                                            <Border Style="{StaticResource ChipSteel}" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="Apex 5" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.ApexFluxHybridEnabled, Mode=TwoWay}"
+                                                  ToolTip="Master switch for the ApexFlux engine (saved per profile, ON by default). Runs native DualSense triggers when available and falls back to audio-driven triggers &amp; rumble when not."/>
+                                    </DockPanel>
+                                </Border>
 
                                 <StackPanel IsEnabled="{Binding DeviceConfig.ApexFluxHybridEnabled}">
                                     <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
@@ -8141,7 +8147,8 @@
                                     </controls:SettingRow>
 
                                     <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
-                                        <TextBlock Text="Hybrid Audio Assist (Fill Quiet DualSense Gaps)" Style="{StaticResource EndsLabel}"/>
+                                        <TextBlock Text="Fill Quiet DualSense Gaps (Audio Assist)" Style="{StaticResource EndsLabel}"
+                                                   ToolTip="When a game natively supports DualSense triggers (e.g. bow draw), still layer audio-driven triggers &amp; rumble during attacks that have no DualSense effect."/>
                                         <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
                                                   IsChecked="{Binding DeviceConfig.ApexFluxAudioAssistInDualSense, Mode=TwoWay}"/>
                                     </controls:SettingRow>
@@ -8283,9 +8290,10 @@
                                                   SelectedValue="{Binding DeviceConfig.ApexFluxChargeRampSpeed, Mode=TwoWay}"
                                                   MinWidth="220" VerticalAlignment="Center"/>
                                     </controls:SettingRow>
+                                </StackPanel>
 
-                                    <!-- Presets, Auto-Calibrate, Library Scanner & Space Station Yield -->
-                                    <Separator Margin="0,8,0,8" Opacity="0.25"/>
+                                <!-- Presets stay enabled even when ApexFlux engine is OFF so competitive game profiles can be saved/switched -->
+                                <Separator Margin="0,8,0,8" Opacity="0.25"/>
 
                                     <controls:SettingRow Grow="True" MinHeight="44">
                                         <TextBlock Text="Genre / Game Preset" Style="{StaticResource DzSubLabel}"/>
@@ -8365,6 +8373,7 @@
                                         </TextBlock.Style>
                                     </TextBlock>
 
+                                <StackPanel IsEnabled="{Binding DeviceConfig.ApexFluxHybridEnabled}">
                                     <Border Visibility="{Binding DeviceConfig.ApexFluxCalibratedHistoryOpen, Converter={StaticResource BoolToVisibilityConverter}}"
                                             Background="{DynamicResource ControlFillColorDefaultBrush}"
                                             BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
