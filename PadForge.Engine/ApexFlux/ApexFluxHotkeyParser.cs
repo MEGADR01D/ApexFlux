@@ -30,10 +30,16 @@ namespace PadForge.Engine.ApexFlux
 
         public static ApexFluxHotkey ParseOrDefault(string text, ApexFluxHotkey fallback)
         {
-            if (string.IsNullOrWhiteSpace(text)) return fallback;
+            return TryParse(text, out var hk) ? hk : fallback;
+        }
+
+        public static bool TryParse(string text, out ApexFluxHotkey hotkey)
+        {
+            hotkey = default;
+            if (string.IsNullOrWhiteSpace(text)) return false;
 
             var parts = text.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (parts.Length == 0) return fallback;
+            if (parts.Length == 0) return false;
 
             bool ctrl = false, shift = false, alt = false;
             int vk = 0;
@@ -53,7 +59,7 @@ namespace PadForge.Engine.ApexFlux
                 }
             }
 
-            if (vk == 0 || keyLabel == null) return fallback;
+            if (vk == 0 || keyLabel == null) return false;
 
             var normalized = new List<string>(4);
             if (ctrl) normalized.Add("Ctrl");
@@ -61,7 +67,8 @@ namespace PadForge.Engine.ApexFlux
             if (alt) normalized.Add("Alt");
             normalized.Add(keyLabel);
 
-            return new ApexFluxHotkey(ctrl, shift, alt, vk, string.Join("+", normalized));
+            hotkey = new ApexFluxHotkey(ctrl, shift, alt, vk, string.Join("+", normalized));
+            return true;
         }
 
         public static bool TryFormatVirtualKey(bool ctrl, bool shift, bool alt, int vk, out string displayText)

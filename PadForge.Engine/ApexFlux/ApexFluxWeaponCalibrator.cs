@@ -29,6 +29,8 @@ namespace PadForge.Engine.ApexFlux
         private bool _isWizard;
         private ApexFluxGameWeaponProfile _workingProfile;
         private ApexFluxWeaponClass _weaponClass;
+        private string _targetWeaponId;
+        private string _lastWarning = string.Empty;
         private readonly List<ApexFluxWeaponMoveKind> _queue = new();
         private int _queueIndex;
 
@@ -54,7 +56,7 @@ namespace PadForge.Engine.ApexFlux
         private long _lastCompletedSwingMs;
 
         // Charged attack accumulators (supports 1 or more charge holds before user presses Save)
-        private readonly List<(ApexFluxChargeReleaseType releaseType, bool usesAir, float durMs, float avgBass, float avgAir, float execPeak)> _chargedSamples = new();
+        private readonly List<(long holdDurMs, long peakDuringHoldMs, bool decayedBeforeRelease, float peakDuringHold, float peakPostRelease, bool usesAir, float avgBass, float avgAir)> _chargedSamples = new();
         private bool _chargeHoldQualified;
         private float _chargePeakDuringHold;
         private float _chargePeakPostRelease;
@@ -72,16 +74,25 @@ namespace PadForge.Engine.ApexFlux
             get { lock (_gate) return _isActive; }
         }
 
+        public string LastWarning
+        {
+            get { lock (_gate) return _lastWarning; }
+        }
+
         public void StartWizard(
             ApexFluxGameWeaponProfile existingProfile,
             ApexFluxWeaponClass weaponClass,
             bool includeAmbientStep,
-            long nowMs)
+            long nowMs,
+            string targetWeaponId = null)
         {
             lock (_gate)
             {
                 _workingProfile = existingProfile?.Clone() ?? new ApexFluxGameWeaponProfile();
+                _workingProfile.EnsureLibraryInitialized();
                 _weaponClass = weaponClass;
+                _targetWeaponId = targetWeaponId;
+                _lastWarning = string.Empty;
                 _isWizard = true;
                 _queue.Clear();
                 if (includeAmbientStep) _queue.Add(ApexFluxWeaponMoveKind.Ambient);
@@ -100,12 +111,16 @@ namespace PadForge.Engine.ApexFlux
             ApexFluxGameWeaponProfile existingProfile,
             ApexFluxWeaponClass weaponClass,
             ApexFluxWeaponMoveKind move,
-            long nowMs)
+            long nowMs,
+            string targetWeaponId = null)
         {
             lock (_gate)
             {
                 _workingProfile = existingProfile?.Clone() ?? new ApexFluxGameWeaponProfile();
+                _workingProfile.EnsureLibraryInitialized();
                 _weaponClass = weaponClass;
+                _targetWeaponId = targetWeaponId;
+                _lastWarning = string.Empty;
                 _isWizard = false;
                 _queue.Clear();
                 _queue.Add(move);
@@ -437,17 +452,17 @@ namespace PadForge.Engine.ApexFlux
             float avgBass = _chargeSustainedBassSum / frames;
             float avgAir = _chargeSustainedAirSum / frames;
             float ambAir = _workingProfile.HasAmbientBaseline ? MathF.Max(_workingProfile.AmbientAirFloor, 0.002f) : 0.006f;
-
-            var releaseType = (_chargeDecayedBeforeRelease && _chargePeakDuringHold > _chargePeakPostRelease * 1.15f)
-                ? ApexFluxChargeReleaseType.AutoExecute
-                : ApexFluxChargeReleaseType.HoldToRelease;
-
             bool usesAir = avgAir >= MathF.Max(0.010f, ambAir * 1.35f) && avgAir >= avgBass * 0.65f;
-            float typicalDurMs = releaseType == ApexFluxChargeReleaseType.AutoExecute && _chargePeakDuringHoldMs >= 450
-                ? Math.Clamp(_chargePeakDuringHoldMs + 350f, 600f, 8000f)
-                : Math.Clamp(_chargeHoldDurationMs, 600f, 8000f);
 
-            _chargedSamples.Add((releaseType, usesAir, typicalDurMs, avgBass, avgAir, MathF.Max(_chargePeakDuringHold, _chargePeakPostRelease)));
+            _chargedSamples.Add((
+                _chargeHoldDurationMs,
+                _chargePeakDuringHoldMs,
+                _chargeDecayedBeforeRelease,
+                _chargePeakDuringHold,
+                _chargePeakPostRelease,
+                usesAir,
+                avgBass,
+                avgAir));
             _inPostReleaseWindow = false;
             _chargeHoldQualified = false;
             _chargePeakDuringHold = 0f;
@@ -460,53 +475,180 @@ namespace PadForge.Engine.ApexFlux
             _chargeSilenceBeforeReleaseMs = 0;
         }
 
-        private ApexFluxWeaponMoveKind CurrentMoveLocked()
-            => _queueIndex < _queue.Count ? _queue[_queueIndex] : ApexFluxWeaponMoveKind.Ambient;
+        private ApexFluxWeaponClassProfile ResolveTargetWeaponLocked()
+        {
+            var named = _workingProfile.FindNamedWeapon(_targetWeaponId);
+            if (named?.Data != null) return named.Data;
+
+            var active = _workingProfile.GetActiveLoadout();
+            string activeSlotId = _weaponClass switch
+            {
+                ApexFluxWeaponClass.Light => active.LightWeaponId,
+                ApexFluxWeaponClass.Medium => active.MediumWeaponId,
+                ApexFluxWeaponClass.Heavy => active.HeavyWeaponId,
+                ApexFluxWeaponClass.BowCrossbow => active.RangedWeaponId,
+                ApexFluxWeaponClass.MagicSkills => active.SpecialWeaponId,
+                _ => active.FirearmsWeaponId,
+            };
+            var slotNamed = _workingProfile.FindNamedWeapon(activeSlotId)
+                ?? _workingProfile.NamedWeapons.FirstOrDefault(w => w.Category == _weaponClass);
+            if (slotNamed?.Data != null) return slotNamed.Data;
+            return _workingProfile.GetWeapon(_weaponClass);
+        }
 
         private void CommitSwingMoveLocked(ApexFluxWeaponMoveKind move)
         {
             if (_swingSamples.Count == 0) return;
-            var sig = new ApexFluxMoveSignature
+
+            // Median inside the pass rejects any single accidental wrong swing.
+            float medSub = Median(_swingSamples.Select(s => s.subShare).ToList());
+            float medAir = Median(_swingSamples.Select(s => s.airRatio).ToList());
+            float medDur = Median(_swingSamples.Select(s => s.durMs).ToList());
+            float peakFast = _swingSamples.Max(s => s.peakFast);
+            float peakAir = _swingSamples.Max(s => s.peakAir);
+
+            var wp = ResolveTargetWeaponLocked();
+            var existing = move switch
             {
-                IsCalibrated = true,
-                SubBassShare = _swingSamples.Average(s => s.subShare),
-                AirBandRatio = _swingSamples.Average(s => s.airRatio),
-                PeakFastEnv = _swingSamples.Max(s => s.peakFast),
-                PeakAirEnv = _swingSamples.Max(s => s.peakAir),
-                DurationMs = _swingSamples.Average(s => s.durMs),
-                SampleCount = _swingSamples.Count,
+                ApexFluxWeaponMoveKind.LightAttack => wp.LightAttack,
+                ApexFluxWeaponMoveKind.HeavyAttack => wp.HeavyAttack,
+                _ => wp.PlungeAttack,
             };
 
-            var wp = _workingProfile.GetWeapon(_weaponClass);
+            ApexFluxMoveSignature sig;
+            if (existing != null && existing.IsCalibrated && !existing.IsDisabled)
+            {
+                // Outlier guard: reject pass if SubBassShare differs by > 22% from existing signature.
+                if (MathF.Abs(medSub - existing.SubBassShare) > 0.22f)
+                {
+                    _lastWarning = $"Pass ignored: Sub {medSub * 100f:F0}% didn't match existing {existing.SubBassShare * 100f:F0}% (click Clear to re-record fresh).";
+                    return;
+                }
+
+                int prevPasses = Math.Max(1, existing.PassCount);
+                float oldW = prevPasses / (float)(prevPasses + 1);
+                float newW = 1f - oldW;
+                sig = new ApexFluxMoveSignature
+                {
+                    IsCalibrated = true,
+                    IsDisabled = false,
+                    SubBassShare = existing.SubBassShare * oldW + medSub * newW,
+                    AirBandRatio = existing.AirBandRatio * oldW + medAir * newW,
+                    PeakFastEnv = existing.PeakFastEnv * oldW + peakFast * newW,
+                    PeakAirEnv = existing.PeakAirEnv * oldW + peakAir * newW,
+                    DurationMs = existing.DurationMs * oldW + medDur * newW,
+                    SampleCount = existing.SampleCount + _swingSamples.Count,
+                    PassCount = prevPasses + 1,
+                };
+            }
+            else
+            {
+                sig = new ApexFluxMoveSignature
+                {
+                    IsCalibrated = true,
+                    IsDisabled = false,
+                    SubBassShare = medSub,
+                    AirBandRatio = medAir,
+                    PeakFastEnv = peakFast,
+                    PeakAirEnv = peakAir,
+                    DurationMs = medDur,
+                    SampleCount = _swingSamples.Count,
+                    PassCount = 1,
+                };
+            }
+
             if (move == ApexFluxWeaponMoveKind.LightAttack) wp.LightAttack = sig;
             else if (move == ApexFluxWeaponMoveKind.HeavyAttack) wp.HeavyAttack = sig;
             else if (move == ApexFluxWeaponMoveKind.PlungeAttack) wp.PlungeAttack = sig;
+            _workingProfile.SyncActiveLoadoutToSlots();
         }
 
         private void CommitChargedMoveLocked(ApexFluxWeaponMoveKind move)
         {
             if (_chargedSamples.Count == 0) return;
 
-            int autoExecVotes = _chargedSamples.Count(s => s.releaseType == ApexFluxChargeReleaseType.AutoExecute);
-            var releaseType = autoExecVotes * 2 >= _chargedSamples.Count
-                ? ApexFluxChargeReleaseType.AutoExecute
-                : ApexFluxChargeReleaseType.HoldToRelease;
+            // Tight +-220 ms fixed-duration epsilon + post-release burst check:
+            // AutoExecute only applies if execution happened while held (no post-release attack burst)
+            // AND across 2+ holds the execution peak timestamp stayed fixed within +-220 ms (440 ms span).
+            int postReleaseBurstCount = _chargedSamples.Count(s =>
+                s.peakPostRelease >= 0.032f && s.peakPostRelease >= s.peakDuringHold * 0.45f);
+            int decayedPreReleaseCount = _chargedSamples.Count(s => s.decayedBeforeRelease);
 
-            var sig = new ApexFluxChargedMoveSignature
+            ApexFluxChargeReleaseType releaseType;
+            if (_chargedSamples.Count >= 2)
             {
-                Mode = ApexFluxChargeMoveMode.Calibrated,
-                ReleaseType = releaseType,
-                UsesAirBand = _chargedSamples.Any(s => s.usesAir),
-                TypicalDurationMs = _chargedSamples.Average(s => s.durMs),
-                ChargeSustainedEnv = _chargedSamples.Average(s => s.avgBass),
-                ChargeSustainedAirEnv = _chargedSamples.Average(s => s.avgAir),
-                ExecutionPeakEnv = _chargedSamples.Max(s => s.execPeak),
-                SampleCount = _chargedSamples.Count,
-            };
+                long minPeakMs = _chargedSamples.Min(s => s.peakDuringHoldMs);
+                long maxPeakMs = _chargedSamples.Max(s => s.peakDuringHoldMs);
+                long peakSpanMs = maxPeakMs - minPeakMs;
 
-            var wp = _workingProfile.GetWeapon(_weaponClass);
+                bool fixedTiming = peakSpanMs <= 440; // +-220 ms epsilon
+                bool noPostReleaseBursts = postReleaseBurstCount == 0;
+                bool mostlyDecayedWhileHeld = decayedPreReleaseCount * 2 >= _chargedSamples.Count;
+
+                releaseType = (fixedTiming && noPostReleaseBursts && mostlyDecayedWhileHeld)
+                    ? ApexFluxChargeReleaseType.AutoExecute
+                    : ApexFluxChargeReleaseType.HoldToRelease;
+            }
+            else
+            {
+                var s = _chargedSamples[0];
+                bool clearAutoExec = s.decayedBeforeRelease
+                    && s.peakPostRelease < 0.032f
+                    && s.peakDuringHold > s.peakPostRelease * 1.4f;
+                releaseType = clearAutoExec
+                    ? ApexFluxChargeReleaseType.AutoExecute
+                    : ApexFluxChargeReleaseType.HoldToRelease;
+            }
+
+            float avgBass = Median(_chargedSamples.Select(s => s.avgBass).ToList());
+            float avgAir = Median(_chargedSamples.Select(s => s.avgAir).ToList());
+            float execPeak = _chargedSamples.Max(s => MathF.Max(s.peakDuringHold, s.peakPostRelease));
+            float typicalDurMs = releaseType == ApexFluxChargeReleaseType.AutoExecute
+                ? Math.Clamp(Median(_chargedSamples.Select(s => (float)s.peakDuringHoldMs + 350f).ToList()), 600f, 8000f)
+                : Math.Clamp(Median(_chargedSamples.Select(s => (float)s.holdDurMs).ToList()), 600f, 8000f);
+            bool usesAir = _chargedSamples.Any(s => s.usesAir);
+
+            var wp = ResolveTargetWeaponLocked();
+            var existing = move == ApexFluxWeaponMoveKind.LightCharged ? wp.LightCharged : wp.HeavyCharged;
+            int prevPasses = (existing?.Mode == ApexFluxChargeMoveMode.Calibrated) ? Math.Max(1, existing.PassCount) : 0;
+
+            ApexFluxChargedMoveSignature sig;
+            if (prevPasses > 0)
+            {
+                float oldW = prevPasses / (float)(prevPasses + 1);
+                float newW = 1f - oldW;
+                sig = new ApexFluxChargedMoveSignature
+                {
+                    Mode = ApexFluxChargeMoveMode.Calibrated,
+                    ReleaseType = releaseType,
+                    UsesAirBand = existing.UsesAirBand || usesAir,
+                    TypicalDurationMs = existing.TypicalDurationMs * oldW + typicalDurMs * newW,
+                    ChargeSustainedEnv = existing.ChargeSustainedEnv * oldW + avgBass * newW,
+                    ChargeSustainedAirEnv = existing.ChargeSustainedAirEnv * oldW + avgAir * newW,
+                    ExecutionPeakEnv = MathF.Max(existing.ExecutionPeakEnv, execPeak),
+                    SampleCount = existing.SampleCount + _chargedSamples.Count,
+                    PassCount = prevPasses + 1,
+                };
+            }
+            else
+            {
+                sig = new ApexFluxChargedMoveSignature
+                {
+                    Mode = ApexFluxChargeMoveMode.Calibrated,
+                    ReleaseType = releaseType,
+                    UsesAirBand = usesAir,
+                    TypicalDurationMs = typicalDurMs,
+                    ChargeSustainedEnv = avgBass,
+                    ChargeSustainedAirEnv = avgAir,
+                    ExecutionPeakEnv = execPeak,
+                    SampleCount = _chargedSamples.Count,
+                    PassCount = 1,
+                };
+            }
+
             if (move == ApexFluxWeaponMoveKind.LightCharged) wp.LightCharged = sig;
             else if (move == ApexFluxWeaponMoveKind.HeavyCharged) wp.HeavyCharged = sig;
+            _workingProfile.SyncActiveLoadoutToSlots();
         }
 
         private bool AdvanceOrFinishLocked(long nowMs, out ApexFluxGameWeaponProfile savedProfile)
@@ -553,6 +695,11 @@ namespace PadForge.Engine.ApexFlux
             _chargeSilenceBeforeReleaseMs = 0;
             _lastFrameMs = nowMs;
         }
+
+        private ApexFluxWeaponMoveKind CurrentMoveLocked()
+            => _queueIndex < _queue.Count ? _queue[_queueIndex] : ApexFluxWeaponMoveKind.Ambient;
+
+        private static float Median(List<float> values) => Percentile(values, 0.50f);
 
         private static float Percentile(List<float> values, float p)
         {

@@ -26,6 +26,8 @@ namespace PadForge.Common.Input.ApexFlux
             public ApexFluxGameWeaponProfile CachedWeaponProfile;
             public string[] SwapComboTokens = Array.Empty<string>();
             public bool SwapComboWasDown;
+            public string[] SwapCombo2Tokens = Array.Empty<string>();
+            public bool SwapCombo2WasDown;
 
             public void Dispose() => Pipeline.Dispose();
         }
@@ -93,13 +95,25 @@ namespace PadForge.Common.Input.ApexFlux
 
             if (!ApexFluxCalibrationService.TryFeedControllerInputForSwapCapture(state))
             {
+                // Ignore swap presses while idle in a menu (MenuAttenuation < 0.85).
+                bool inMenu = rt.Pipeline.LatestFrame.MenuAttenuation > 0f && rt.Pipeline.LatestFrame.MenuAttenuation < 0.85f;
+
                 var swapTokens = rt.SwapComboTokens;
                 if (swapTokens != null && swapTokens.Length > 0)
                 {
                     bool swapDown = ApexFluxControllerCombo.IsComboPressed(state, swapTokens);
-                    if (swapDown && !rt.SwapComboWasDown)
+                    if (swapDown && !rt.SwapComboWasDown && !inMenu)
                         rt.Guard.NotifyWeaponSwap();
                     rt.SwapComboWasDown = swapDown;
+                }
+
+                var swap2Tokens = rt.SwapCombo2Tokens;
+                if (swap2Tokens != null && swap2Tokens.Length > 0)
+                {
+                    bool swap2Down = ApexFluxControllerCombo.IsComboPressed(state, swap2Tokens);
+                    if (swap2Down && !rt.SwapCombo2WasDown && !inMenu)
+                        rt.Guard.NotifyWeaponSwap();
+                    rt.SwapCombo2WasDown = swap2Down;
                 }
             }
 
@@ -157,6 +171,7 @@ namespace PadForge.Common.Input.ApexFlux
                 rt.CachedWeaponStoreVersion = storeVer;
                 rt.CachedWeaponProfile = ApexFluxWeaponProfileStore.Default.Get(presetId);
                 rt.SwapComboTokens = ApexFluxControllerCombo.ParseTokens(rt.CachedWeaponProfile?.WeaponSwapCombo);
+                rt.SwapCombo2Tokens = ApexFluxControllerCombo.ParseTokens(rt.CachedWeaponProfile?.WeaponSwapCombo2);
             }
 
             rt.Pipeline.SetTelemetryEnabled(cfg.ApexFluxTelemetryLogEnabled);

@@ -526,5 +526,73 @@ namespace PadForge.Tests
             Assert.Equal(ApexFluxChargeReleaseType.HoldToRelease, saved.Heavy.HeavyCharged.ReleaseType);
             Assert.True(saved.Heavy.HeavyCharged.UsesAirBand);
         }
+
+        [Fact]
+        public void ThreeSwingPostSwapCheckSelfCorrectsAfterNoisyFirstSwing()
+        {
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:swap3" };
+            profile.Light.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, SubBassShare = 0.20f, AirBandRatio = 0.45f, PeakFastEnv = 0.04f };
+            profile.Heavy.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, SubBassShare = 0.58f, AirBandRatio = 0.22f, PeakFastEnv = 0.09f };
+
+            var est = new ApexFluxWeaponWeightEstimator();
+            est.SetWeaponProfile(profile);
+
+            // Optimistically swap Light -> Heavy.
+            est.NotifyWeaponSwap();
+            Assert.Equal(ApexFluxWeaponClass.Heavy, est.CurrentWeaponClass);
+
+            // Suppose swap failed (player still actually on Light), OR swing #1 had noisy heavy boss audio,
+            // followed by 2 clean Light swings -> cumulative 3-swing check must self-correct to Light!
+            var noisyHeavySwing = new AudioHapticDspFrame(
+                1000, SubBassEnergy: 0.055f, MidBassEnergy: 0.040f,
+                FastEnvelope: 0.085f, SlowFloor: 0.005f, TransientRatio: 4f,
+                GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0f, 0f, 0f, 0f, ChargeAirFastEnv: 0.02f);
+            var cleanLightSwing1 = new AudioHapticDspFrame(
+                1400, SubBassEnergy: 0.008f, MidBassEnergy: 0.032f,
+                FastEnvelope: 0.040f, SlowFloor: 0.005f, TransientRatio: 4f,
+                GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0f, 0f, 0f, 0f, ChargeAirFastEnv: 0.032f);
+            var cleanLightSwing2 = cleanLightSwing1 with { TimestampMs = 1800 };
+
+            est.ObserveTransient(in noisyHeavySwing, attackTriggerActiveRecently: true);
+            est.ObserveTransient(in cleanLightSwing1, attackTriggerActiveRecently: true);
+            est.ObserveTransient(in cleanLightSwing2, attackTriggerActiveRecently: true);
+
+            Assert.Equal(ApexFluxWeaponClass.Light, est.CurrentWeaponClass);
+        }
+
+        [Fact]
+        public void IterativeCalibratorRejectsWrongWeaponOutlierAndAutoNamesLoadouts()
+        {
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:lib" };
+            profile.EnsureLibraryInitialized();
+            var lw = profile.NamedWeapons[0];
+            lw.Name = "Nameless Sword";
+            lw.Data.LightAttack = new ApexFluxMoveSignature
+            {
+                IsCalibrated = true, SubBassShare = 0.20f, AirBandRatio = 0.45f,
+                PeakFastEnv = 0.04f, DurationMs = 260f, SampleCount = 4, PassCount = 1,
+            };
+            var hw = profile.NamedWeapons[2];
+            hw.Name = "Mo Blade";
+            Assert.Equal("Nameless Sword + Mo Blade", profile.GetLoadoutDisplayName(profile.GetActiveLoadout()));
+
+            // Record an accidental Heavy swing (Sub ~60%) while refining Nameless Sword (Sub 20%) -> rejected!
+            var cal = new ApexFluxWeaponCalibrator();
+            cal.StartSingleMove(profile, ApexFluxWeaponClass.Light, ApexFluxWeaponMoveKind.LightAttack, nowMs: 1000, targetWeaponId: lw.Id);
+            cal.RecordTriggerState(200, 0, nowMs: 1000);
+            for (long t = 1020; t <= 1200; t += 40)
+            {
+                var f = new AudioHapticDspFrame(
+                    t, SubBassEnergy: 0.060f, MidBassEnergy: 0.040f,
+                    FastEnvelope: 0.08f, SlowFloor: 0.005f, TransientRatio: 5f,
+                    GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0f, 0f, 0f, 0f);
+                cal.RecordFrame(in f, out _, out _, out _);
+            }
+            cal.RecordTriggerState(0, 0, nowMs: 1220);
+            cal.SaveCurrentStepAndAdvance(nowMs: 1500, out var saved, out _);
+
+            Assert.Contains("Pass ignored", cal.LastWarning);
+            Assert.Equal(1, saved.FindNamedWeapon(lw.Id).Data.LightAttack.PassCount);
+        }
     }
 }

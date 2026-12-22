@@ -81,6 +81,9 @@ namespace PadForge.Engine.ApexFlux
         private ApexFluxWeaponClass _matchedClass = ApexFluxWeaponClass.Light;
         private int _pendingSwitchVotes;
         private ApexFluxWeaponClass _pendingClass = ApexFluxWeaponClass.Light;
+        private int _swapVerifySwingsRemaining;
+        private readonly float[] _swapSimilarityAccum = new float[6];
+        private long _lastSwingObserveMs;
 
         public float CurrentWeight => _weight;
 
@@ -102,30 +105,37 @@ namespace PadForge.Engine.ApexFlux
         }
 
         /// <summary>
-        /// Called when the user presses their optional controller weapon-swap combo.
-        /// Cycles to the next calibrated weapon class immediately and clears hysteresis
-        /// so the next swing locks onto the newly equipped weapon without delay.
+        /// Called when the user presses either optional controller weapon-swap combo.
+        /// Optimistically switches to the next calibrated weapon in the active Loadout
+        /// immediately and arms a 3-swing verification window (1st swing optimistic verify +
+        /// 2 follow-up swings double/triple-check using cumulative similarity scores).
         /// </summary>
         public void NotifyWeaponSwap()
         {
             _pendingSwitchVotes = 0;
+            _swapVerifySwingsRemaining = 3;
+            Array.Clear(_swapSimilarityAccum, 0, _swapSimilarityAccum.Length);
+
             if (_weaponProfile != null && _weaponProfile.HasAnyCalibratedWeapon)
             {
-                var available = new System.Collections.Generic.List<ApexFluxWeaponClass>(3);
-                if (_weaponProfile.Light?.HasAnyData == true) available.Add(ApexFluxWeaponClass.Light);
-                if (_weaponProfile.Medium?.HasAnyData == true) available.Add(ApexFluxWeaponClass.Medium);
-                if (_weaponProfile.Heavy?.HasAnyData == true) available.Add(ApexFluxWeaponClass.Heavy);
+                var available = new System.Collections.Generic.List<ApexFluxWeaponClass>(6);
+                void AddIfActive(ApexFluxWeaponClass cls)
+                {
+                    if (_weaponProfile.GetWeapon(cls)?.HasAnyData == true)
+                        available.Add(cls);
+                }
+                AddIfActive(ApexFluxWeaponClass.Light);
+                AddIfActive(ApexFluxWeaponClass.Medium);
+                AddIfActive(ApexFluxWeaponClass.Heavy);
+                AddIfActive(ApexFluxWeaponClass.BowCrossbow);
+                AddIfActive(ApexFluxWeaponClass.MagicSkills);
+                AddIfActive(ApexFluxWeaponClass.Firearms);
 
                 if (available.Count >= 2)
                 {
                     int idx = available.IndexOf(_matchedClass);
                     _matchedClass = available[(idx + 1) % available.Count];
-                    _weight = _matchedClass switch
-                    {
-                        ApexFluxWeaponClass.Light => 0.15f,
-                        ApexFluxWeaponClass.Medium => 0.50f,
-                        _ => 0.88f,
-                    };
+                    _weight = ClassToDefaultWeight(_matchedClass);
                     return;
                 }
             }
@@ -142,6 +152,16 @@ namespace PadForge.Engine.ApexFlux
                 _weight = 0.18f;
             }
         }
+
+        private static float ClassToDefaultWeight(ApexFluxWeaponClass cls) => cls switch
+        {
+            ApexFluxWeaponClass.Light => 0.15f,
+            ApexFluxWeaponClass.Medium => 0.50f,
+            ApexFluxWeaponClass.Heavy => 0.90f,
+            ApexFluxWeaponClass.BowCrossbow => 0.35f,
+            ApexFluxWeaponClass.MagicSkills => 0.40f,
+            _ => 0.55f,
+        };
 
         public void SetCalibrationAnchors(float? lightSubShare, float? heavySubShare)
         {
@@ -163,13 +183,15 @@ namespace PadForge.Engine.ApexFlux
             _weight = 0.35f;
             _matchedClass = ApexFluxWeaponClass.Light;
             _pendingSwitchVotes = 0;
+            _swapVerifySwingsRemaining = 0;
+            Array.Clear(_swapSimilarityAccum, 0, _swapSimilarityAccum.Length);
+            _lastSwingObserveMs = 0;
         }
 
         /// <summary>
         /// Updates the rolling weapon weight estimate only on clear combat impacts
-        /// using spectral timbre (or nearest-neighbor matching against calibrated weapon
-        /// templates when available) so quiet air swings never drag a heavy weapon's
-        /// weight down or make light weapons drift heavy.
+        /// using spectral timbre (or similarity matching against calibrated weapon
+        /// templates, with 3-swing post-swap verification &amp; self-correction).
         /// </summary>
         public void ObserveTransient(in AudioHapticDspFrame dsp, bool attackTriggerActiveRecently)
         {
@@ -181,58 +203,97 @@ namespace PadForge.Engine.ApexFlux
 
             if (_weaponProfile != null && _weaponProfile.HasAnyCalibratedWeapon)
             {
+                // Debounce per-swing verification to >= 180 ms between distinct swing observations
+                // so a single swing's audio frames don't consume all 3 verification swings at once.
+                bool isNewSwing = dsp.TimestampMs <= 0 || _lastSwingObserveMs == 0 || (dsp.TimestampMs - _lastSwingObserveMs) >= 180;
                 float fastEnv = dsp.FastEnvelope;
                 float airRatio = (fastEnv + dsp.ChargeAirFastEnv) > 1e-5f
                     ? dsp.ChargeAirFastEnv / (fastEnv + dsp.ChargeAirFastEnv)
                     : 0.35f;
 
                 ApexFluxWeaponClass best = _matchedClass;
-                float bestDist = float.MaxValue;
+                float bestSim = -1f;
+                float currentSim = 0f;
                 int anchors = 0;
+                Span<float> frameSims = stackalloc float[6];
 
-                void Consider(ApexFluxWeaponClassProfile wp)
+                for (int i = 0; i < 6; i++)
                 {
-                    if (wp == null || !wp.HasTimbreAnchor) return;
+                    var cls = (ApexFluxWeaponClass)i;
+                    var wp = _weaponProfile.GetWeapon(cls);
+                    if (wp == null || !wp.HasTimbreAnchor) continue;
                     anchors++;
                     float dSub = subShare - wp.GetAverageSubBassShare();
                     float dAir = (airRatio - wp.GetAverageAirBandRatio()) * 0.45f;
                     float dEnv = (fastEnv - wp.GetAveragePeakFastEnv()) * 0.25f;
                     float dist = dSub * dSub + dAir * dAir + dEnv * dEnv;
-                    if (dist < bestDist)
+                    float sim = 1f / (0.02f + dist);
+                    frameSims[i] = sim;
+                    if (cls == _matchedClass) currentSim = sim;
+                    if (sim > bestSim)
                     {
-                        bestDist = dist;
-                        best = wp.WeaponClass;
+                        bestSim = sim;
+                        best = cls;
                     }
                 }
 
-                Consider(_weaponProfile.Light);
-                Consider(_weaponProfile.Medium);
-                Consider(_weaponProfile.Heavy);
-
                 if (anchors >= 2)
                 {
-                    if (best == _matchedClass)
+                    if (_swapVerifySwingsRemaining > 0)
                     {
-                        _pendingSwitchVotes = 0;
-                    }
-                    else
-                    {
-                        if (best == _pendingClass) _pendingSwitchVotes++;
-                        else { _pendingClass = best; _pendingSwitchVotes = 1; }
-
-                        if (_pendingSwitchVotes >= 3)
+                        if (isNewSwing)
                         {
-                            _matchedClass = best;
+                            _lastSwingObserveMs = dsp.TimestampMs;
+                            for (int i = 0; i < 6; i++)
+                                _swapSimilarityAccum[i] += frameSims[i];
+
+                            _swapVerifySwingsRemaining--;
+
+                            // Pick highest cumulative similarity score across the 1..3 verification swings
+                            // (1st swing optimistic verify + 2 follow-up swings double/triple-check!).
+                            ApexFluxWeaponClass cumBest = _matchedClass;
+                            float cumBestScore = -1f;
+                            float cumCurrentScore = _swapSimilarityAccum[(int)_matchedClass];
+                            for (int i = 0; i < 6; i++)
+                            {
+                                if (_swapSimilarityAccum[i] > cumBestScore)
+                                {
+                                    cumBestScore = _swapSimilarityAccum[i];
+                                    cumBest = (ApexFluxWeaponClass)i;
+                                }
+                            }
+
+                            // On swing #1, require a clear 1.35x margin to override the optimistic swap;
+                            // on swings #2 and #3 (double/triple-check), trust the cumulative winner directly!
+                            if (cumBest != _matchedClass
+                                && (_swapVerifySwingsRemaining < 2 || cumBestScore >= cumCurrentScore * 1.35f))
+                            {
+                                _matchedClass = cumBest;
+                            }
+                        }
+                    }
+                    else if (isNewSwing)
+                    {
+                        _lastSwingObserveMs = dsp.TimestampMs;
+                        if (best == _matchedClass)
+                        {
                             _pendingSwitchVotes = 0;
+                        }
+                        else
+                        {
+                            if (best == _pendingClass) _pendingSwitchVotes++;
+                            else { _pendingClass = best; _pendingSwitchVotes = 1; }
+
+                            int requiredVotes = (currentSim > 0f && bestSim >= currentSim * 2.2f) ? 2 : 3;
+                            if (_pendingSwitchVotes >= requiredVotes)
+                            {
+                                _matchedClass = best;
+                                _pendingSwitchVotes = 0;
+                            }
                         }
                     }
 
-                    float targetW = _matchedClass switch
-                    {
-                        ApexFluxWeaponClass.Light => 0.15f,
-                        ApexFluxWeaponClass.Medium => 0.50f,
-                        _ => 0.90f,
-                    };
+                    float targetW = ClassToDefaultWeight(_matchedClass);
                     _weight += (targetW - _weight) * 0.30f;
                     return;
                 }

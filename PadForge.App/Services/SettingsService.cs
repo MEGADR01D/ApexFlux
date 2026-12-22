@@ -3837,6 +3837,14 @@ namespace PadForge.Services
                         cfg.ApexFluxWeaponCalibrationHotkey = cfgData.ApexFluxWeaponCalibrationHotkey;
                     if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxWeaponSkipHotkey))
                         cfg.ApexFluxWeaponSkipHotkey = cfgData.ApexFluxWeaponSkipHotkey;
+                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutCycleHotkey))
+                        cfg.ApexFluxLoadoutCycleHotkey = cfgData.ApexFluxLoadoutCycleHotkey;
+                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutFav1Hotkey))
+                        cfg.ApexFluxLoadoutFav1Hotkey = cfgData.ApexFluxLoadoutFav1Hotkey;
+                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutFav2Hotkey))
+                        cfg.ApexFluxLoadoutFav2Hotkey = cfgData.ApexFluxLoadoutFav2Hotkey;
+                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutFav3Hotkey))
+                        cfg.ApexFluxLoadoutFav3Hotkey = cfgData.ApexFluxLoadoutFav3Hotkey;
                     cfg.ApexFluxCustomLibraryFolders = cfgData.ApexFluxCustomLibraryFolders ?? string.Empty;
                     cfg.ApexFluxTriggerEngineMode = cfgData.ApexFluxTriggerEngineMode;
                     cfg.ApexFluxTriggerScheme = cfgData.ApexFluxTriggerScheme;
@@ -5889,6 +5897,10 @@ namespace PadForge.Services
                 ApexFluxCalibrationHotkey = cfg.ApexFluxCalibrationHotkey,
                 ApexFluxWeaponCalibrationHotkey = cfg.ApexFluxWeaponCalibrationHotkey,
                 ApexFluxWeaponSkipHotkey = cfg.ApexFluxWeaponSkipHotkey,
+                ApexFluxLoadoutCycleHotkey = cfg.ApexFluxLoadoutCycleHotkey,
+                ApexFluxLoadoutFav1Hotkey = cfg.ApexFluxLoadoutFav1Hotkey,
+                ApexFluxLoadoutFav2Hotkey = cfg.ApexFluxLoadoutFav2Hotkey,
+                ApexFluxLoadoutFav3Hotkey = cfg.ApexFluxLoadoutFav3Hotkey,
                 ApexFluxCustomLibraryFolders = cfg.ApexFluxCustomLibraryFolders,
                 ApexFluxTriggerEngineMode = cfg.ApexFluxTriggerEngineMode,
                 ApexFluxTriggerScheme = cfg.ApexFluxTriggerScheme,
