@@ -304,6 +304,7 @@ namespace PadForge.Engine.ApexFlux
             var role = ApexFluxCombatTriggerModel.ResolveRole(
                 _config.TriggerScheme, side, _config.CustomLeftRole, _config.CustomRightRole);
             ApexFluxChargedMoveSignature calibratedCharge = null;
+            bool regularMoveExplicitlyDisabled = false;
             if (_config.WeaponProfile != null && _config.WeaponProfile.HasAnyCalibratedWeapon
                 && (role == ApexFluxSingleTriggerRole.LightAttack || role == ApexFluxSingleTriggerRole.HeavyAttack))
             {
@@ -311,9 +312,12 @@ namespace PadForge.Engine.ApexFlux
                 calibratedCharge = role == ApexFluxSingleTriggerRole.LightAttack
                     ? activeWeapon?.LightCharged
                     : activeWeapon?.HeavyCharged;
+                regularMoveExplicitlyDisabled = role == ApexFluxSingleTriggerRole.LightAttack
+                    ? (activeWeapon?.LightAttack?.IsDisabled ?? false)
+                    : (activeWeapon?.HeavyAttack?.IsDisabled ?? false);
             }
-            bool chargeExplicitlyDisabled = calibratedCharge?.Mode == ApexFluxChargeMoveMode.None;
-            bool chargeIsCalibrated = calibratedCharge?.Mode == ApexFluxChargeMoveMode.Calibrated;
+            bool chargeExplicitlyDisabled = regularMoveExplicitlyDisabled || calibratedCharge?.Mode == ApexFluxChargeMoveMode.None;
+            bool chargeIsCalibrated = !regularMoveExplicitlyDisabled && calibratedCharge?.Mode == ApexFluxChargeMoveMode.Calibrated;
 
             // Track unbroken deep-hold charge state and fresh-pull contact impact.
             if (pulled)
@@ -546,7 +550,7 @@ namespace PadForge.Engine.ApexFlux
                 active = ApexFluxCombatTriggerModel.ComputeCombatCommand(
                     side: side,
                     engineMode: _config.EngineMode,
-                    role: role,
+                    role: regularMoveExplicitlyDisabled ? ApexFluxSingleTriggerRole.Off : role,
                     dsp: in dsp,
                     pullNorm: pullNorm,
                     pullDeadzone: dz,

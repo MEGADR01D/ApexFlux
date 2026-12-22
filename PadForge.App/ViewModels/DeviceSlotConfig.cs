@@ -1519,6 +1519,97 @@ namespace PadForge.ViewModels
                 ApexFluxCalibrationHotkey = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.DefaultHotkeyText);
         private RelayCommand _resetApexFluxCalibrationHotkey;
 
+        public string ApexFluxRecordProfileHotkeyButtonText =>
+            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingProfileHotkey
+                ? "Press keys..."
+                : "Record";
+
+        public RelayCommand RecordApexFluxCalibrationHotkeyCommand =>
+            _recordApexFluxCalibrationHotkey ??= new RelayCommand(() =>
+            {
+                HookCalibrationEvents();
+                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.ToggleCaptureHotkey(this, target: 1);
+            });
+        private RelayCommand _recordApexFluxCalibrationHotkey;
+
+        private string _apexFluxWeaponCalibrationHotkey = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.DefaultWeaponHotkeyText;
+        public string ApexFluxWeaponCalibrationHotkey
+        {
+            get => _apexFluxWeaponCalibrationHotkey;
+            set
+            {
+                var parsed = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.ParseOrDefault(
+                    value, PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.DefaultWeapon);
+                if (SetProperty(ref _apexFluxWeaponCalibrationHotkey, parsed.DisplayText))
+                    PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SetWeaponHotkey(parsed.DisplayText);
+            }
+        }
+
+        public string ApexFluxRecordWeaponHotkeyButtonText =>
+            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingWeaponHotkey
+                ? "Press keys..."
+                : "Record";
+
+        public RelayCommand RecordApexFluxWeaponHotkeyCommand =>
+            _recordApexFluxWeaponHotkey ??= new RelayCommand(() =>
+            {
+                HookCalibrationEvents();
+                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.ToggleCaptureHotkey(this, target: 2);
+            });
+        private RelayCommand _recordApexFluxWeaponHotkey;
+
+        public RelayCommand ResetApexFluxWeaponHotkeyCommand =>
+            _resetApexFluxWeaponHotkey ??= new RelayCommand(() =>
+                ApexFluxWeaponCalibrationHotkey = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.DefaultWeaponHotkeyText);
+        private RelayCommand _resetApexFluxWeaponHotkey;
+
+        private string _apexFluxWeaponSkipHotkey = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.DefaultWeaponSkipHotkeyText;
+        public string ApexFluxWeaponSkipHotkey
+        {
+            get => _apexFluxWeaponSkipHotkey;
+            set
+            {
+                var parsed = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.ParseOrDefault(
+                    value, PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.DefaultWeaponSkip);
+                if (SetProperty(ref _apexFluxWeaponSkipHotkey, parsed.DisplayText))
+                    PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SetWeaponSkipHotkey(parsed.DisplayText);
+            }
+        }
+
+        public string ApexFluxRecordWeaponSkipHotkeyButtonText =>
+            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingWeaponSkipHotkey
+                ? "Press keys..."
+                : "Record";
+
+        public RelayCommand RecordApexFluxWeaponSkipHotkeyCommand =>
+            _recordApexFluxWeaponSkipHotkey ??= new RelayCommand(() =>
+            {
+                HookCalibrationEvents();
+                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.ToggleCaptureHotkey(this, target: 3);
+            });
+        private RelayCommand _recordApexFluxWeaponSkipHotkey;
+
+        public RelayCommand ResetApexFluxWeaponSkipHotkeyCommand =>
+            _resetApexFluxWeaponSkipHotkey ??= new RelayCommand(() =>
+                ApexFluxWeaponSkipHotkey = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.DefaultWeaponSkipHotkeyText);
+        private RelayCommand _resetApexFluxWeaponSkipHotkey;
+
+        public RelayCommand SaveAndAdvanceApexFluxWeaponStepCommand =>
+            _saveAndAdvanceApexFluxWeaponStep ??= new RelayCommand(() =>
+            {
+                HookCalibrationEvents();
+                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SaveAndAdvanceWeaponStep();
+            });
+        private RelayCommand _saveAndAdvanceApexFluxWeaponStep;
+
+        public RelayCommand SkipApexFluxWeaponStepCommand =>
+            _skipApexFluxWeaponStep ??= new RelayCommand(() =>
+            {
+                HookCalibrationEvents();
+                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SkipWeaponStep();
+            });
+        private RelayCommand _skipApexFluxWeaponStep;
+
         private string _apexFluxCustomLibraryFolders = string.Empty;
         public string ApexFluxCustomLibraryFolders
         {
@@ -1981,10 +2072,15 @@ namespace PadForge.ViewModels
             }
         }
 
-        public string ApexFluxWeaponWizardButtonText =>
-            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsWeaponCalibrating
-                ? "Stop Weapon Wizard"
-                : $"Start {ApexFluxSelectedWeaponClass} Weapon Wizard";
+        public string ApexFluxWeaponWizardButtonText
+        {
+            get
+            {
+                var st = PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.CurrentWeaponStatus;
+                if (!st.IsActive) return $"Start {ApexFluxSelectedWeaponClass} Weapon Wizard";
+                return st.IsWizardMode ? "Stop Weapon Wizard" : "Stop Recording";
+            }
+        }
 
         public string ApexFluxWeaponCalStatus
         {
@@ -2016,7 +2112,9 @@ namespace PadForge.ViewModels
 
         private static string FormatMoveStatus(PadForge.Engine.ApexFlux.ApexFluxMoveSignature sig)
         {
-            if (sig == null || !sig.IsCalibrated) return "Auto";
+            if (sig == null) return "Auto (Default)";
+            if (sig.IsDisabled) return "None (Disabled)";
+            if (!sig.IsCalibrated) return "Auto (Default)";
             return $"Calibrated ({sig.DurationMs:F0} ms, Sub {sig.SubBassShare * 100f:F0}%)";
         }
 
@@ -2062,6 +2160,9 @@ namespace PadForge.ViewModels
             OnPropertyChanged(nameof(ApexFluxWeaponPlungeStatus));
             OnPropertyChanged(nameof(ApexFluxWeaponSwapComboDisplay));
             OnPropertyChanged(nameof(ApexFluxWeaponSwapCaptureButtonText));
+            OnPropertyChanged(nameof(ApexFluxRecordProfileHotkeyButtonText));
+            OnPropertyChanged(nameof(ApexFluxRecordWeaponHotkeyButtonText));
+            OnPropertyChanged(nameof(ApexFluxRecordWeaponSkipHotkeyButtonText));
         }
 
         public RelayCommand ToggleApexFluxWeaponWizardCommand =>
@@ -2146,16 +2247,28 @@ namespace PadForge.ViewModels
         private RelayCommand _setApexFluxWeaponHcaAuto;
 
         public RelayCommand ResetApexFluxWeaponLaCommand =>
-            _resetApexFluxWeaponLa ??= new RelayCommand(() => ResetRegularMove(PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.LightAttack));
+            _resetApexFluxWeaponLa ??= new RelayCommand(() => SetRegularMoveMode(PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.LightAttack, disabled: false));
         private RelayCommand _resetApexFluxWeaponLa;
 
+        public RelayCommand SetApexFluxWeaponLaNoneCommand =>
+            _setApexFluxWeaponLaNone ??= new RelayCommand(() => SetRegularMoveMode(PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.LightAttack, disabled: true));
+        private RelayCommand _setApexFluxWeaponLaNone;
+
         public RelayCommand ResetApexFluxWeaponHaCommand =>
-            _resetApexFluxWeaponHa ??= new RelayCommand(() => ResetRegularMove(PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.HeavyAttack));
+            _resetApexFluxWeaponHa ??= new RelayCommand(() => SetRegularMoveMode(PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.HeavyAttack, disabled: false));
         private RelayCommand _resetApexFluxWeaponHa;
 
+        public RelayCommand SetApexFluxWeaponHaNoneCommand =>
+            _setApexFluxWeaponHaNone ??= new RelayCommand(() => SetRegularMoveMode(PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.HeavyAttack, disabled: true));
+        private RelayCommand _setApexFluxWeaponHaNone;
+
         public RelayCommand ResetApexFluxWeaponPlungeCommand =>
-            _resetApexFluxWeaponPlunge ??= new RelayCommand(() => ResetRegularMove(PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.PlungeAttack));
+            _resetApexFluxWeaponPlunge ??= new RelayCommand(() => SetRegularMoveMode(PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.PlungeAttack, disabled: false));
         private RelayCommand _resetApexFluxWeaponPlunge;
+
+        public RelayCommand SetApexFluxWeaponPlungeNoneCommand =>
+            _setApexFluxWeaponPlungeNone ??= new RelayCommand(() => SetRegularMoveMode(PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.PlungeAttack, disabled: true));
+        private RelayCommand _setApexFluxWeaponPlungeNone;
 
         public RelayCommand ResetAllApexFluxWeaponsCommand =>
             _resetAllApexFluxWeapons ??= new RelayCommand(() =>
@@ -2202,13 +2315,14 @@ namespace PadForge.ViewModels
             RefreshWeaponProfileUi();
         }
 
-        private void ResetRegularMove(PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind kind)
+        private void SetRegularMoveMode(PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind kind, bool disabled)
         {
             var p = GetActiveWeaponProfile();
             var wp = p.GetWeapon(_apexFluxSelectedWeaponClass);
-            if (kind == PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.LightAttack) wp.LightAttack = new();
-            else if (kind == PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.HeavyAttack) wp.HeavyAttack = new();
-            else if (kind == PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.PlungeAttack) wp.PlungeAttack = new();
+            var sig = new PadForge.Engine.ApexFlux.ApexFluxMoveSignature { IsDisabled = disabled };
+            if (kind == PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.LightAttack) wp.LightAttack = sig;
+            else if (kind == PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.HeavyAttack) wp.HeavyAttack = sig;
+            else if (kind == PadForge.Engine.ApexFlux.ApexFluxWeaponMoveKind.PlungeAttack) wp.PlungeAttack = sig;
             PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Save(p);
             RefreshWeaponProfileUi();
         }
@@ -3592,7 +3706,9 @@ namespace PadForge.ViewModels
         [XmlAttribute] public bool ApexFluxAutoMatchCuratedGames { get; set; } = true;
         [XmlAttribute] public bool ApexFluxYieldToSpaceStation { get; set; } = false;
         [XmlAttribute] public string ApexFluxSelectedPresetId { get; set; } = "genre:balanced";
-        [XmlAttribute] public string ApexFluxCalibrationHotkey { get; set; } = "Ctrl+Shift+F12";
+        [XmlAttribute] public string ApexFluxCalibrationHotkey { get; set; } = "Ctrl+Shift+F10";
+        [XmlAttribute] public string ApexFluxWeaponCalibrationHotkey { get; set; } = "Ctrl+Shift+F12";
+        [XmlAttribute] public string ApexFluxWeaponSkipHotkey { get; set; } = "Ctrl+Shift+F11";
         [XmlAttribute] public string ApexFluxCustomLibraryFolders { get; set; } = string.Empty;
         [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode ApexFluxTriggerEngineMode { get; set; } = PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode.CombatAwareRamp;
         [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxTriggerScheme ApexFluxTriggerScheme { get; set; } = PadForge.Engine.ApexFlux.ApexFluxTriggerScheme.Symmetric;

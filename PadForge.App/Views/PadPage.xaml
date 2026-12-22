@@ -8385,13 +8385,17 @@
                                                        Margin="0,0,8,4" Padding="10,5"/>
                                         </WrapPanel>
                                         <controls:SettingRow Grow="True" MinHeight="40">
-                                            <TextBlock Text="Calibration Shortcut" Style="{StaticResource DzSubLabel}"/>
+                                            <TextBlock Text="Profile Calibration Shortcut" Style="{StaticResource DzSubLabel}"/>
                                             <TextBox Text="{Binding DeviceConfig.ApexFluxCalibrationHotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                     ToolTip="Custom global shortcut (e.g. Ctrl+Shift+F12, Alt+F10, Ctrl+Alt+C). Default: Ctrl+Shift+F12. Also skips the current step during Weapon Wizard."
-                                                     MinWidth="150"/>
+                                                     ToolTip="Global shortcut for Game Profile Auto-Calibration (default: Ctrl+Shift+F10)."
+                                                     MinWidth="140"/>
+                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordProfileHotkeyButtonText}"
+                                                       Command="{Binding DeviceConfig.RecordApexFluxCalibrationHotkeyCommand}"
+                                                       ToolTip="Click then press your desired key combination (Esc to cancel)."
+                                                       Padding="10,4" Margin="4,0,4,0"/>
                                             <ui:Button Command="{Binding DeviceConfig.ResetApexFluxCalibrationHotkeyCommand}"
                                                        Style="{StaticResource ResetButton}"
-                                                       ToolTip="Reset shortcut to default (Ctrl+Shift+F12)"/>
+                                                       ToolTip="Reset shortcut to default (Ctrl+Shift+F10)"/>
                                         </controls:SettingRow>
                                         <TextBlock Text="{Binding DeviceConfig.ApexFluxCalibrationStatus}"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap"/>
@@ -8407,17 +8411,53 @@
                                             <controls:SettingRow Grow="True" MinHeight="38">
                                                 <TextBlock Text="Weapon Class" Style="{StaticResource DzSubLabel}"/>
                                                 <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxWeaponClassChoices}"
-                                                          DisplayMemberPath="Label"
+                                                          DisplayMemberPath="DisplayName"
                                                           SelectedValuePath="Value"
                                                           SelectedValue="{Binding DeviceConfig.ApexFluxSelectedWeaponClass, Mode=TwoWay}"
                                                           MinWidth="180"/>
                                             </controls:SettingRow>
 
+                                            <controls:SettingRow Grow="True" MinHeight="38">
+                                                <TextBlock Text="Weapon Save / Start Shortcut" Style="{StaticResource DzSubLabel}"/>
+                                                <TextBox Text="{Binding DeviceConfig.ApexFluxWeaponCalibrationHotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                         ToolTip="Global shortcut to start Weapon Wizard when idle, or Save &amp; Advance the current move while recording (default: Ctrl+Shift+F12)."
+                                                         MinWidth="140"/>
+                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordWeaponHotkeyButtonText}"
+                                                           Command="{Binding DeviceConfig.RecordApexFluxWeaponHotkeyCommand}"
+                                                           ToolTip="Click then press your desired key combination (Esc to cancel)."
+                                                           Padding="10,4" Margin="4,0,4,0"/>
+                                                <ui:Button Command="{Binding DeviceConfig.ResetApexFluxWeaponHotkeyCommand}"
+                                                           Style="{StaticResource ResetButton}"
+                                                           ToolTip="Reset shortcut to default (Ctrl+Shift+F12)"/>
+                                            </controls:SettingRow>
+
+                                            <controls:SettingRow Grow="True" MinHeight="38">
+                                                <TextBlock Text="Weapon Skip Step Shortcut" Style="{StaticResource DzSubLabel}"/>
+                                                <TextBox Text="{Binding DeviceConfig.ApexFluxWeaponSkipHotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                         ToolTip="Global shortcut to skip the current move without saving (default: Ctrl+Shift+F11)."
+                                                         MinWidth="140"/>
+                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordWeaponSkipHotkeyButtonText}"
+                                                           Command="{Binding DeviceConfig.RecordApexFluxWeaponSkipHotkeyCommand}"
+                                                           ToolTip="Click then press your desired key combination (Esc to cancel)."
+                                                           Padding="10,4" Margin="4,0,4,0"/>
+                                                <ui:Button Command="{Binding DeviceConfig.ResetApexFluxWeaponSkipHotkeyCommand}"
+                                                           Style="{StaticResource ResetButton}"
+                                                           ToolTip="Reset shortcut to default (Ctrl+Shift+F11)"/>
+                                            </controls:SettingRow>
+
                                             <WrapPanel Margin="0,4,0,6">
                                                 <ui:Button Content="{Binding DeviceConfig.ApexFluxWeaponWizardButtonText}"
                                                            Command="{Binding DeviceConfig.ToggleApexFluxWeaponWizardCommand}"
-                                                           ToolTip="Guided auto-transition wizard for this weapon (no alt-tabbing). Press your Calibration Shortcut in-game to skip any move."
+                                                           ToolTip="Start or cancel the guided Weapon Wizard for this weapon."
                                                            Margin="0,0,8,4" Padding="12,5"/>
+                                                <ui:Button Content="Save &amp; Next"
+                                                           Command="{Binding DeviceConfig.SaveAndAdvanceApexFluxWeaponStepCommand}"
+                                                           ToolTip="Save captured attacks for the current move and advance (Ctrl+Shift+F12)."
+                                                           Margin="0,0,8,4" Padding="10,5"/>
+                                                <ui:Button Content="Skip Step"
+                                                           Command="{Binding DeviceConfig.SkipApexFluxWeaponStepCommand}"
+                                                           ToolTip="Skip the current move without saving (Ctrl+Shift+F11)."
+                                                           Margin="0,0,8,4" Padding="10,5"/>
                                                 <ui:Button Content="Record Ambient (2s)"
                                                            Command="{Binding DeviceConfig.RecordApexFluxWeaponAmbientCommand}"
                                                            ToolTip="Record 2 seconds of quiet background audio to establish a baseline floor."
@@ -8444,6 +8484,8 @@
                                                     <DockPanel Margin="0,3">
                                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                                             <ui:Button Content="Record" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponLaCommand}"/>
+                                                            <ui:Button Content="None" Padding="8,2" Margin="4,0,0,0" ToolTip="This weapon/game has no Light Attack on this trigger (disables melee trigger force)."
+                                                                       Command="{Binding DeviceConfig.SetApexFluxWeaponLaNoneCommand}"/>
                                                             <ui:Button Content="Auto" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponLaCommand}"/>
                                                         </StackPanel>
                                                         <TextBlock VerticalAlignment="Center" FontSize="12">
@@ -8455,6 +8497,8 @@
                                                     <DockPanel Margin="0,3">
                                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                                             <ui:Button Content="Record" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponHaCommand}"/>
+                                                            <ui:Button Content="None" Padding="8,2" Margin="4,0,0,0" ToolTip="This weapon/game has no Heavy Attack on this trigger (disables melee trigger force)."
+                                                                       Command="{Binding DeviceConfig.SetApexFluxWeaponHaNoneCommand}"/>
                                                             <ui:Button Content="Auto" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponHaCommand}"/>
                                                         </StackPanel>
                                                         <TextBlock VerticalAlignment="Center" FontSize="12">
@@ -8494,6 +8538,8 @@
                                                     <DockPanel Margin="0,3">
                                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                                             <ui:Button Content="Record" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponPlungeCommand}"/>
+                                                            <ui:Button Content="None" Padding="8,2" Margin="4,0,0,0" ToolTip="This weapon/game has no Plunge attack."
+                                                                       Command="{Binding DeviceConfig.SetApexFluxWeaponPlungeNoneCommand}"/>
                                                             <ui:Button Content="Auto" Padding="8,2" Margin="4,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponPlungeCommand}"/>
                                                         </StackPanel>
                                                         <TextBlock VerticalAlignment="Center" FontSize="12">
@@ -8504,18 +8550,21 @@
                                                 </StackPanel>
                                             </Border>
 
-                                            <controls:SettingRow Grow="True" MinHeight="38">
-                                                <TextBlock Text="Weapon Swap Button (Optional)" Style="{StaticResource DzSubLabel}"
+                                            <StackPanel Margin="0,4,0,2">
+                                                <TextBlock Text="Weapon Swap Button (Optional)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"
                                                            ToolTip="Optional 1-button or 2-button controller input (e.g. D-Pad Right or L1 + D-Pad Left) to switch calibrated weapon classes instantly in-game."/>
-                                                <TextBlock Text="{Binding DeviceConfig.ApexFluxWeaponSwapComboDisplay}"
-                                                           VerticalAlignment="Center" FontSize="12" Margin="0,0,8,0"/>
-                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxWeaponSwapCaptureButtonText}"
-                                                           Command="{Binding DeviceConfig.ToggleCaptureApexFluxWeaponSwapCommand}"
-                                                           Padding="10,4" Margin="0,0,6,0"/>
-                                                <ui:Button Content="Clear"
-                                                           Command="{Binding DeviceConfig.ClearApexFluxWeaponSwapCommand}"
-                                                           Padding="8,4"/>
-                                            </controls:SettingRow>
+                                                <WrapPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding DeviceConfig.ApexFluxWeaponSwapComboDisplay}"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                               VerticalAlignment="Center" FontSize="12" Margin="0,0,10,4"/>
+                                                    <ui:Button Content="{Binding DeviceConfig.ApexFluxWeaponSwapCaptureButtonText}"
+                                                               Command="{Binding DeviceConfig.ToggleCaptureApexFluxWeaponSwapCommand}"
+                                                               Padding="10,4" Margin="0,0,6,4"/>
+                                                    <ui:Button Content="Clear"
+                                                               Command="{Binding DeviceConfig.ClearApexFluxWeaponSwapCommand}"
+                                                               Padding="8,4" Margin="0,0,0,4"/>
+                                                </WrapPanel>
+                                            </StackPanel>
                                         </StackPanel>
                                     </Expander>
 

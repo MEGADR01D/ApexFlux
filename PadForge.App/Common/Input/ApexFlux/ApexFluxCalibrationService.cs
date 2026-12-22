@@ -17,6 +17,24 @@ namespace PadForge.Common.Input.ApexFlux
         private const int VK_CONTROL = 0x11;
         private const int VK_SHIFT = 0x10;
         private const int VK_MENU = 0x12; // Alt
+        private const int VK_ESCAPE = 0x1B;
+
+        private static readonly int[] s_recordableVks = BuildRecordableVks();
+
+        private static int[] BuildRecordableVks()
+        {
+            var list = new System.Collections.Generic.List<int>(64);
+            for (int vk = 0x70; vk <= 0x87; vk++) list.Add(vk); // F1..F24
+            for (int vk = 'A'; vk <= 'Z'; vk++) list.Add(vk);
+            for (int vk = '0'; vk <= '9'; vk++) list.Add(vk);
+            list.Add(0x2D); // Insert
+            list.Add(0x2E); // Delete
+            list.Add(0x24); // Home
+            list.Add(0x23); // End
+            list.Add(0x13); // Pause
+            list.Add(0x91); // ScrollLock
+            return list.ToArray();
+        }
 
         [DllImport("user32.dll")]
         private static extern short GetAsyncKeyState(int vKey);
@@ -29,7 +47,12 @@ namespace PadForge.Common.Input.ApexFlux
         private static DispatcherTimer s_timer;
         private static DeviceSlotConfig s_activeConfig;
         private static ApexFluxHotkey s_hotkey = ApexFluxHotkeyParser.Default;
+        private static ApexFluxHotkey s_weaponHotkey = ApexFluxHotkeyParser.DefaultWeapon;
+        private static ApexFluxHotkey s_weaponSkipHotkey = ApexFluxHotkeyParser.DefaultWeaponSkip;
         private static bool s_hotkeyWasDown;
+        private static bool s_weaponHotkeyWasDown;
+        private static bool s_weaponSkipHotkeyWasDown;
+        private static int s_capturingHotkeyTarget; // 0 = none, 1 = Profile, 2 = Weapon Save, 3 = Weapon Skip
         private static bool s_forceFreshFromPass1;
         private static string s_lastPresetId;
         private static string s_weaponCalPresetId;
@@ -41,18 +64,43 @@ namespace PadForge.Common.Input.ApexFlux
         public static bool IsWeaponCalibrating => s_weaponCalibrator.IsActive;
         public static bool IsAnyRecording => s_calibrator.IsRecording || s_weaponCalibrator.IsActive;
         public static bool IsCapturingSwapCombo => s_swapComboCapturer.IsCapturing;
+        public static bool IsCapturingProfileHotkey => s_capturingHotkeyTarget == 1;
+        public static bool IsCapturingWeaponHotkey => s_capturingHotkeyTarget == 2;
+        public static bool IsCapturingWeaponSkipHotkey => s_capturingHotkeyTarget == 3;
 
         public static string StatusSummary => s_calibrator.ComputeRecommendation().Summary;
 
         public static ApexFluxWeaponCalibratorStatus CurrentWeaponStatus =>
-            s_weaponCalibrator.GetStatus(s_hotkey.DisplayText);
+            s_weaponCalibrator.GetStatus(s_weaponHotkey.DisplayText, s_weaponSkipHotkey.DisplayText);
 
         public static string CurrentHotkeyDisplay => s_hotkey.DisplayText;
+        public static string CurrentWeaponHotkeyDisplay => s_weaponHotkey.DisplayText;
+        public static string CurrentWeaponSkipHotkeyDisplay => s_weaponSkipHotkey.DisplayText;
 
         public static void SetHotkey(string hotkeyText)
         {
-            s_hotkey = ApexFluxHotkeyParser.ParseOrDefault(hotkeyText);
+            s_hotkey = ApexFluxHotkeyParser.ParseOrDefault(hotkeyText, ApexFluxHotkeyParser.Default);
             StatusChanged?.Invoke();
+        }
+
+        public static void SetWeaponHotkey(string hotkeyText)
+        {
+            s_weaponHotkey = ApexFluxHotkeyParser.ParseOrDefault(hotkeyText, ApexFluxHotkeyParser.DefaultWeapon);
+            NotifyWeaponChanged();
+        }
+
+        public static void SetWeaponSkipHotkey(string hotkeyText)
+        {
+            s_weaponSkipHotkey = ApexFluxHotkeyParser.ParseOrDefault(hotkeyText, ApexFluxHotkeyParser.DefaultWeaponSkip);
+            NotifyWeaponChanged();
+        }
+
+        public static void ToggleCaptureHotkey(DeviceSlotConfig config, int target)
+        {
+            if (config != null) s_activeConfig = config;
+            EnsureHotkeyMonitor(s_activeConfig);
+            s_capturingHotkeyTarget = s_capturingHotkeyTarget == target ? 0 : target;
+            NotifyWeaponChanged();
         }
 
         public static void RecordFrame(in AudioHapticDspFrame frame)
@@ -165,6 +213,25 @@ namespace PadForge.Common.Input.ApexFlux
             NotifyWeaponChanged();
         }
 
+        public static void SaveAndAdvanceWeaponStep()
+        {
+            if (!s_weaponCalibrator.IsActive) return;
+            long now = Environment.TickCount64;
+            bool finished = s_weaponCalibrator.SaveCurrentStepAndAdvance(now, out var savedProfile, out _);
+            if (finished)
+            {
+                if (savedProfile != null)
+                    ApexFluxWeaponProfileStore.Default.Save(savedProfile);
+                ApexFluxRuntime.TriggerCalibrationPulse(isStop: true, now);
+                HideOverlay();
+            }
+            else
+            {
+                ApexFluxRuntime.TriggerWeaponStepPulse(now);
+            }
+            NotifyWeaponChanged();
+        }
+
         public static void SkipWeaponStep()
         {
             if (!s_weaponCalibrator.IsActive) return;
@@ -206,7 +273,9 @@ namespace PadForge.Common.Input.ApexFlux
             if (config != null)
             {
                 s_activeConfig = config;
-                s_hotkey = ApexFluxHotkeyParser.ParseOrDefault(config.ApexFluxCalibrationHotkey);
+                s_hotkey = ApexFluxHotkeyParser.ParseOrDefault(config.ApexFluxCalibrationHotkey, ApexFluxHotkeyParser.Default);
+                s_weaponHotkey = ApexFluxHotkeyParser.ParseOrDefault(config.ApexFluxWeaponCalibrationHotkey, ApexFluxHotkeyParser.DefaultWeapon);
+                s_weaponSkipHotkey = ApexFluxHotkeyParser.ParseOrDefault(config.ApexFluxWeaponSkipHotkey, ApexFluxHotkeyParser.DefaultWeaponSkip);
             }
             var app = Application.Current;
             if (app == null) return;
@@ -217,7 +286,7 @@ namespace PadForge.Common.Input.ApexFlux
                     if (s_timer != null) return;
                     s_timer = new DispatcherTimer(DispatcherPriority.Background, app.Dispatcher)
                     {
-                        Interval = TimeSpan.FromMilliseconds(100),
+                        Interval = TimeSpan.FromMilliseconds(50),
                     };
                     s_timer.Tick += OnTimerTick;
                     s_timer.Start();
@@ -312,28 +381,92 @@ namespace PadForge.Common.Input.ApexFlux
             StatusChanged?.Invoke();
         }
 
-        private static void OnTimerTick(object sender, EventArgs e)
+        private static bool IsHotkeyDown(in ApexFluxHotkey hk)
         {
-            var hk = s_hotkey;
             bool ctrlOk = !hk.Ctrl || (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
             bool shiftOk = !hk.Shift || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
             bool altOk = !hk.Alt || (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
             bool keyOk = (GetAsyncKeyState(hk.VirtualKey) & 0x8000) != 0;
-            bool down = ctrlOk && shiftOk && altOk && keyOk;
-            if (down && !s_hotkeyWasDown)
+            return ctrlOk && shiftOk && altOk && keyOk;
+        }
+
+        private static void OnTimerTick(object sender, EventArgs e)
+        {
+            if (s_capturingHotkeyTarget != 0)
             {
-                s_hotkeyWasDown = true;
-                if (s_weaponCalibrator.IsActive)
-                    SkipWeaponStep();
-                else
-                    TogglePass(s_activeConfig);
+                if ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0)
+                {
+                    s_capturingHotkeyTarget = 0;
+                    NotifyWeaponChanged();
+                    return;
+                }
+
+                bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+                bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+                bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+
+                foreach (int vk in s_recordableVks)
+                {
+                    if ((GetAsyncKeyState(vk) & 0x8000) != 0
+                        && ApexFluxHotkeyParser.TryFormatVirtualKey(ctrl, shift, alt, vk, out string formatted))
+                    {
+                        int target = s_capturingHotkeyTarget;
+                        s_capturingHotkeyTarget = 0;
+                        s_hotkeyWasDown = true;
+                        s_weaponHotkeyWasDown = true;
+                        s_weaponSkipHotkeyWasDown = true;
+
+                        var cfg = s_activeConfig;
+                        if (cfg != null)
+                        {
+                            if (target == 1) cfg.ApexFluxCalibrationHotkey = formatted;
+                            else if (target == 2) cfg.ApexFluxWeaponCalibrationHotkey = formatted;
+                            else if (target == 3) cfg.ApexFluxWeaponSkipHotkey = formatted;
+                        }
+                        NotifyWeaponChanged();
+                        return;
+                    }
+                }
                 return;
             }
-            if (!down) s_hotkeyWasDown = false;
+
+            var hk = s_hotkey;
+            bool profileDown = IsHotkeyDown(in hk);
+            if (profileDown && !s_hotkeyWasDown)
+            {
+                s_hotkeyWasDown = true;
+                TogglePass(s_activeConfig);
+                return;
+            }
+            if (!profileDown) s_hotkeyWasDown = false;
+
+            var whk = s_weaponHotkey;
+            bool weaponDown = IsHotkeyDown(in whk);
+            if (weaponDown && !s_weaponHotkeyWasDown)
+            {
+                s_weaponHotkeyWasDown = true;
+                if (s_weaponCalibrator.IsActive)
+                    SaveAndAdvanceWeaponStep();
+                else if (s_activeConfig != null)
+                    StartWeaponWizard(s_activeConfig, s_activeConfig.ApexFluxSelectedWeaponClass);
+                return;
+            }
+            if (!weaponDown) s_weaponHotkeyWasDown = false;
+
+            var wsk = s_weaponSkipHotkey;
+            bool weaponSkipDown = IsHotkeyDown(in wsk);
+            if (weaponSkipDown && !s_weaponSkipHotkeyWasDown)
+            {
+                s_weaponSkipHotkeyWasDown = true;
+                if (s_weaponCalibrator.IsActive)
+                    SkipWeaponStep();
+                return;
+            }
+            if (!weaponSkipDown) s_weaponSkipHotkeyWasDown = false;
 
             if (s_weaponCalibrator.IsActive && s_overlay != null)
             {
-                var st = s_weaponCalibrator.GetStatus(hk.DisplayText);
+                var st = s_weaponCalibrator.GetStatus(whk.DisplayText, wsk.DisplayText);
                 s_overlay.UpdateStatus(st.Headline, st.Instruction);
                 StatusChanged?.Invoke();
                 return;
@@ -387,7 +520,7 @@ namespace PadForge.Common.Input.ApexFlux
                 {
                     if (s_overlay == null)
                         s_overlay = new ApexFluxCalibrationOverlay();
-                    var st = s_weaponCalibrator.GetStatus(s_hotkey.DisplayText);
+                    var st = s_weaponCalibrator.GetStatus(s_weaponHotkey.DisplayText, s_weaponSkipHotkey.DisplayText);
                     s_overlay.UpdateStatus(st.Headline, st.Instruction);
                     s_overlay.Show();
                 }

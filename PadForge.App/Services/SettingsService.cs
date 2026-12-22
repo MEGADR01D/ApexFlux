@@ -3833,6 +3833,10 @@ namespace PadForge.Services
                         cfg.SetApexFluxSelectedPresetIdSilent(cfgData.ApexFluxSelectedPresetId);
                     if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxCalibrationHotkey))
                         cfg.ApexFluxCalibrationHotkey = cfgData.ApexFluxCalibrationHotkey;
+                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxWeaponCalibrationHotkey))
+                        cfg.ApexFluxWeaponCalibrationHotkey = cfgData.ApexFluxWeaponCalibrationHotkey;
+                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxWeaponSkipHotkey))
+                        cfg.ApexFluxWeaponSkipHotkey = cfgData.ApexFluxWeaponSkipHotkey;
                     cfg.ApexFluxCustomLibraryFolders = cfgData.ApexFluxCustomLibraryFolders ?? string.Empty;
                     cfg.ApexFluxTriggerEngineMode = cfgData.ApexFluxTriggerEngineMode;
                     cfg.ApexFluxTriggerScheme = cfgData.ApexFluxTriggerScheme;
@@ -5883,6 +5887,8 @@ namespace PadForge.Services
                 ApexFluxYieldToSpaceStation = cfg.ApexFluxYieldToSpaceStation,
                 ApexFluxSelectedPresetId = cfg.ApexFluxSelectedPresetId,
                 ApexFluxCalibrationHotkey = cfg.ApexFluxCalibrationHotkey,
+                ApexFluxWeaponCalibrationHotkey = cfg.ApexFluxWeaponCalibrationHotkey,
+                ApexFluxWeaponSkipHotkey = cfg.ApexFluxWeaponSkipHotkey,
                 ApexFluxCustomLibraryFolders = cfg.ApexFluxCustomLibraryFolders,
                 ApexFluxTriggerEngineMode = cfg.ApexFluxTriggerEngineMode,
                 ApexFluxTriggerScheme = cfg.ApexFluxTriggerScheme,

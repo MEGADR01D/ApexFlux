@@ -46,6 +46,7 @@ namespace PadForge.Engine.ApexFlux
     public sealed class ApexFluxMoveSignature
     {
         public bool IsCalibrated { get; set; }
+        public bool IsDisabled { get; set; }
         public float SubBassShare { get; set; }
         public float AirBandRatio { get; set; }
         public float PeakFastEnv { get; set; }
@@ -56,6 +57,7 @@ namespace PadForge.Engine.ApexFlux
         public ApexFluxMoveSignature Clone() => new()
         {
             IsCalibrated = IsCalibrated,
+            IsDisabled = IsDisabled,
             SubBassShare = SubBassShare,
             AirBandRatio = AirBandRatio,
             PeakFastEnv = PeakFastEnv,
@@ -100,15 +102,16 @@ namespace PadForge.Engine.ApexFlux
 
         [JsonIgnore]
         public bool HasAnyData =>
-            (LightAttack?.IsCalibrated ?? false)
-            || (HeavyAttack?.IsCalibrated ?? false)
-            || (PlungeAttack?.IsCalibrated ?? false)
+            (LightAttack?.IsCalibrated ?? false) || (LightAttack?.IsDisabled ?? false)
+            || (HeavyAttack?.IsCalibrated ?? false) || (HeavyAttack?.IsDisabled ?? false)
+            || (PlungeAttack?.IsCalibrated ?? false) || (PlungeAttack?.IsDisabled ?? false)
             || (LightCharged?.Mode != ApexFluxChargeMoveMode.Auto)
             || (HeavyCharged?.Mode != ApexFluxChargeMoveMode.Auto);
 
         [JsonIgnore]
         public bool HasTimbreAnchor =>
-            (LightAttack?.IsCalibrated ?? false) || (HeavyAttack?.IsCalibrated ?? false);
+            ((LightAttack?.IsCalibrated ?? false) && !(LightAttack?.IsDisabled ?? false))
+            || ((HeavyAttack?.IsCalibrated ?? false) && !(HeavyAttack?.IsDisabled ?? false));
 
         public float GetAverageSubBassShare()
         {

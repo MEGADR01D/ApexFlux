@@ -16,15 +16,24 @@ namespace PadForge.Engine.ApexFlux
     /// </summary>
     public static class ApexFluxHotkeyParser
     {
-        public const string DefaultHotkeyText = "Ctrl+Shift+F12";
-        public static readonly ApexFluxHotkey Default = new(true, true, false, 0x7B, DefaultHotkeyText);
+        public const string DefaultHotkeyText = "Ctrl+Shift+F10";
+        public static readonly ApexFluxHotkey Default = new(true, true, false, 0x79, DefaultHotkeyText);
+
+        public const string DefaultWeaponSkipHotkeyText = "Ctrl+Shift+F11";
+        public static readonly ApexFluxHotkey DefaultWeaponSkip = new(true, true, false, 0x7A, DefaultWeaponSkipHotkeyText);
+
+        public const string DefaultWeaponHotkeyText = "Ctrl+Shift+F12";
+        public static readonly ApexFluxHotkey DefaultWeapon = new(true, true, false, 0x7B, DefaultWeaponHotkeyText);
 
         public static ApexFluxHotkey ParseOrDefault(string text)
+            => ParseOrDefault(text, Default);
+
+        public static ApexFluxHotkey ParseOrDefault(string text, ApexFluxHotkey fallback)
         {
-            if (string.IsNullOrWhiteSpace(text)) return Default;
+            if (string.IsNullOrWhiteSpace(text)) return fallback;
 
             var parts = text.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (parts.Length == 0) return Default;
+            if (parts.Length == 0) return fallback;
 
             bool ctrl = false, shift = false, alt = false;
             int vk = 0;
@@ -44,7 +53,7 @@ namespace PadForge.Engine.ApexFlux
                 }
             }
 
-            if (vk == 0 || keyLabel == null) return Default;
+            if (vk == 0 || keyLabel == null) return fallback;
 
             var normalized = new List<string>(4);
             if (ctrl) normalized.Add("Ctrl");
@@ -53,6 +62,40 @@ namespace PadForge.Engine.ApexFlux
             normalized.Add(keyLabel);
 
             return new ApexFluxHotkey(ctrl, shift, alt, vk, string.Join("+", normalized));
+        }
+
+        public static bool TryFormatVirtualKey(bool ctrl, bool shift, bool alt, int vk, out string displayText)
+        {
+            displayText = null;
+            string keyLabel = null;
+            if (vk >= 0x70 && vk <= 0x87)
+                keyLabel = "F" + (vk - 0x70 + 1);
+            else if (vk >= 'A' && vk <= 'Z')
+                keyLabel = ((char)vk).ToString();
+            else if (vk >= '0' && vk <= '9')
+                keyLabel = ((char)vk).ToString();
+            else
+            {
+                keyLabel = vk switch
+                {
+                    0x2D => "Insert",
+                    0x2E => "Delete",
+                    0x24 => "Home",
+                    0x23 => "End",
+                    0x13 => "Pause",
+                    0x91 => "ScrollLock",
+                    _ => null,
+                };
+            }
+
+            if (keyLabel == null) return false;
+            var parts = new List<string>(4);
+            if (ctrl) parts.Add("Ctrl");
+            if (shift) parts.Add("Shift");
+            if (alt) parts.Add("Alt");
+            parts.Add(keyLabel);
+            displayText = string.Join("+", parts);
+            return true;
         }
 
         private static bool TryParseKeyToken(string token, out int vk, out string label)

@@ -498,15 +498,13 @@ namespace PadForge.Tests
 
             // Simulate Case 2 (HoldToRelease) with 380-2500 Hz wind sound held for 1.5s, then released -> burst after release.
             cal.RecordTriggerState(0, 230, nowMs: 1000);
-            bool finished = false;
-            ApexFluxGameWeaponProfile saved = null;
             for (long t = 1050; t <= 2500; t += 50)
             {
                 var f = MakeDsp(gateGain: 0f, trigTension: 0f, trigRattle: 0f) with
                 {
                     TimestampMs = t, FastEnvelope = 0.012f, SlowFloor = 0.005f, ChargeAirFastEnv = 0.045f, ChargeAirSlowFloor = 0.005f,
                 };
-                cal.RecordFrame(in f, out _, out finished, out saved);
+                cal.RecordFrame(in f, out _, out _, out _);
             }
             cal.RecordTriggerState(0, 0, nowMs: 2550);
             for (long t = 2600; t <= 3200; t += 50)
@@ -515,11 +513,14 @@ namespace PadForge.Tests
                 {
                     TimestampMs = t, FastEnvelope = t <= 2750 ? 0.12f : 0.006f, SlowFloor = 0.005f, ChargeAirFastEnv = 0.010f,
                 };
-                cal.RecordFrame(in f, out _, out finished, out saved);
-                if (finished) break;
+                cal.RecordFrame(in f, out _, out _, out _);
             }
 
+            // User presses Save & Done shortcut (Ctrl+Shift+F12) after performing as many attacks as desired.
+            bool finished = cal.SaveCurrentStepAndAdvance(nowMs: 3250, out var saved, out bool hadData);
+
             Assert.True(finished);
+            Assert.True(hadData);
             Assert.NotNull(saved);
             Assert.Equal(ApexFluxChargeMoveMode.Calibrated, saved.Heavy.HeavyCharged.Mode);
             Assert.Equal(ApexFluxChargeReleaseType.HoldToRelease, saved.Heavy.HeavyCharged.ReleaseType);
