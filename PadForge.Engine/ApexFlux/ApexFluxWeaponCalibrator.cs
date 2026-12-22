@@ -52,6 +52,7 @@ namespace PadForge.Engine.ApexFlux
         private float _curSwingSubSum;
         private float _curSwingMidSum;
         private int _curSwingEnergyFrames;
+        private long _curSwingAudioStartMs;
         private long _curSwingLastLoudMs;
         private long _lastCompletedSwingMs;
 
@@ -260,6 +261,9 @@ namespace PadForge.Engine.ApexFlux
                 {
                     if (pulledNow && !_triggerPulled)
                     {
+                        // Flush previous swing before starting the next tap so rapid light-sword combos never lose swings!
+                        TryFinalizePendingSwingLocked(nowMs, force: true);
+
                         _triggerPulled = true;
                         _pullStartMs = nowMs;
                         _curSwingPeakFast = 0f;
@@ -267,6 +271,7 @@ namespace PadForge.Engine.ApexFlux
                         _curSwingSubSum = 0f;
                         _curSwingMidSum = 0f;
                         _curSwingEnergyFrames = 0;
+                        _curSwingAudioStartMs = 0;
                         _curSwingLastLoudMs = nowMs;
                     }
                     else if (!pulledNow && _triggerPulled)
@@ -322,11 +327,25 @@ namespace PadForge.Engine.ApexFlux
                 {
                     float bassFloor = _workingProfile.HasAmbientBaseline
                         ? MathF.Max(_workingProfile.AmbientBassFloor, frame.SlowFloor * 0.6f)
-                        : MathF.Max(frame.SlowFloor, 0.003f);
+                        : MathF.Max(frame.SlowFloor, 0.002f);
+                    float airFloor = _workingProfile.HasAmbientBaseline
+                        ? MathF.Max(_workingProfile.AmbientAirFloor, frame.ChargeAirSlowFloor * 0.6f)
+                        : MathF.Max(frame.ChargeAirSlowFloor, 0.002f);
 
-                    bool swingActive = _triggerPulled || (nowMs - _pullReleaseMs <= 450 && _pullReleaseMs > 0);
-                    if (swingActive && frame.FastEnvelope >= MathF.Max(0.015f, bassFloor * 1.35f))
+                    // For PlungeAttack, don't hardcode a fall-height timeout and also accept clear ground
+                    // impacts even if Plunge is bound to a face button instead of L2/R2.
+                    bool plungeImpactFallback = move == ApexFluxWeaponMoveKind.PlungeAttack
+                        && frame.FastEnvelope >= MathF.Max(0.025f, bassFloor * 2.5f);
+                    bool swingActive = move == ApexFluxWeaponMoveKind.PlungeAttack
+                        ? (_triggerPulled || _pullReleaseMs > 0 || plungeImpactFallback)
+                        : (_triggerPulled || (nowMs - _pullReleaseMs <= 450 && _pullReleaseMs > 0));
+                    bool loudEnough = move == ApexFluxWeaponMoveKind.PlungeAttack
+                        ? (frame.FastEnvelope >= MathF.Max(0.014f, bassFloor * 1.8f))
+                        : (frame.FastEnvelope >= MathF.Max(0.006f, bassFloor * 1.25f)
+                            || frame.ChargeAirFastEnv >= MathF.Max(0.008f, airFloor * 1.35f));
+                    if (swingActive && loudEnough)
                     {
+                        if (_curSwingAudioStartMs == 0) _curSwingAudioStartMs = nowMs;
                         if (frame.FastEnvelope > _curSwingPeakFast) _curSwingPeakFast = frame.FastEnvelope;
                         if (frame.ChargeAirFastEnv > _curSwingPeakAir) _curSwingPeakAir = frame.ChargeAirFastEnv;
                         _curSwingSubSum += frame.SubBassEnergy;
@@ -409,11 +428,11 @@ namespace PadForge.Engine.ApexFlux
                 string action = move switch
                 {
                     ApexFluxWeaponMoveKind.Ambient => $"Stand still 2s... | {saveHotkeyDisplay} {saveWord} | {skipHotkeyDisplay} {skipWord}",
-                    ApexFluxWeaponMoveKind.LightAttack => $"Do Light Attacks (captured: {captured}) | {saveHotkeyDisplay} {saveWord} | {skipHotkeyDisplay} {skipWord}",
-                    ApexFluxWeaponMoveKind.HeavyAttack => $"Do Heavy Attacks (captured: {captured}) | {saveHotkeyDisplay} {saveWord} | {skipHotkeyDisplay} {skipWord}",
-                    ApexFluxWeaponMoveKind.LightCharged => $"Hold Light Charged (captured: {captured}) | {saveHotkeyDisplay} {saveWord} | {skipHotkeyDisplay} {skipWord}",
-                    ApexFluxWeaponMoveKind.HeavyCharged => $"Hold Heavy Charged (captured: {captured}) | {saveHotkeyDisplay} {saveWord} | {skipHotkeyDisplay} {skipWord}",
-                    ApexFluxWeaponMoveKind.PlungeAttack => $"Do Plunge / Heavy Hit (captured: {captured}) | {saveHotkeyDisplay} {saveWord} | {skipHotkeyDisplay} {skipWord}",
+                    ApexFluxWeaponMoveKind.LightAttack => $"Do a full Light combo / 3+ swings (captured: {captured}) | {saveHotkeyDisplay} {saveWord} | {skipHotkeyDisplay} {skipWord}",
+                    ApexFluxWeaponMoveKind.HeavyAttack => $"Do a full Heavy combo / 3+ swings (captured: {captured}) | {saveHotkeyDisplay} {saveWord} | {skipHotkeyDisplay} {skipWord}",
+                    ApexFluxWeaponMoveKind.LightCharged => $"Do 3+ holds w/ varied durations (captured: {captured}) | {saveHotkeyDisplay} {saveWord} | {skipHotkeyDisplay} {skipWord}",
+                    ApexFluxWeaponMoveKind.HeavyCharged => $"Do 3+ holds w/ varied durations (captured: {captured}) | {saveHotkeyDisplay} {saveWord} | {skipHotkeyDisplay} {skipWord}",
+                    ApexFluxWeaponMoveKind.PlungeAttack => $"Do 1–2 Plunge impacts (captured: {captured}) | {saveHotkeyDisplay} {saveWord} | {skipHotkeyDisplay} {skipWord}",
                     _ => string.Empty,
                 };
                 string prefix = _isWizard
@@ -427,8 +446,8 @@ namespace PadForge.Engine.ApexFlux
 
         private void TryFinalizePendingSwingLocked(long nowMs, bool force)
         {
-            if (_curSwingPeakFast < 0.018f || _curSwingEnergyFrames < 2) return;
-            if (!force && (_triggerPulled || nowMs - _curSwingLastLoudMs < 220 || nowMs - _lastCompletedSwingMs < 280))
+            if ((_curSwingPeakFast < 0.007f && _curSwingPeakAir < 0.010f) || _curSwingEnergyFrames < 1) return;
+            if (!force && (_triggerPulled || nowMs - _curSwingLastLoudMs < 180 || nowMs - _lastCompletedSwingMs < 200))
                 return;
 
             float totalBand = _curSwingSubSum + _curSwingMidSum;
@@ -436,15 +455,21 @@ namespace PadForge.Engine.ApexFlux
             float airRatio = (_curSwingPeakFast + _curSwingPeakAir) > 1e-5f
                 ? _curSwingPeakAir / (_curSwingPeakFast + _curSwingPeakAir)
                 : 0.35f;
-            float durMs = Math.Clamp(_curSwingLastLoudMs - _pullStartMs, 80f, 1500f);
+            long startRefMs = (CurrentMoveLocked() == ApexFluxWeaponMoveKind.PlungeAttack && _curSwingAudioStartMs > 0)
+                ? _curSwingAudioStartMs
+                : _pullStartMs;
+            float durMs = Math.Clamp(_curSwingLastLoudMs - startRefMs, 80f, 1500f);
 
             _swingSamples.Add((subShare, airRatio, _curSwingPeakFast, _curSwingPeakAir, durMs));
             _lastCompletedSwingMs = nowMs;
+            if (CurrentMoveLocked() == ApexFluxWeaponMoveKind.PlungeAttack)
+                _pullReleaseMs = 0;
             _curSwingPeakFast = 0f;
             _curSwingPeakAir = 0f;
             _curSwingSubSum = 0f;
             _curSwingMidSum = 0f;
             _curSwingEnergyFrames = 0;
+            _curSwingAudioStartMs = 0;
         }
 
         private void TryFinalizePendingChargeLocked(long nowMs, bool force)
@@ -556,7 +581,7 @@ namespace PadForge.Engine.ApexFlux
             {
                 releaseType = ApexFluxChargeReleaseType.HoldToRelease;
             }
-            else if (postReleaseBurstCount > 0)
+            else if (postReleaseBurstCount * 2 >= _chargedSamples.Count)
             {
                 releaseType = ApexFluxChargeReleaseType.HoldToRelease;
             }
@@ -647,6 +672,7 @@ namespace PadForge.Engine.ApexFlux
             _curSwingSubSum = 0f;
             _curSwingMidSum = 0f;
             _curSwingEnergyFrames = 0;
+            _curSwingAudioStartMs = 0;
             _curSwingLastLoudMs = 0;
             _lastCompletedSwingMs = 0;
             _chargeHoldQualified = false;

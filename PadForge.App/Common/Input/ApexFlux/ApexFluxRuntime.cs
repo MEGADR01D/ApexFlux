@@ -40,9 +40,11 @@ namespace PadForge.Common.Input.ApexFlux
 
         private static readonly ConcurrentDictionary<Guid, DeviceRuntime> s_devices = new();
 
-        // Tactile calibration confirmation pulse state (750 ms Start pulse; 2x 400 ms Stop double-tap; 220 ms Step pulse).
+        // Tactile confirmation pulse state:
+        // 0 = none, 1 = start (750 ms), 2 = stop (400/200/400 ms), 3 = step (220 ms),
+        // 4 = Loadout Cycle (low->high sweep), 5 = Fav ★1 (1 tap), 6 = Fav ★2 (2 taps), 7 = Fav ★3 (3 taps)
         private static long s_calPulseStartMs;
-        private static int s_calPulseMode; // 0 = none, 1 = start (750 ms), 2 = stop (400/200/400 ms), 3 = step (220 ms)
+        private static int s_calPulseMode;
 
         internal static void TriggerCalibrationPulse(bool isStop, long nowMs)
         {
@@ -56,28 +58,61 @@ namespace PadForge.Common.Input.ApexFlux
             System.Threading.Volatile.Write(ref s_calPulseMode, 3);
         }
 
+        internal static void TriggerLoadoutPulse(int favSlotOrZeroToCycle, long nowMs)
+        {
+            int mode = favSlotOrZeroToCycle switch
+            {
+                1 => 5, // ★1: 1 crisp tap
+                2 => 6, // ★2: 2 crisp taps
+                3 => 7, // ★3: 3 crisp taps
+                _ => 4, // Cycle: low->high sweep
+            };
+            System.Threading.Volatile.Write(ref s_calPulseStartMs, nowMs);
+            System.Threading.Volatile.Write(ref s_calPulseMode, mode);
+        }
+
         private static bool TryGetCalibrationPulse(long nowMs, out byte low, out byte high)
         {
             int mode = System.Threading.Volatile.Read(ref s_calPulseMode);
             if (mode == 0) { low = 0; high = 0; return false; }
 
             long elapsed = nowMs - System.Threading.Volatile.Read(ref s_calPulseStartMs);
-            if (mode == 1)
+            if (elapsed < 0) { low = 0; high = 0; return false; }
+
+            switch (mode)
             {
-                if (elapsed >= 0 && elapsed < 750) { low = 150; high = 120; return true; }
-                System.Threading.Volatile.Write(ref s_calPulseMode, 0);
-                low = 0; high = 0; return false;
+                case 1: // Start: 750 ms
+                    if (elapsed < 750) { low = 150; high = 120; return true; }
+                    break;
+                case 2: // Stop: 400 on, 200 off, 400 on
+                    if (elapsed < 400) { low = 150; high = 120; return true; }
+                    if (elapsed < 600) { low = 0; high = 0; return true; }
+                    if (elapsed < 1000) { low = 150; high = 120; return true; }
+                    break;
+                case 3: // Step: 220 ms
+                    if (elapsed < 220) { low = 120; high = 140; return true; }
+                    break;
+                case 4: // Loadout Cycle: 110 ms low-heavy -> 130 ms high-crisp sweep
+                    if (elapsed < 110) { low = 170; high = 0; return true; }
+                    if (elapsed < 240) { low = 0; high = 180; return true; }
+                    break;
+                case 5: // Favorite ★1: 1 crisp tap (150 ms)
+                    if (elapsed < 150) { low = 110; high = 160; return true; }
+                    break;
+                case 6: // Favorite ★2: 2 crisp taps (110 on, 90 off, 110 on)
+                    if (elapsed < 110) { low = 110; high = 160; return true; }
+                    if (elapsed < 200) { low = 0; high = 0; return true; }
+                    if (elapsed < 310) { low = 110; high = 160; return true; }
+                    break;
+                case 7: // Favorite ★3: 3 crisp taps (95 on, 80 off, 95 on, 80 off, 95 on)
+                    if (elapsed < 95) { low = 110; high = 160; return true; }
+                    if (elapsed < 175) { low = 0; high = 0; return true; }
+                    if (elapsed < 270) { low = 110; high = 160; return true; }
+                    if (elapsed < 350) { low = 0; high = 0; return true; }
+                    if (elapsed < 445) { low = 110; high = 160; return true; }
+                    break;
             }
-            if (mode == 3)
-            {
-                if (elapsed >= 0 && elapsed < 220) { low = 120; high = 140; return true; }
-                System.Threading.Volatile.Write(ref s_calPulseMode, 0);
-                low = 0; high = 0; return false;
-            }
-            // mode == 2: 0..400 ms ON, 400..600 ms OFF, 600..1000 ms ON
-            if (elapsed >= 0 && elapsed < 400) { low = 150; high = 120; return true; }
-            if (elapsed >= 400 && elapsed < 600) { low = 0; high = 0; return true; }
-            if (elapsed >= 600 && elapsed < 1000) { low = 150; high = 120; return true; }
+
             System.Threading.Volatile.Write(ref s_calPulseMode, 0);
             low = 0; high = 0; return false;
         }
@@ -101,8 +136,10 @@ namespace PadForge.Common.Input.ApexFlux
 
             if (!ApexFluxCalibrationService.TryFeedControllerInputForSwapCapture(state))
             {
-                // Ignore swap presses while idle in a menu (MenuAttenuation < 0.85).
+                // Ignore swap/loadout presses while idle in a menu (MenuAttenuation < 0.85).
                 bool inMenu = rt.Pipeline.LatestFrame.MenuAttenuation > 0f && rt.Pipeline.LatestFrame.MenuAttenuation < 0.85f;
+                if (ApexFluxCalibrationService.ProcessControllerInputForLoadoutShortcuts(state, inMenu))
+                    return;
                 var rules = rt.SwapRules;
                 if (rules != null)
                 {

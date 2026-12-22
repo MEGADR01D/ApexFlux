@@ -2154,6 +2154,18 @@ namespace PadForge.ViewModels
             }
         }
 
+        public ApexFluxIdLabelItem ApexFluxSelectedNamedWeaponItem
+        {
+            get => System.Linq.Enumerable.FirstOrDefault(
+                _apexFluxNamedWeaponChoices,
+                x => string.Equals(x.Id, _apexFluxSelectedNamedWeaponId, StringComparison.OrdinalIgnoreCase));
+            set
+            {
+                if (_updatingWeaponUi || value == null) return;
+                ApexFluxSelectedNamedWeaponId = value.Id;
+            }
+        }
+
         private string _apexFluxSelectedNamedWeaponId = string.Empty;
         public string ApexFluxSelectedNamedWeaponId
         {
@@ -2278,14 +2290,26 @@ namespace PadForge.ViewModels
             }
         }
 
-        // 4 Loadout Shortcuts (Cycle + Fav 1/2/3)
+        private static string NormalizeLoadoutShortcut(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+            string t = value.Trim();
+            if (t.StartsWith("Pad:", StringComparison.OrdinalIgnoreCase))
+            {
+                var toks = PadForge.Engine.ApexFlux.ApexFluxControllerCombo.ParseTokens(t.Substring(4).Trim());
+                return toks.Length > 0 ? "Pad: " + PadForge.Engine.ApexFlux.ApexFluxControllerCombo.FormatTokens(toks) : string.Empty;
+            }
+            return PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.TryParse(t, out var hk) ? hk.DisplayText : string.Empty;
+        }
+
+        // 4 Loadout Shortcuts (Cycle + Fav 1/2/3 — supports BOTH Keyboard keys AND direct Controller / Back Paddle buttons!)
         private string _apexFluxLoadoutCycleHotkey = string.Empty;
         public string ApexFluxLoadoutCycleHotkey
         {
             get => _apexFluxLoadoutCycleHotkey;
             set
             {
-                string norm = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.TryParse(value, out var hk) ? hk.DisplayText : string.Empty;
+                string norm = NormalizeLoadoutShortcut(value);
                 if (SetProperty(ref _apexFluxLoadoutCycleHotkey, norm))
                     PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SetLoadoutHotkey(0, norm);
             }
@@ -2297,7 +2321,7 @@ namespace PadForge.ViewModels
             get => _apexFluxLoadoutFav1Hotkey;
             set
             {
-                string norm = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.TryParse(value, out var hk) ? hk.DisplayText : string.Empty;
+                string norm = NormalizeLoadoutShortcut(value);
                 if (SetProperty(ref _apexFluxLoadoutFav1Hotkey, norm))
                     PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SetLoadoutHotkey(1, norm);
             }
@@ -2309,7 +2333,7 @@ namespace PadForge.ViewModels
             get => _apexFluxLoadoutFav2Hotkey;
             set
             {
-                string norm = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.TryParse(value, out var hk) ? hk.DisplayText : string.Empty;
+                string norm = NormalizeLoadoutShortcut(value);
                 if (SetProperty(ref _apexFluxLoadoutFav2Hotkey, norm))
                     PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SetLoadoutHotkey(2, norm);
             }
@@ -2321,7 +2345,7 @@ namespace PadForge.ViewModels
             get => _apexFluxLoadoutFav3Hotkey;
             set
             {
-                string norm = PadForge.Engine.ApexFlux.ApexFluxHotkeyParser.TryParse(value, out var hk) ? hk.DisplayText : string.Empty;
+                string norm = NormalizeLoadoutShortcut(value);
                 if (SetProperty(ref _apexFluxLoadoutFav3Hotkey, norm))
                     PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SetLoadoutHotkey(3, norm);
             }
@@ -2570,14 +2594,6 @@ namespace PadForge.ViewModels
                 if (!string.IsNullOrWhiteSpace(keepId))
                     _lastSelectedWeaponByCategory[_apexFluxSelectedWeaponClass] = keepId;
 
-                if (listChanged)
-                {
-                    var app = System.Windows.Application.Current;
-                    app?.Dispatcher.BeginInvoke(
-                        System.Windows.Threading.DispatcherPriority.Loaded,
-                        () => OnPropertyChanged(nameof(ApexFluxSelectedNamedWeaponId)));
-                }
-
                 var selW = p.FindNamedWeapon(_apexFluxSelectedNamedWeaponId);
                 _apexFluxNamedWeaponRenameText = selW?.Name ?? string.Empty;
 
@@ -2653,6 +2669,7 @@ namespace PadForge.ViewModels
 
             OnPropertyChanged(nameof(ApexFluxSelectedWeaponClassNullable));
             OnPropertyChanged(nameof(ApexFluxSelectedNamedWeaponId));
+            OnPropertyChanged(nameof(ApexFluxSelectedNamedWeaponItem));
             OnPropertyChanged(nameof(ApexFluxNamedWeaponRenameText));
             OnPropertyChanged(nameof(CanDeleteSelectedApexFluxWeapon));
             OnPropertyChanged(nameof(CanRenameSelectedApexFluxWeapon));

@@ -487,12 +487,19 @@ namespace PadForge.Engine.ApexFlux
                             }
                         }
 
+                        float postExecSilenceTarget = (chargeIsCalibrated && calibratedCharge.ReleaseType == ApexFluxChargeReleaseType.AutoExecute)
+                            ? 100f
+                            : ApexFluxCombatTriggerModel.ChargePostExecSilenceMs;
                         bool doneAfterExec = !isCalibratedHoldToRelease
                             && ch.ChargeExecutionPeakSeen
-                            && ch.ChargeSilenceMs >= ApexFluxCombatTriggerModel.ChargePostExecSilenceMs;
+                            && ch.ChargeSilenceMs >= postExecSilenceTarget;
+                        bool doneCalibratedAutoExecDur = chargeIsCalibrated
+                            && calibratedCharge.ReleaseType == ApexFluxChargeReleaseType.AutoExecute
+                            && calibratedCharge.TypicalDurationMs >= 500f
+                            && ch.ChargeElapsedMs >= MathF.Max(450f, calibratedCharge.TypicalDurationMs - 250f);
                         bool doneMaxCap = ch.ChargeElapsedMs >= ApexFluxCombatTriggerModel.ChargeMaxDurationMs;
 
-                        if (doneAfterExec || doneMaxCap)
+                        if (doneAfterExec || doneCalibratedAutoExecDur || doneMaxCap)
                         {
                             ch.ChargeConfirmed = false;
                             ch.ChargeDoneThisPull = true;

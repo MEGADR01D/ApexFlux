@@ -8505,25 +8505,25 @@
                                                         <StackPanel Margin="4,4,4,2">
                                                             <controls:SettingRow Grow="True" MinHeight="34">
                                                                 <TextBlock Text="Cycle Loadout" Style="{StaticResource DzSubLabel}"/>
-                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutCycleHotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" MinWidth="120"/>
+                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutCycleHotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
                                                                 <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutCycleButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutCycleHotkeyCommand}" Padding="8,3" Margin="4,0"/>
                                                                 <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutCycleHotkeyCommand}" Padding="8,3"/>
                                                             </controls:SettingRow>
                                                             <controls:SettingRow Grow="True" MinHeight="34">
                                                                 <TextBlock Text="Favorite ★1" Style="{StaticResource DzSubLabel}"/>
-                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav1Hotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" MinWidth="120"/>
+                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav1Hotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
                                                                 <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav1ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav1HotkeyCommand}" Padding="8,3" Margin="4,0"/>
                                                                 <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav1HotkeyCommand}" Padding="8,3"/>
                                                             </controls:SettingRow>
                                                             <controls:SettingRow Grow="True" MinHeight="34">
                                                                 <TextBlock Text="Favorite ★2" Style="{StaticResource DzSubLabel}"/>
-                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav2Hotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" MinWidth="120"/>
+                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav2Hotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
                                                                 <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav2ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav2HotkeyCommand}" Padding="8,3" Margin="4,0"/>
                                                                 <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav2HotkeyCommand}" Padding="8,3"/>
                                                             </controls:SettingRow>
                                                             <controls:SettingRow Grow="True" MinHeight="34">
                                                                 <TextBlock Text="Favorite ★3" Style="{StaticResource DzSubLabel}"/>
-                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav3Hotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" MinWidth="120"/>
+                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav3Hotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
                                                                 <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav3ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav3HotkeyCommand}" Padding="8,3" Margin="4,0"/>
                                                                 <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav3HotkeyCommand}" Padding="8,3"/>
                                                             </controls:SettingRow>
@@ -8571,8 +8571,7 @@
 
                                             <WrapPanel Margin="0,2,0,4">
                                                 <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxNamedWeaponChoices}"
-                                                          SelectedValuePath="Id"
-                                                          SelectedValue="{Binding DeviceConfig.ApexFluxSelectedNamedWeaponId, Mode=TwoWay}"
+                                                          SelectedItem="{Binding DeviceConfig.ApexFluxSelectedNamedWeaponItem, Mode=TwoWay}"
                                                           MinWidth="185" Margin="0,0,6,4">
                                                     <ComboBox.ItemTemplate>
                                                         <DataTemplate>

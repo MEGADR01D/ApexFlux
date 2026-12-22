@@ -67,6 +67,15 @@ namespace PadForge.Common.Input.ApexFlux
         private static ApexFluxHotkey? s_loadoutFav1Hotkey;
         private static ApexFluxHotkey? s_loadoutFav2Hotkey;
         private static ApexFluxHotkey? s_loadoutFav3Hotkey;
+        private static string[] s_loadoutCyclePadTokens = Array.Empty<string>();
+        private static string[] s_loadoutFav1PadTokens = Array.Empty<string>();
+        private static string[] s_loadoutFav2PadTokens = Array.Empty<string>();
+        private static string[] s_loadoutFav3PadTokens = Array.Empty<string>();
+        private static bool s_loadoutCyclePadWasDown;
+        private static bool s_loadoutFav1PadWasDown;
+        private static bool s_loadoutFav2PadWasDown;
+        private static bool s_loadoutFav3PadWasDown;
+        private static readonly ApexFluxControllerComboCapturer s_loadoutPadCapturer = new();
         private static bool s_hotkeyWasDown;
         private static bool s_weaponHotkeyWasDown;
         private static bool s_weaponSkipHotkeyWasDown;
@@ -131,11 +140,26 @@ namespace PadForge.Common.Input.ApexFlux
 
         public static void SetLoadoutHotkey(int slot, string hotkeyText)
         {
-            ApexFluxHotkey? parsed = ApexFluxHotkeyParser.TryParse(hotkeyText, out var hk) ? hk : null;
-            if (slot == 0) s_loadoutCycleHotkey = parsed;
-            else if (slot == 1) s_loadoutFav1Hotkey = parsed;
-            else if (slot == 2) s_loadoutFav2Hotkey = parsed;
-            else if (slot == 3) s_loadoutFav3Hotkey = parsed;
+            ApexFluxHotkey? parsed = null;
+            string[] padTokens = Array.Empty<string>();
+
+            if (!string.IsNullOrWhiteSpace(hotkeyText))
+            {
+                string trimmed = hotkeyText.Trim();
+                if (trimmed.StartsWith("Pad:", StringComparison.OrdinalIgnoreCase))
+                {
+                    padTokens = ApexFluxControllerCombo.ParseTokens(trimmed.Substring(4).Trim());
+                }
+                else if (ApexFluxHotkeyParser.TryParse(trimmed, out var hk))
+                {
+                    parsed = hk;
+                }
+            }
+
+            if (slot == 0) { s_loadoutCycleHotkey = parsed; s_loadoutCyclePadTokens = padTokens; }
+            else if (slot == 1) { s_loadoutFav1Hotkey = parsed; s_loadoutFav1PadTokens = padTokens; }
+            else if (slot == 2) { s_loadoutFav2Hotkey = parsed; s_loadoutFav2PadTokens = padTokens; }
+            else if (slot == 3) { s_loadoutFav3Hotkey = parsed; s_loadoutFav3PadTokens = padTokens; }
             NotifyWeaponChanged();
         }
 
@@ -143,8 +167,78 @@ namespace PadForge.Common.Input.ApexFlux
         {
             if (config != null) s_activeConfig = config;
             EnsureHotkeyMonitor(s_activeConfig);
-            s_capturingHotkeyTarget = s_capturingHotkeyTarget == target ? 0 : target;
+            if (s_capturingHotkeyTarget == target)
+            {
+                s_capturingHotkeyTarget = 0;
+                s_loadoutPadCapturer.Cancel();
+            }
+            else
+            {
+                s_capturingHotkeyTarget = target;
+                // Clear stale GetAsyncKeyState low bits before listening so old keypresses don't fire immediately.
+                foreach (int vk in s_recordableVks) _ = GetAsyncKeyState(vk);
+                // For Loadout shortcuts (targets 4..7), ALSO listen for direct controller buttons / back paddles!
+                if (target >= 4 && target <= 7) s_loadoutPadCapturer.BeginCapture();
+                else s_loadoutPadCapturer.Cancel();
+            }
             NotifyWeaponChanged();
+        }
+
+        /// <summary>
+        /// Feeds polled controller state for Loadout shortcut capture AND runtime Pad-bound Loadout switching.
+        /// Returns true if consumed by capture.
+        /// </summary>
+        public static bool ProcessControllerInputForLoadoutShortcuts(PadForge.Engine.CustomInputState state, bool inMenu)
+        {
+            if (s_capturingHotkeyTarget >= 4 && s_capturingHotkeyTarget <= 7 && s_loadoutPadCapturer.IsCapturing)
+            {
+                if (s_loadoutPadCapturer.TryFeed(state, out string padCombo) && !string.IsNullOrWhiteSpace(padCombo))
+                {
+                    int target = s_capturingHotkeyTarget;
+                    s_capturingHotkeyTarget = 0;
+                    string formatted = "Pad: " + padCombo;
+                    var cfg = s_activeConfig;
+                    if (cfg != null)
+                    {
+                        var app = Application.Current;
+                        void Apply()
+                        {
+                            if (target == 4) cfg.ApexFluxLoadoutCycleHotkey = formatted;
+                            else if (target == 5) cfg.ApexFluxLoadoutFav1Hotkey = formatted;
+                            else if (target == 6) cfg.ApexFluxLoadoutFav2Hotkey = formatted;
+                            else if (target == 7) cfg.ApexFluxLoadoutFav3Hotkey = formatted;
+                        }
+                        if (app != null && !app.Dispatcher.CheckAccess()) app.Dispatcher.BeginInvoke(Apply);
+                        else Apply();
+                    }
+                    ApexFluxRuntime.TriggerWeaponStepPulse(Environment.TickCount64);
+                    NotifyWeaponChanged();
+                }
+                return true;
+            }
+
+            if (IsAnyRecording || inMenu) return false;
+
+            void CheckPad(string[] tokens, ref bool wasDown, int favSlotOrZero)
+            {
+                if (tokens == null || tokens.Length == 0) { wasDown = false; return; }
+                bool down = ApexFluxControllerCombo.IsComboPressed(state, tokens);
+                if (down && !wasDown)
+                {
+                    wasDown = true;
+                    TriggerLoadoutSwitch(favSlotOrZero);
+                }
+                else if (!down)
+                {
+                    wasDown = false;
+                }
+            }
+
+            CheckPad(s_loadoutCyclePadTokens, ref s_loadoutCyclePadWasDown, 0);
+            CheckPad(s_loadoutFav1PadTokens, ref s_loadoutFav1PadWasDown, 1);
+            CheckPad(s_loadoutFav2PadTokens, ref s_loadoutFav2PadWasDown, 2);
+            CheckPad(s_loadoutFav3PadTokens, ref s_loadoutFav3PadWasDown, 3);
+            return false;
         }
 
         public static void RecordFrame(in AudioHapticDspFrame frame)
@@ -361,7 +455,7 @@ namespace PadForge.Common.Input.ApexFlux
             ApexFluxWeaponProfileStore.Default.Save(profile);
 
             string name = profile.GetLoadoutDisplayName(target);
-            ApexFluxRuntime.TriggerWeaponStepPulse(Environment.TickCount64);
+            ApexFluxRuntime.TriggerLoadoutPulse(favSlotOrZeroToCycle, Environment.TickCount64);
 
             if (s_activeConfig.ApexFluxOverlayLoadoutSwitchEnabled)
             {
@@ -548,12 +642,16 @@ namespace PadForge.Common.Input.ApexFlux
             StatusChanged?.Invoke();
         }
 
-        private static bool IsHotkeyDown(in ApexFluxHotkey hk)
+        private static bool IsHotkeyDown(in ApexFluxHotkey hk, bool includeTransitionBit = false)
         {
-            bool ctrlOk = !hk.Ctrl || (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-            bool shiftOk = !hk.Shift || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-            bool altOk = !hk.Alt || (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
-            bool keyOk = (GetAsyncKeyState(hk.VirtualKey) & 0x8000) != 0;
+            bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+            bool shiftDown = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+            bool altDown = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+            bool ctrlOk = hk.Ctrl == ctrlDown;
+            bool shiftOk = hk.Shift == shiftDown;
+            bool altOk = hk.Alt == altDown;
+            short ks = GetAsyncKeyState(hk.VirtualKey);
+            bool keyOk = includeTransitionBit ? (ks & 0x8001) != 0 : (ks & 0x8000) != 0;
             return ctrlOk && shiftOk && altOk && keyOk;
         }
 
@@ -561,9 +659,10 @@ namespace PadForge.Common.Input.ApexFlux
         {
             if (s_capturingHotkeyTarget != 0)
             {
-                if ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0)
+                if ((GetAsyncKeyState(VK_ESCAPE) & 0x8001) != 0)
                 {
                     s_capturingHotkeyTarget = 0;
+                    s_loadoutPadCapturer.Cancel();
                     NotifyWeaponChanged();
                     return;
                 }
@@ -574,11 +673,12 @@ namespace PadForge.Common.Input.ApexFlux
 
                 foreach (int vk in s_recordableVks)
                 {
-                    if ((GetAsyncKeyState(vk) & 0x8000) != 0
+                    if ((GetAsyncKeyState(vk) & 0x8001) != 0
                         && ApexFluxHotkeyParser.TryFormatVirtualKey(ctrl, shift, alt, vk, out string formatted))
                     {
                         int target = s_capturingHotkeyTarget;
                         s_capturingHotkeyTarget = 0;
+                        s_loadoutPadCapturer.Cancel();
                         s_hotkeyWasDown = true;
                         s_weaponHotkeyWasDown = true;
                         s_weaponSkipHotkeyWasDown = true;
@@ -646,34 +746,34 @@ namespace PadForge.Common.Input.ApexFlux
             }
             if (!weaponSkipDown) s_weaponSkipHotkeyWasDown = false;
 
-            // Loadout Cycle + Fav 1/2/3 shortcuts (when not recording).
+            // Loadout Cycle + Fav 1/2/3 keyboard shortcuts (uses 0x8001 so fast macro taps are never missed).
             if (!IsAnyRecording)
             {
                 if (s_loadoutCycleHotkey.HasValue)
                 {
                     var lhk = s_loadoutCycleHotkey.Value;
-                    bool d = IsHotkeyDown(in lhk);
+                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: true);
                     if (d && !s_loadoutCycleWasDown) { s_loadoutCycleWasDown = true; TriggerLoadoutSwitch(0); return; }
                     if (!d) s_loadoutCycleWasDown = false;
                 }
                 if (s_loadoutFav1Hotkey.HasValue)
                 {
                     var lhk = s_loadoutFav1Hotkey.Value;
-                    bool d = IsHotkeyDown(in lhk);
+                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: true);
                     if (d && !s_loadoutFav1WasDown) { s_loadoutFav1WasDown = true; TriggerLoadoutSwitch(1); return; }
                     if (!d) s_loadoutFav1WasDown = false;
                 }
                 if (s_loadoutFav2Hotkey.HasValue)
                 {
                     var lhk = s_loadoutFav2Hotkey.Value;
-                    bool d = IsHotkeyDown(in lhk);
+                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: true);
                     if (d && !s_loadoutFav2WasDown) { s_loadoutFav2WasDown = true; TriggerLoadoutSwitch(2); return; }
                     if (!d) s_loadoutFav2WasDown = false;
                 }
                 if (s_loadoutFav3Hotkey.HasValue)
                 {
                     var lhk = s_loadoutFav3Hotkey.Value;
-                    bool d = IsHotkeyDown(in lhk);
+                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: true);
                     if (d && !s_loadoutFav3WasDown) { s_loadoutFav3WasDown = true; TriggerLoadoutSwitch(3); return; }
                     if (!d) s_loadoutFav3WasDown = false;
                 }
