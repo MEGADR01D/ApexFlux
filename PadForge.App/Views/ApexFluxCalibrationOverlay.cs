@@ -33,6 +33,7 @@ namespace PadForge.Views
         private readonly Image _customImage;
         private readonly Border _iconBox;
         private readonly Border _rootBorder;
+        private int _fadeGeneration;
 
         public ApexFluxCalibrationOverlay()
         {
@@ -134,6 +135,7 @@ namespace PadForge.Views
             ImageSource customImage = null,
             bool isRecordingAccent = false)
         {
+            _fadeGeneration++;
             BeginAnimation(OpacityProperty, null);
             Opacity = Math.Clamp(opacity, 0.25, 1.0);
 
@@ -168,12 +170,15 @@ namespace PadForge.Views
 
         public void FadeOutAndClose(double fadeMs, Action onClosed)
         {
+            int gen = ++_fadeGeneration;
             var anim = new DoubleAnimation(Opacity, 0.0, TimeSpan.FromMilliseconds(Math.Clamp(fadeMs, 150, 1500)))
             {
                 EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
             };
             anim.Completed += (_, _) =>
             {
+                // Ignore stale Completed callbacks if a newer toast replaced this one mid-fade!
+                if (gen != _fadeGeneration) return;
                 try { Close(); } catch { }
                 onClosed?.Invoke();
             };

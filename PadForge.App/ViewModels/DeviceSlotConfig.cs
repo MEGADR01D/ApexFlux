@@ -3166,7 +3166,22 @@ namespace PadForge.ViewModels
         {
             var p = GetActiveWeaponProfile();
             var l = p.GetActiveLoadout();
-            int nextSlot = (l.FavoriteSlot + 1) % 4; // 0 -> 1 -> 2 -> 3 -> 0
+            int nextSlot;
+            if (l.FavoriteSlot == 0)
+            {
+                // Start at the first free favorite slot (1..3) to avoid accidentally overwriting existing favorites;
+                // if all 3 are taken, start at 1 (user can keep clicking to cycle 1 -> 2 -> 3 -> Off).
+                nextSlot = 1;
+                for (int candidate = 1; candidate <= 3; candidate++)
+                {
+                    bool taken = System.Linq.Enumerable.Any(p.Loadouts, o => o.FavoriteSlot == candidate);
+                    if (!taken) { nextSlot = candidate; break; }
+                }
+            }
+            else
+            {
+                nextSlot = (l.FavoriteSlot + 1) % 4; // 1 -> 2 -> 3 -> 0
+            }
             if (nextSlot > 0)
             {
                 foreach (var other in p.Loadouts)

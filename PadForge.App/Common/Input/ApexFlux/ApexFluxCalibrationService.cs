@@ -609,6 +609,13 @@ namespace PadForge.Common.Input.ApexFlux
             WeaponProfileChanged?.Invoke();
         }
 
+        public static void EnsureActiveConfigBound(DeviceSlotConfig config)
+        {
+            if (config == null) return;
+            if (ReferenceEquals(s_activeConfig, config) && s_timer != null) return;
+            EnsureHotkeyMonitor(config);
+        }
+
         public static void EnsureHotkeyMonitor(DeviceSlotConfig config)
         {
             if (config != null)
@@ -621,6 +628,7 @@ namespace PadForge.Common.Input.ApexFlux
                 SetLoadoutHotkey(1, config.ApexFluxLoadoutFav1Hotkey);
                 SetLoadoutHotkey(2, config.ApexFluxLoadoutFav2Hotkey);
                 SetLoadoutHotkey(3, config.ApexFluxLoadoutFav3Hotkey);
+                SetLoadoutHotkey(4, config.ApexFluxSaveTempWeaponHotkey);
             }
             var app = Application.Current;
             if (app == null) return;
@@ -629,9 +637,9 @@ namespace PadForge.Common.Input.ApexFlux
                 lock (s_uiGate)
                 {
                     if (s_timer != null) return;
-                    s_timer = new DispatcherTimer(DispatcherPriority.Background, app.Dispatcher)
+                    s_timer = new DispatcherTimer(DispatcherPriority.Normal, app.Dispatcher)
                     {
-                        Interval = TimeSpan.FromMilliseconds(50),
+                        Interval = TimeSpan.FromMilliseconds(25),
                     };
                     s_timer.Tick += OnTimerTick;
                     s_timer.Start();
@@ -831,41 +839,43 @@ namespace PadForge.Common.Input.ApexFlux
             }
             if (!weaponSkipDown) s_weaponSkipHotkeyWasDown = false;
 
-            // Loadout Cycle + Fav 1/2/3 keyboard shortcuts (uses 0x8001 so fast macro taps are never missed).
+            // Loadout Cycle + Fav 1/2/3 + Save Temp keyboard shortcuts.
+            // Polled at 25 ms using live key-down state (0x8000, never sticky 0x0001) so
+            // 80-100 ms back-paddle macros are caught cleanly with zero phantom/buffered fires!
             if (!IsAnyRecording)
             {
                 if (s_loadoutCycleHotkey.HasValue)
                 {
                     var lhk = s_loadoutCycleHotkey.Value;
-                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: true);
+                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: false);
                     if (d && !s_loadoutCycleWasDown) { s_loadoutCycleWasDown = true; TriggerLoadoutSwitch(0); return; }
                     if (!d) s_loadoutCycleWasDown = false;
                 }
                 if (s_loadoutFav1Hotkey.HasValue)
                 {
                     var lhk = s_loadoutFav1Hotkey.Value;
-                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: true);
+                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: false);
                     if (d && !s_loadoutFav1WasDown) { s_loadoutFav1WasDown = true; TriggerLoadoutSwitch(1); return; }
                     if (!d) s_loadoutFav1WasDown = false;
                 }
                 if (s_loadoutFav2Hotkey.HasValue)
                 {
                     var lhk = s_loadoutFav2Hotkey.Value;
-                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: true);
+                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: false);
                     if (d && !s_loadoutFav2WasDown) { s_loadoutFav2WasDown = true; TriggerLoadoutSwitch(2); return; }
                     if (!d) s_loadoutFav2WasDown = false;
                 }
                 if (s_loadoutFav3Hotkey.HasValue)
                 {
                     var lhk = s_loadoutFav3Hotkey.Value;
-                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: true);
+                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: false);
                     if (d && !s_loadoutFav3WasDown) { s_loadoutFav3WasDown = true; TriggerLoadoutSwitch(3); return; }
                     if (!d) s_loadoutFav3WasDown = false;
                 }
                 if (s_saveTempWeaponHotkey.HasValue)
                 {
                     var lhk = s_saveTempWeaponHotkey.Value;
-                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: true);
+                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: false);
                     if (d && !s_saveTempWeaponWasDown) { s_saveTempWeaponWasDown = true; SaveActiveTempWeaponFromShortcut(); return; }
                     if (!d) s_saveTempWeaponWasDown = false;
                 }

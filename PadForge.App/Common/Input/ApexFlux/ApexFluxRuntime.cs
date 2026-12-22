@@ -231,6 +231,9 @@ namespace PadForge.Common.Input.ApexFlux
             leftTrigger = null;
             rightTrigger = null;
 
+            // Ensure overlay/hotkey service is always bound on cold startup even before user opens calibration UI.
+            ApexFluxCalibrationService.EnsureActiveConfigBound(cfg);
+
             var rt = s_devices.GetOrAdd(device, static _ => new DeviceRuntime());
             string presetId = cfg.ApexFluxSelectedPresetId ?? "genre:balanced";
             long storeVer = ApexFluxWeaponProfileStore.Default.Version;
