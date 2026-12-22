@@ -766,6 +766,27 @@ namespace PadForge.Tests
             Assert.Equal(ApexFluxChargeReleaseType.AutoExecute, activeTemp.Data.LightCharged.ReleaseType);
             Assert.True(tracker.DiscardTempWeapon(promoted.Id));
             Assert.Empty(tracker.GetAllTempWeapons());
+
+            // Regression: a calibrated Light Weapon (38% sub-bass) in the active Loadout must NEVER
+            // be hijacked by Medium Weapon (Base, ~42% sub-bass)!
+            var snow = new ApexFluxNamedWeaponProfile { Id = "u-snow", Name = "Snowparting Blade", Category = ApexFluxWeaponClass.Light };
+            snow.Data.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, SubBassShare = 0.38f, AirBandRatio = 0.35f, PeakFastEnv = 0.06f, PassCount = 1 };
+            profile.NamedWeapons.Add(snow);
+            active.WeaponIds.Clear();
+            active.WeaponIds.Add(snow.Id);
+            profile.SyncActiveLoadoutToSlots();
+
+            for (int i = 0; i < 6; i++)
+            {
+                var f = new AudioHapticDspFrame(
+                    TimestampMs: 5000 + i * 300,
+                    SubBassEnergy: 0.041f, MidBassEnergy: 0.059f,
+                    FastEnvelope: 0.065f, SlowFloor: 0.004f, TransientRatio: 5f,
+                    GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0.5f, 0.5f, 0.5f, 0.5f,
+                    ChargeAirFastEnv: 0.030f, ChargeAirSlowFloor: 0.004f);
+                Assert.False(tracker.ObserveSwing(profile, ApexFluxWeaponClass.Light, ApexFluxTriggerScheme.MeleeL2LightR2Heavy, in f, isLightAttack: true, out _));
+            }
+            Assert.Empty(tracker.GetAllTempWeapons());
         }
     }
 }

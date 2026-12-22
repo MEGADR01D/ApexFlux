@@ -8632,12 +8632,12 @@
                                                                         <DockPanel Margin="0,2,0,2" LastChildFill="True">
                                                                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                                                                                 <ui:Button Content="Save"
-                                                                                           Command="{Binding DataContext.DeviceConfig.SaveSessionTempWeaponCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                                                           Command="{Binding DataContext.DeviceConfig.SaveSessionTempWeaponCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                                                            CommandParameter="{Binding}"
                                                                                            ToolTip="Promote this silently refined temp weapon into your saved Weapon Library."
                                                                                            Padding="8,2" FontSize="11" Margin="6,0,4,0"/>
                                                                                 <ui:Button Content="Discard"
-                                                                                           Command="{Binding DataContext.DeviceConfig.DiscardSessionTempWeaponCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                                                           Command="{Binding DataContext.DeviceConfig.DiscardSessionTempWeaponCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                                                            CommandParameter="{Binding}"
                                                                                            Padding="8,2" FontSize="11"/>
                                                                             </StackPanel>

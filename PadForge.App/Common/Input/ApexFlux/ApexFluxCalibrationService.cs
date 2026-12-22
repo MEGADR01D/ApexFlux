@@ -840,42 +840,47 @@ namespace PadForge.Common.Input.ApexFlux
             if (!weaponSkipDown) s_weaponSkipHotkeyWasDown = false;
 
             // Loadout Cycle + Fav 1/2/3 + Save Temp keyboard shortcuts.
-            // Polled at 25 ms using live key-down state (0x8000, never sticky 0x0001) so
-            // 80-100 ms back-paddle macros are caught cleanly with zero phantom/buffered fires!
+            // Polled at 25 ms using live key-down state (0x8000). Unmodified single keys
+            // (like '.', ',', ';') only fire when a tracked game is actively in focus so
+            // typing while Alt-Tabbed never switches loadouts in the background!
             if (!IsAnyRecording)
             {
+                bool gameFocused = ApexFluxRuntime.IsAnyGameForegroundActive;
+                static bool CanFireKey(in ApexFluxHotkey hk, bool inGame)
+                    => inGame || hk.Ctrl || hk.Shift || hk.Alt;
+
                 if (s_loadoutCycleHotkey.HasValue)
                 {
                     var lhk = s_loadoutCycleHotkey.Value;
-                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: false);
+                    bool d = CanFireKey(in lhk, gameFocused) && IsHotkeyDown(in lhk, includeTransitionBit: false);
                     if (d && !s_loadoutCycleWasDown) { s_loadoutCycleWasDown = true; TriggerLoadoutSwitch(0); return; }
                     if (!d) s_loadoutCycleWasDown = false;
                 }
                 if (s_loadoutFav1Hotkey.HasValue)
                 {
                     var lhk = s_loadoutFav1Hotkey.Value;
-                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: false);
+                    bool d = CanFireKey(in lhk, gameFocused) && IsHotkeyDown(in lhk, includeTransitionBit: false);
                     if (d && !s_loadoutFav1WasDown) { s_loadoutFav1WasDown = true; TriggerLoadoutSwitch(1); return; }
                     if (!d) s_loadoutFav1WasDown = false;
                 }
                 if (s_loadoutFav2Hotkey.HasValue)
                 {
                     var lhk = s_loadoutFav2Hotkey.Value;
-                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: false);
+                    bool d = CanFireKey(in lhk, gameFocused) && IsHotkeyDown(in lhk, includeTransitionBit: false);
                     if (d && !s_loadoutFav2WasDown) { s_loadoutFav2WasDown = true; TriggerLoadoutSwitch(2); return; }
                     if (!d) s_loadoutFav2WasDown = false;
                 }
                 if (s_loadoutFav3Hotkey.HasValue)
                 {
                     var lhk = s_loadoutFav3Hotkey.Value;
-                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: false);
+                    bool d = CanFireKey(in lhk, gameFocused) && IsHotkeyDown(in lhk, includeTransitionBit: false);
                     if (d && !s_loadoutFav3WasDown) { s_loadoutFav3WasDown = true; TriggerLoadoutSwitch(3); return; }
                     if (!d) s_loadoutFav3WasDown = false;
                 }
                 if (s_saveTempWeaponHotkey.HasValue)
                 {
                     var lhk = s_saveTempWeaponHotkey.Value;
-                    bool d = IsHotkeyDown(in lhk, includeTransitionBit: false);
+                    bool d = CanFireKey(in lhk, gameFocused) && IsHotkeyDown(in lhk, includeTransitionBit: false);
                     if (d && !s_saveTempWeaponWasDown) { s_saveTempWeaponWasDown = true; SaveActiveTempWeaponFromShortcut(); return; }
                     if (!d) s_saveTempWeaponWasDown = false;
                 }

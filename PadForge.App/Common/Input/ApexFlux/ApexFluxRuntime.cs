@@ -333,6 +333,19 @@ namespace PadForge.Common.Input.ApexFlux
             }
         }
 
+        internal static bool IsAnyGameForegroundActive
+        {
+            get
+            {
+                foreach (var rt in s_devices.Values)
+                {
+                    if (rt.AudioFallbackActive && !rt.ForceSilence)
+                        return true;
+                }
+                return false;
+            }
+        }
+
         internal static System.Collections.Generic.List<ApexFluxTempWeaponEntry> GetSessionTempWeapons()
         {
             var result = new System.Collections.Generic.List<ApexFluxTempWeaponEntry>();

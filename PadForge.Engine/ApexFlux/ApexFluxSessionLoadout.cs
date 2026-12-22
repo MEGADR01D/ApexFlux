@@ -177,22 +177,40 @@ namespace PadForge.Engine.ApexFlux
                 var loadoutIds = new HashSet<string>(activeLoadout.WeaponIds ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
 
                 float bestLoadoutSim = 0f;
+                float bestLoadoutDist = float.MaxValue;
                 foreach (string wid in loadoutIds)
                 {
                     var w = profile.FindNamedWeapon(wid);
                     if (w?.Data == null || !w.Data.HasTimbreAnchor) continue;
-                    float sim = ComputeSimilarity(w.Data, subShare, airRatio, fastEnv, out _);
-                    if (sim > bestLoadoutSim) bestLoadoutSim = sim;
+                    float sim = ComputeSimilarity(w.Data, subShare, airRatio, fastEnv, out float dist);
+                    if (sim > bestLoadoutSim)
+                    {
+                        bestLoadoutSim = sim;
+                        bestLoadoutDist = dist;
+                    }
                 }
 
                 // If active slot already has a temp override, include it in current baseline so we don't oscillate.
                 if (activeTemp?.Data != null && activeTemp.Data.HasTimbreAnchor)
                 {
-                    float tempSim = ComputeSimilarity(activeTemp.Data, subShare, airRatio, fastEnv, out _);
-                    if (tempSim > bestLoadoutSim) bestLoadoutSim = tempSim;
+                    float tempSim = ComputeSimilarity(activeTemp.Data, subShare, airRatio, fastEnv, out float tempDist);
+                    if (tempSim > bestLoadoutSim)
+                    {
+                        bestLoadoutSim = tempSim;
+                        bestLoadoutDist = tempDist;
+                    }
                 }
 
                 if (bestLoadoutSim <= 0f) return false;
+
+                // Hard-gate #1: if the swing already matches ANY weapon in the active Loadout reasonably well
+                // (dist <= 0.045, ~+-21% sub-bass), NEVER hijack the user's calibrated weapon with a Temp override!
+                if (bestLoadoutDist <= 0.045f)
+                {
+                    _pendingStreak = 0;
+                    _pendingCandidateId = null;
+                    return false;
+                }
 
                 // 3. Score against all OTHER weapons in library (user-calibrated + Base, with soft 1.15x genre prior).
                 ApexFluxNamedWeaponProfile bestOut = null;
@@ -228,7 +246,10 @@ namespace PadForge.Engine.ApexFlux
                 }
 
                 float ratio = bestOutSim / MathF.Max(0.01f, bestLoadoutSim);
-                if (ratio < 1.40f)
+                // Hard-gate #2: built-in Base profiles require a massive mismatch (dist >= 0.06 & ratio >= 2.2x)
+                // so a generic Base profile can never override a calibrated loadout weapon!
+                float minRatio = bestOut.IsBuiltInBase ? 2.20f : 1.60f;
+                if (ratio < minRatio || (bestOut.IsBuiltInBase && bestLoadoutDist < 0.06f))
                 {
                     _pendingStreak = 0;
                     _pendingCandidateId = null;
@@ -243,13 +264,21 @@ namespace PadForge.Engine.ApexFlux
                     _pendingStreak = 1;
                 }
 
-                // Confidence-adaptive: 3 consecutive swings on decisive (>= 1.85x) mismatch, 4 on moderate (>= 1.40x).
+                // Hard-gate #3: never promote a low-confidence guess (< 70%, e.g. 53% Shotgun in a melee game!).
+                int scorePct = Math.Clamp((int)MathF.Round(100f / (1f + bestOutDist * 25f)), 25, 99);
+                if (scorePct < 70)
+                {
+                    _pendingStreak = 0;
+                    _pendingCandidateId = null;
+                    return false;
+                }
+
+                // Confidence-adaptive: 3 consecutive swings on decisive (>= 1.85x) mismatch, 4 on moderate.
                 int required = ratio >= 1.85f ? 3 : 4;
                 if (_pendingStreak < required)
                     return false;
 
                 // Promote into RAM-only Session Loadout for the active slot!
-                int scorePct = Math.Clamp((int)MathF.Round(100f / (1f + bestOutDist * 25f)), 25, 99);
                 var existing = _history.FirstOrDefault(h =>
                     string.Equals(h.SourceWeaponId, bestOut.Id, StringComparison.OrdinalIgnoreCase));
                 if (existing != null)
