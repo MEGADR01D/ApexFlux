@@ -1549,6 +1549,7 @@ namespace PadForge.Views
             PadViewModel.MotionSection => SectionMotion,
             PadViewModel.LightsSection => SectionLights,
             PadViewModel.MacrosSection => SectionMacros,
+            PadViewModel.ApexFluxSection => SectionApexFlux,
             _ => null,
         };
 

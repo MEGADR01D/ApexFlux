@@ -2923,6 +2923,16 @@
                             <TextBlock Text="{Binding Pad_Section_Macros, Source={x:Static strings:Strings.Instance}}" FontSize="14" VerticalAlignment="Center"/>
                         </StackPanel>
                     </RadioButton>
+                    <RadioButton x:Name="SectionApexFlux" Tag="6" Style="{StaticResource SectionStripButton}" Click="SectionBtn_Click" Checked="SectionBtn_Checked"
+                                 AutomationProperties.Name="ApexFlux"
+                                 AutomationProperties.AutomationId="Section_ApexFlux">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7E8;"
+                                       FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                            <TextBlock Text="ApexFlux" FontSize="14" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
                 </WrapPanel>
             </Border>
         </StackPanel>
@@ -8112,790 +8122,6 @@
                                                 Style="{StaticResource DzSlider}"/>
                                         <TextBox Text="{Binding DeviceConfig.RightFrequency, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" Style="{StaticResource DzValueEdit}"/>
                                         <ui:Button Command="{Binding DeviceConfig.ResetRightFrequencyCommand}" Style="{StaticResource ResetButton}" ToolTip="{Binding Pad_ResetFrequency, Source={x:Static strings:Strings.Instance}}"/>
-                                    </controls:SettingRow>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- ApexFlux Engine: DualSense + WASAPI audio-gated fallback for Apex 5 -->
-                        <Border x:Name="ApexFluxHybridCard" Style="{StaticResource CardBorder}" Margin="0,12,0,0">
-                            <StackPanel>
-                                <!-- Darker header strip with master power switch (saved per profile, ON by default) -->
-                                <Border Background="#26000000" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                        BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,6">
-                                    <DockPanel LastChildFill="False">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Left">
-                                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7E8;"
-                                                       FontSize="15" VerticalAlignment="Center" Margin="0,0,10,0"
-                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                            <TextBlock Text="ApexFlux Engine" Style="{StaticResource HeroCardTitle}" VerticalAlignment="Center"/>
-                                            <Border Style="{StaticResource ChipSteel}" Margin="10,0,0,0" VerticalAlignment="Center">
-                                                <TextBlock Text="Apex 5" VerticalAlignment="Center"/>
-                                            </Border>
-                                        </StackPanel>
-                                        <CheckBox Style="{StaticResource SwitchCheckBox}" DockPanel.Dock="Right" VerticalAlignment="Center"
-                                                  IsChecked="{Binding DeviceConfig.ApexFluxHybridEnabled, Mode=TwoWay}"
-                                                  ToolTip="Master switch for the ApexFlux engine (saved per profile, ON by default). Runs native DualSense triggers when available and falls back to audio-driven triggers &amp; rumble when not."/>
-                                    </DockPanel>
-                                </Border>
-
-                                <TextBlock Text="Runs native DualSense adaptive triggers when a game supports them, and seamlessly falls back to audio-driven adaptive triggers &amp; grip haptics when it doesn't (saved per profile, ON by default)."
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="2,0,2,6"/>
-
-                                <StackPanel IsEnabled="{Binding DeviceConfig.ApexFluxHybridEnabled}">
-                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
-                                        <TextBlock Text="Manual Mute (Immediate General Reset)" Style="{StaticResource EndsLabel}"/>
-                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
-                                                  IsChecked="{Binding DeviceConfig.ApexFluxManualMute, Mode=TwoWay}"/>
-                                    </controls:SettingRow>
-
-                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
-                                        <TextBlock Text="Fill Quiet DualSense Gaps (Audio Assist)" Style="{StaticResource EndsLabel}"
-                                                   ToolTip="When a game natively supports DualSense triggers (e.g. bow draw), still layer audio-driven triggers &amp; rumble during attacks that have no DualSense effect."/>
-                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
-                                                  IsChecked="{Binding DeviceConfig.ApexFluxAudioAssistInDualSense, Mode=TwoWay}"/>
-                                    </controls:SettingRow>
-
-                                    <controls:SettingRow MinHeight="44">
-                                        <TextBlock Text="Transient Sensitivity" Style="{StaticResource DzSubLabel}"/>
-                                        <Slider Value="{Binding DeviceConfig.ApexFluxTransientSensitivity, Mode=TwoWay}"
-                                                Minimum="0.5" Maximum="8.0" TickFrequency="0.1" IsSnapToTickEnabled="True"
-                                                Style="{StaticResource DzSlider}"/>
-                                        <TextBox Text="{Binding DeviceConfig.ApexFluxTransientSensitivity, Mode=TwoWay, StringFormat=F1, UpdateSourceTrigger=LostFocus}"
-                                                 Style="{StaticResource DzValueEdit}"/>
-                                    </controls:SettingRow>
-
-                                    <controls:SettingRow MinHeight="44">
-                                        <TextBlock Text="Trigger Pull Deadzone" Style="{StaticResource DzSubLabel}"/>
-                                        <Slider Value="{Binding DeviceConfig.ApexFluxPullDeadzonePercent, Mode=TwoWay}"
-                                                Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                Style="{StaticResource DzSlider}"/>
-                                        <TextBox Text="{Binding DeviceConfig.ApexFluxPullDeadzonePercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                 Style="{StaticResource DzValueEdit}"/>
-                                        <TextBlock Text="%" Style="{StaticResource DzPercent}"/>
-                                    </controls:SettingRow>
-
-                                    <controls:SettingRow MinHeight="44">
-                                        <TextBlock Text="Max Trigger Force" Style="{StaticResource DzSubLabel}"/>
-                                        <Slider Value="{Binding DeviceConfig.ApexFluxMaxTriggerForcePercent, Mode=TwoWay}"
-                                                Minimum="10" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                Style="{StaticResource DzSlider}"/>
-                                        <TextBox Text="{Binding DeviceConfig.ApexFluxMaxTriggerForcePercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                 Style="{StaticResource DzValueEdit}"/>
-                                        <TextBlock Text="%" Style="{StaticResource DzPercent}"/>
-                                    </controls:SettingRow>
-
-                                    <controls:SettingRow MinHeight="44">
-                                        <TextBlock Text="Audio Grip Gain" Style="{StaticResource DzSubLabel}"/>
-                                        <Slider Value="{Binding DeviceConfig.ApexFluxGripGainPercent, Mode=TwoWay}"
-                                                Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                Style="{StaticResource DzSlider}"/>
-                                        <TextBox Text="{Binding DeviceConfig.ApexFluxGripGainPercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                 Style="{StaticResource DzValueEdit}"/>
-                                        <TextBlock Text="%" Style="{StaticResource DzPercent}"/>
-                                    </controls:SettingRow>
-
-                                    <controls:SettingRow MinHeight="44">
-                                        <TextBlock Text="DualSense Holdover (ms)" Style="{StaticResource DzSubLabel}"/>
-                                        <Slider Value="{Binding DeviceConfig.ApexFluxHoldoverMs, Mode=TwoWay}"
-                                                Minimum="1500" Maximum="3000" TickFrequency="100" IsSnapToTickEnabled="True"
-                                                Style="{StaticResource DzSlider}"/>
-                                        <TextBox Text="{Binding DeviceConfig.ApexFluxHoldoverMs, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                 Style="{StaticResource DzValueEdit}"/>
-                                    </controls:SettingRow>
-
-                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
-                                        <TextBlock Text="Diagnostic CSV Telemetry Log" Style="{StaticResource EndsLabel}"/>
-                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
-                                                  IsChecked="{Binding DeviceConfig.ApexFluxTelemetryLogEnabled, Mode=TwoWay}"/>
-                                    </controls:SettingRow>
-
-                                    <controls:SettingRow Grow="True" MinHeight="44"
-                                                         Visibility="{Binding DeviceConfig.IsDebugBuild, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <TextBlock Text="Trigger Engine (Debug A/B)" Style="{StaticResource DzSubLabel}"
-                                                   ToolTip="Debug comparison toggle: Classic (No-Latch) vs. Combat-Aware Option A (Smooth Ramp) vs. Option B (Crisp Heavy Break)."/>
-                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxTriggerEngineModeChoices}"
-                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Value"
-                                                  SelectedValue="{Binding DeviceConfig.ApexFluxTriggerEngineMode, Mode=TwoWay}"
-                                                  MinWidth="260" VerticalAlignment="Center"/>
-                                    </controls:SettingRow>
-
-                                    <StackPanel Margin="0,4,0,8">
-                                        <WrapPanel Margin="0,0,0,4"
-                                                   Visibility="{Binding DeviceConfig.IsDebugBuild, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <ui:Button Content="Export Settings → Release"
-                                                       Command="{Binding DeviceConfig.ExportDebugToReleaseCommand}"
-                                                       ToolTip="Saves current Debug PadForge.xml (controllers, lighting, macros, &amp; all ApexFlux settings) and copies it to Release (auto-backs up first)."
-                                                       Padding="10,4" Margin="0,0,8,4"/>
-                                            <ui:Button Content="Import Settings ← Release"
-                                                       Command="{Binding DeviceConfig.ImportReleaseToDebugCommand}"
-                                                       ToolTip="Copies Release PadForge.xml into Debug (auto-backs up first) and reloads settings immediately."
-                                                       Padding="10,4" Margin="0,0,0,4"/>
-                                        </WrapPanel>
-                                        <WrapPanel Margin="0,0,0,4">
-                                            <ui:Button Content="Backup Now"
-                                                       Command="{Binding DeviceConfig.BackupApexFluxSettingsCommand}"
-                                                       ToolTip="Saves a timestamped backup of PadForge.xml + all ApexFlux weapon profiles, loadouts, calibrations &amp; presets to %LOCALAPPDATA%\PadForge\Backups."
-                                                       Padding="10,4" Margin="0,0,8,4"/>
-                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxBackups}"
-                                                      DisplayMemberPath="DisplayName"
-                                                      SelectedItem="{Binding DeviceConfig.SelectedApexFluxBackup, Mode=TwoWay}"
-                                                      MinWidth="210" Margin="0,0,8,4" VerticalAlignment="Center"
-                                                      ToolTip="Select a saved timestamped backup to populate the Restore / Import path."/>
-                                            <TextBox Text="{Binding DeviceConfig.ApexFluxRestorePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                     Width="210" Margin="0,0,4,4" VerticalAlignment="Center"
-                                                     ToolTip="Folder path containing PadForge.xml and/or apexflux_*.json files to restore."/>
-                                            <ui:Button Command="{Binding DeviceConfig.BrowseApexFluxRestoreFolderCommand}"
-                                                       Icon="{ui:SymbolIcon FolderOpen20}"
-                                                       ToolTip="Browse for a backup or settings folder"
-                                                       Padding="8,4" Margin="0,0,8,4"/>
-                                            <ui:Button Content="Restore / Import"
-                                                       Command="{Binding DeviceConfig.RestoreApexFluxSettingsCommand}"
-                                                       ToolTip="Restores PadForge.xml and any ApexFlux JSON files from the selected folder (auto-backs up current settings first)."
-                                                       Padding="10,4" Margin="0,0,0,4"/>
-                                        </WrapPanel>
-                                        <TextBlock Text="{Binding DeviceConfig.ApexFluxDebugReleaseSyncStatus}"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap"/>
-                                    </StackPanel>
-
-                                    <controls:SettingRow Grow="True" MinHeight="44">
-                                        <TextBlock Text="Trigger Combat Scheme" Style="{StaticResource DzSubLabel}"
-                                                   ToolTip="Tell ApexFlux what L2 and R2 do in this game so light, heavy, charged, aim, and ranged weapons get accurate resistance. Native DualSense effects (like bows) always take priority."/>
-                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxTriggerSchemeChoices}"
-                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Value"
-                                                  SelectedValue="{Binding DeviceConfig.ApexFluxTriggerScheme, Mode=TwoWay}"
-                                                  MinWidth="260" VerticalAlignment="Center"/>
-                                    </controls:SettingRow>
-
-                                    <controls:SettingRow Grow="True" MinHeight="44"
-                                                         Visibility="{Binding DeviceConfig.IsApexFluxCustomTriggerScheme, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <TextBlock Text="Custom L2 / R2 Roles" Style="{StaticResource DzSubLabel}"
-                                                   ToolTip="Assign independent roles for Left Trigger (L2) and Right Trigger (R2)."/>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="L2:" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.75"/>
-                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxSingleTriggerRoleChoices}"
-                                                      DisplayMemberPath="DisplayName" SelectedValuePath="Value"
-                                                      SelectedValue="{Binding DeviceConfig.ApexFluxCustomLeftTriggerRole, Mode=TwoWay}"
-                                                      MinWidth="170" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                            <TextBlock Text="R2:" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.75"/>
-                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxSingleTriggerRoleChoices}"
-                                                      DisplayMemberPath="DisplayName" SelectedValuePath="Value"
-                                                      SelectedValue="{Binding DeviceConfig.ApexFluxCustomRightTriggerRole, Mode=TwoWay}"
-                                                      MinWidth="170" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                    </controls:SettingRow>
-
-                                    <controls:SettingRow Grow="True" MinHeight="44">
-                                        <TextBlock Text="Charge Ramp Speed" Style="{StaticResource DzSubLabel}"
-                                                   ToolTip="How quickly charged-attack Rattle strength builds up while holding L2/R2."/>
-                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxChargeRampSpeedChoices}"
-                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Value"
-                                                  SelectedValue="{Binding DeviceConfig.ApexFluxChargeRampSpeed, Mode=TwoWay}"
-                                                  MinWidth="220" VerticalAlignment="Center"/>
-                                    </controls:SettingRow>
-                                </StackPanel>
-
-                                <!-- Presets stay enabled even when ApexFlux engine is OFF so competitive game profiles can be saved/switched -->
-                                <Separator Margin="0,8,0,8" Opacity="0.25"/>
-
-                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="38">
-                                        <TextBlock Text="Lighting Control (Saved per Profile)" Style="{StaticResource EndsLabel}"
-                                                   ToolTip="Mirrors the Lights &amp; Sound tab's Lighting Control switch and is saved per ApexFlux custom profile (ON by default). Turn OFF for competitive games to disable RGB/screen-capture lighting."/>
-                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
-                                                  IsChecked="{Binding DeviceConfig.PeripheralLightingEnabled, Mode=TwoWay}"/>
-                                    </controls:SettingRow>
-
-                                    <Grid Margin="0,4,0,4">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="Genre / Game Preset" Style="{StaticResource DzSubLabel}" VerticalAlignment="Top" Margin="0,10,12,0"/>
-                                        <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxPresetChoices}"
-                                                      DisplayMemberPath="DisplayName" SelectedValuePath="Id"
-                                                      SelectedValue="{Binding DeviceConfig.ApexFluxSelectedPresetId, Mode=TwoWay}"
-                                                      MinWidth="230" MaxWidth="360" Margin="0,2,8,4" VerticalAlignment="Center">
-                                                <ComboBox.ItemContainerStyle>
-                                                    <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
-                                                        <Setter Property="IsEnabled" Value="{Binding IsSelectable}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsHeader}" Value="True">
-                                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                                                <Setter Property="Opacity" Value="0.65"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </ComboBox.ItemContainerStyle>
-                                            </ComboBox>
-                                            <ui:Button Content="Apply Preset" Command="{Binding DeviceConfig.ApplySelectedApexFluxPresetCommand}"
-                                                       ToolTip="Re-apply the base preset settings (e.g. to reset from a calibrated run or manual tweaks)."
-                                                       Margin="0,2,6,4" Padding="10,4"/>
-                                            <ui:Button Content="Save" Command="{Binding DeviceConfig.SaveSelectedApexFluxPresetCommand}"
-                                                       Visibility="{Binding DeviceConfig.IsSelectedApexFluxPresetCustom, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                       IsEnabled="{Binding DeviceConfig.IsSelectedApexFluxPresetCustom}"
-                                                       ToolTip="Overwrite the selected User Custom Profile with your current ApexFlux settings."
-                                                       Margin="0,2,6,4" Padding="10,4"/>
-                                            <ui:Button Content="+ New" Command="{Binding DeviceConfig.ToggleNewApexFluxPresetPanelCommand}"
-                                                       ToolTip="Create a new User Custom Profile from your current ApexFlux settings."
-                                                       Margin="0,2,6,4" Padding="10,4"/>
-                                            <ui:Button Content="Delete" Command="{Binding DeviceConfig.DeleteSelectedApexFluxPresetCommand}"
-                                                       Visibility="{Binding DeviceConfig.CanDeleteSelectedApexFluxPreset, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                       ToolTip="Delete the selected User Custom Profile."
-                                                       Margin="0,2,6,4" Padding="10,4"/>
-                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxCalibratedHistoryButtonText}"
-                                                       Command="{Binding DeviceConfig.ToggleApexFluxCalibratedHistoryCommand}"
-                                                       ToolTip="View and apply saved timestamped calibration runs for the selected preset."
-                                                       Margin="0,2,0,4" Padding="10,4"/>
-                                        </WrapPanel>
-                                    </Grid>
-
-                                    <Border Visibility="{Binding DeviceConfig.NewApexFluxPresetPanelOpen, Converter={StaticResource BoolToVisibilityConverter}}"
-                                            Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                            BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,2,0,8">
-                                        <StackPanel>
-                                            <TextBlock Text="New User Custom Profile" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6"/>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBox Text="{Binding DeviceConfig.NewApexFluxPresetName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                         Width="180" Margin="0,0,8,0"
-                                                         ToolTip="Profile name (leave blank to auto-timestamp)"/>
-                                                <TextBox Text="{Binding DeviceConfig.NewApexFluxPresetExeHint, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                         Width="150" Margin="0,0,4,0"
-                                                         ToolTip="Optional game executable for auto-apply (e.g. wwm.exe)"/>
-                                                <ui:Button Command="{Binding DeviceConfig.BrowseApexFluxPresetExeCommand}"
-                                                           Icon="{ui:SymbolIcon FolderOpen20}"
-                                                           ToolTip="Browse for a game executable (.exe)"
-                                                           Padding="8,4" Margin="0,0,8,0"/>
-                                                <ui:Button Content="Create" Command="{Binding DeviceConfig.CreateNewApexFluxPresetCommand}"
-                                                           Padding="12,4"/>
-                                            </StackPanel>
-                                            <TextBlock Text="Left box: profile name (blank = auto timestamp). Right box (optional): game .exe (or click folder icon) to auto-apply when that game takes focus."
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <TextBlock Text="{Binding DeviceConfig.ApexFluxCustomPresetNotice}"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" Margin="0,0,0,4">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding DeviceConfig.ApexFluxCustomPresetNotice}" Value="">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-
-                                <StackPanel IsEnabled="{Binding DeviceConfig.ApexFluxHybridEnabled}">
-                                    <Border Visibility="{Binding DeviceConfig.ApexFluxCalibratedHistoryOpen, Converter={StaticResource BoolToVisibilityConverter}}"
-                                            Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                            BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,2,0,8">
-                                        <StackPanel>
-                                            <TextBlock Text="Saved Calibrated Runs for Selected Preset" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6"/>
-                                            <TextBlock Text="No calibrated runs saved for this preset yet. Run a calibration pass to save one automatically."
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding DeviceConfig.HasApexFluxCalibratedHistory}" Value="False">
-                                                                <Setter Property="Visibility" Value="Visible"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                            <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxCalibratedHistory}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <DockPanel Margin="0,2,0,2">
-                                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                                <ui:Button Content="Apply" Padding="8,2" Margin="6,0,0,0"
-                                                                           Command="{Binding DataContext.DeviceConfig.ApplyCalibratedSnapshotCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                           CommandParameter="{Binding}"/>
-                                                                <ui:Button Content="Delete" Padding="8,2" Margin="4,0,0,0"
-                                                                           Command="{Binding DataContext.DeviceConfig.DeleteCalibratedSnapshotCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                           CommandParameter="{Binding}"/>
-                                                            </StackPanel>
-                                                            <TextBlock Text="{Binding SummaryLine}" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                                                        </DockPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
-                                        <TextBlock Text="Auto-Apply Preset for Running Game (Custom → Game → Genre → Balanced)" Style="{StaticResource EndsLabel}"/>
-                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
-                                                  IsChecked="{Binding DeviceConfig.ApexFluxAutoMatchCuratedGames, Mode=TwoWay}"/>
-                                    </controls:SettingRow>
-
-                                    <StackPanel Margin="0,6,0,6">
-                                        <TextBlock Text="Auto-Calibrate Game Profile (Global Sensitivity &amp; Grip Gain)"
-                                                   FontWeight="SemiBold" FontSize="12.5" Margin="0,0,0,4"/>
-                                        <WrapPanel Margin="0,0,0,4">
-                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxCalibrationButtonText}"
-                                                       Command="{Binding DeviceConfig.ToggleApexFluxCalibrationCommand}"
-                                                       Margin="0,0,8,4" Padding="12,5"/>
-                                            <ui:Button Content="Reset to Pass 1"
-                                                       Command="{Binding DeviceConfig.ResetApexFluxCalibrationCommand}"
-                                                       ToolTip="Reset game-profile calibration back to Pass 1 (fresh global sensitivity &amp; grip-gain baseline)."
-                                                       Margin="0,0,8,4" Padding="10,5"/>
-                                        </WrapPanel>
-                                        <controls:SettingRow Grow="True" MinHeight="40">
-                                            <TextBlock Text="Profile Calibration Shortcut" Style="{StaticResource DzSubLabel}"/>
-                                            <TextBox Text="{Binding DeviceConfig.ApexFluxCalibrationHotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                     ToolTip="Global shortcut for Game Profile Auto-Calibration (default: Ctrl+Shift+F10)."
-                                                     MinWidth="140"/>
-                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordProfileHotkeyButtonText}"
-                                                       Command="{Binding DeviceConfig.RecordApexFluxCalibrationHotkeyCommand}"
-                                                       ToolTip="Click then press your desired key combination (Esc to cancel)."
-                                                       Padding="10,4" Margin="4,0,4,0"/>
-                                            <ui:Button Command="{Binding DeviceConfig.ResetApexFluxCalibrationHotkeyCommand}"
-                                                       Style="{StaticResource ResetButton}"
-                                                       ToolTip="Reset shortcut to default (Ctrl+Shift+F10)"/>
-                                        </controls:SettingRow>
-                                        <TextBlock Text="{Binding DeviceConfig.ApexFluxCalibrationStatus}"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap"/>
-                                        <TextBlock Text="Tip: Calibrate 1–2 passes starting with your lightest/quietest weapon or attacks, then add passes for heavier skills or other weapons."
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                        <TextBlock Text="Click-through corner overlay (zero hooks) + tactile confirmation (750 ms Start pulse, 2x 400 ms Stop double-tap)."
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                    </StackPanel>
-
-                                    <!-- Calibrator 2: Loadouts & Named Weapon Library -->
-                                    <Expander Header="{Binding DeviceConfig.ApexFluxWeaponHeaderText}" IsExpanded="False" Margin="0,4,0,8">
-                                        <StackPanel Margin="6,6,6,4">
-                                            <!-- 1. Active Loadout Combo Sets (Separate Dropdown) -->
-                                            <Border Background="{DynamicResource ControlFillColorSecondaryBrush}"
-                                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                                    BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
-                                                <StackPanel>
-                                                    <DockPanel Margin="0,0,0,6">
-                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding DeviceConfig.ApexFluxLiveActiveWeaponDisplay}"
-                                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                                                   FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="Active Weapon Loadout (Combo Set)" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                    </DockPanel>
-                                                    <WrapPanel Margin="0,0,0,4">
-                                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxLoadoutChoices}"
-                                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Id"
-                                                                  SelectedValue="{Binding DeviceConfig.ApexFluxSelectedLoadoutId, Mode=TwoWay}"
-                                                                  MinWidth="210" Margin="0,0,6,4"/>
-                                                        <ui:Button Content="{Binding DeviceConfig.ApexFluxLoadoutFavoriteButtonText}"
-                                                                   Command="{Binding DeviceConfig.CycleApexFluxLoadoutFavoriteCommand}"
-                                                                   ToolTip="Cycle Favorite Slot (Off → ★1 → ★2 → ★3) for quick hotkey switching."
-                                                                   Padding="10,4" Margin="0,0,6,4"/>
-                                                        <ui:Button Content="+ New" Command="{Binding DeviceConfig.CreateNewApexFluxLoadoutCommand}"
-                                                                   Padding="9,4" Margin="0,0,6,4"/>
-                                                        <ui:Button Content="Delete" Command="{Binding DeviceConfig.DeleteApexFluxLoadoutCommand}"
-                                                                   Padding="9,4" Margin="0,0,0,4"/>
-                                                    </WrapPanel>
-                                                    <WrapPanel Margin="0,0,0,6">
-                                                        <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutRenameText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                                 ToolTip="Optional custom loadout name (leave blank to auto-name; 3+ weapons use acronyms)."
-                                                                 MinWidth="190" Margin="0,0,6,4"/>
-                                                        <ui:Button Content="Rename Loadout" Command="{Binding DeviceConfig.RenameApexFluxLoadoutCommand}"
-                                                                   Padding="10,4" Margin="0,0,0,4"/>
-                                                    </WrapPanel>
-
-                                                    <!-- Reorderable Clickable Loadout Weapon Cards (◀ / ▶ order = cycling order!) -->
-                                                    <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxActiveLoadoutSlots}" Margin="0,0,0,4">
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate>
-                                                                <WrapPanel/>
-                                                            </ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate>
-                                                                <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                                                        BorderThickness="1" CornerRadius="6" Padding="6,4" Margin="0,0,6,4">
-                                                                    <StackPanel Orientation="Horizontal">
-                                                                        <ui:Button Content="◀" Padding="5,1" Margin="0,0,2,0" FontSize="10"
-                                                                                   IsEnabled="{Binding CanMoveLeft}" ToolTip="Move left in cycle order"
-                                                                                   Command="{Binding DataContext.DeviceConfig.MoveLoadoutSlotLeftCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                                   CommandParameter="{Binding SlotIndex}"/>
-                                                                        <ui:Button Content="▶" Padding="5,1" Margin="0,0,5,0" FontSize="10"
-                                                                                   IsEnabled="{Binding CanMoveRight}" ToolTip="Move right in cycle order"
-                                                                                   Command="{Binding DataContext.DeviceConfig.MoveLoadoutSlotRightCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                                   CommandParameter="{Binding SlotIndex}"/>
-                                                                        <TextBlock Text="{Binding CategoryBadge}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                                                   FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                                                        <ComboBox ItemsSource="{Binding Choices}"
-                                                                                  SelectedValuePath="Id"
-                                                                                  SelectedValue="{Binding SelectedWeaponId, Mode=TwoWay}"
-                                                                                  MinWidth="145" Margin="0,0,5,0">
-                                                                            <ComboBox.ItemTemplate>
-                                                                                <DataTemplate>
-                                                                                    <StackPanel Orientation="Horizontal">
-                                                                                        <Path Data="{Binding VectorIcon}" Fill="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                                                                              Stretch="Uniform" Width="13" Height="13" Margin="0,0,5,0"
-                                                                                              VerticalAlignment="Center" Visibility="{Binding HasVectorIconVisibility}"/>
-                                                                                        <Image Source="{Binding CustomImage}" Width="15" Height="15" Stretch="UniformToFill"
-                                                                                               Margin="0,0,5,0" VerticalAlignment="Center" Visibility="{Binding HasCustomImageVisibility}"/>
-                                                                                        <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" FontSize="11.5"/>
-                                                                                    </StackPanel>
-                                                                                </DataTemplate>
-                                                                            </ComboBox.ItemTemplate>
-                                                                        </ComboBox>
-                                                                        <ui:Button Content="−" Padding="6,1" FontWeight="Bold"
-                                                                                   ToolTip="Remove category from this loadout"
-                                                                                   Command="{Binding DataContext.DeviceConfig.RemoveLoadoutSlotAtCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                                   CommandParameter="{Binding SlotIndex}"/>
-                                                                    </StackPanel>
-                                                                </Border>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-
-                                                    <WrapPanel Margin="0,0,0,4">
-                                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxFlatWeaponCategoryChoices}"
-                                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Value"
-                                                                  SelectedValue="{Binding DeviceConfig.ApexFluxCategoryToAddToLoadout, Mode=TwoWay}"
-                                                                  MinWidth="170" Margin="0,0,6,4"/>
-                                                        <ui:Button Content="+ Add Category" Command="{Binding DeviceConfig.AddCategoryToActiveLoadoutCommand}"
-                                                                   ToolTip="Add a weapon category slot to this loadout."
-                                                                   Padding="10,4" Margin="0,0,0,4"/>
-                                                    </WrapPanel>
-
-                                                    <Expander Header="Loadout Shortcuts (Cycle + ★1 / ★2 / ★3)" IsExpanded="False" Margin="0,2,0,0">
-                                                        <StackPanel Margin="4,4,4,2">
-                                                            <CheckBox Content="Tactile Rumble Feedback (Cycle / ★1 / ★2 / ★3)"
-                                                                      IsChecked="{Binding DeviceConfig.ApexFluxLoadoutRumbleEnabled, Mode=TwoWay}"
-                                                                      ToolTip="Uncheck to disable controller rumble pulses when switching loadouts via shortcuts."
-                                                                      Margin="0,0,0,6"/>
-                                                            <controls:SettingRow Grow="True" MinHeight="34">
-                                                                <TextBlock Text="Cycle Loadout" Style="{StaticResource DzSubLabel}"/>
-                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutCycleHotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
-                                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutCycleButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutCycleHotkeyCommand}" Padding="8,3" Margin="4,0"/>
-                                                                <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutCycleHotkeyCommand}" Padding="8,3"/>
-                                                            </controls:SettingRow>
-                                                            <controls:SettingRow Grow="True" MinHeight="34">
-                                                                <TextBlock Text="Favorite ★1" Style="{StaticResource DzSubLabel}"/>
-                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav1Hotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
-                                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav1ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav1HotkeyCommand}" Padding="8,3" Margin="4,0"/>
-                                                                <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav1HotkeyCommand}" Padding="8,3"/>
-                                                            </controls:SettingRow>
-                                                            <controls:SettingRow Grow="True" MinHeight="34">
-                                                                <TextBlock Text="Favorite ★2" Style="{StaticResource DzSubLabel}"/>
-                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav2Hotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
-                                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav2ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav2HotkeyCommand}" Padding="8,3" Margin="4,0"/>
-                                                                <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav2HotkeyCommand}" Padding="8,3"/>
-                                                            </controls:SettingRow>
-                                                            <controls:SettingRow Grow="True" MinHeight="34">
-                                                                <TextBlock Text="Favorite ★3" Style="{StaticResource DzSubLabel}"/>
-                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav3Hotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
-                                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav3ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav3HotkeyCommand}" Padding="8,3" Margin="4,0"/>
-                                                                <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav3HotkeyCommand}" Padding="8,3"/>
-                                                            </controls:SettingRow>
-                                                        </StackPanel>
-                                                    </Expander>
-
-                                                    <Expander Header="Overlay &amp; Toast Settings (Opacity, Fade, Per-Action Toggles)" IsExpanded="False" Margin="0,4,0,0">
-                                                        <StackPanel Margin="4,6,4,2">
-                                                            <controls:SettingRow Grow="True" MinHeight="34">
-                                                                <TextBlock Text="Overlay Opacity (%)" Style="{StaticResource DzSubLabel}"/>
-                                                                <Slider Minimum="30" Maximum="100" Value="{Binding DeviceConfig.ApexFluxOverlayOpacityPercent, Mode=TwoWay}" TickFrequency="5" IsSnapToTickEnabled="True" MinWidth="130" VerticalAlignment="Center"/>
-                                                                <TextBlock Text="{Binding DeviceConfig.ApexFluxOverlayOpacityPercent, StringFormat={}{0}%}" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="36"/>
-                                                            </controls:SettingRow>
-                                                            <controls:SettingRow Grow="True" MinHeight="34">
-                                                                <TextBlock Text="Toast Duration (s)" Style="{StaticResource DzSubLabel}"/>
-                                                                <Slider Minimum="0.5" Maximum="4.0" Value="{Binding DeviceConfig.ApexFluxOverlayDurationSeconds, Mode=TwoWay}" TickFrequency="0.2" IsSnapToTickEnabled="True" MinWidth="130" VerticalAlignment="Center"/>
-                                                                <TextBlock Text="{Binding DeviceConfig.ApexFluxOverlayDurationSeconds, StringFormat={}{0:F1}s}" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="36"/>
-                                                            </controls:SettingRow>
-                                                            <WrapPanel Margin="0,4,0,0">
-                                                                <CheckBox Content="Profile Cal Overlay" IsChecked="{Binding DeviceConfig.ApexFluxOverlayProfileCalEnabled, Mode=TwoWay}" Margin="0,0,12,4"/>
-                                                                <CheckBox Content="Weapon Cal Overlay" IsChecked="{Binding DeviceConfig.ApexFluxOverlayWeaponCalEnabled, Mode=TwoWay}" Margin="0,0,12,4"/>
-                                                                <CheckBox Content="Loadout Switch Toast" IsChecked="{Binding DeviceConfig.ApexFluxOverlayLoadoutSwitchEnabled, Mode=TwoWay}" Margin="0,0,12,4"/>
-                                                                <CheckBox Content="Weapon Swap Toast" IsChecked="{Binding DeviceConfig.ApexFluxOverlayWeaponSwapEnabled, Mode=TwoWay}" Margin="0,0,0,4"/>
-                                                            </WrapPanel>
-                                                        </StackPanel>
-                                                    </Expander>
-                                                </StackPanel>
-                                            </Border>
-
-                                            <!-- 2. Weapon Library & Per-Weapon Calibration -->
-                                            <controls:SettingRow Grow="True" MinHeight="38">
-                                                <TextBlock Text="Weapon Category" Style="{StaticResource DzSubLabel}"/>
-                                                <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxWeaponCategoryChoices}"
-                                                          DisplayMemberPath="DisplayName"
-                                                          SelectedValuePath="Category"
-                                                          SelectedValue="{Binding DeviceConfig.ApexFluxSelectedWeaponClassNullable, Mode=TwoWay}"
-                                                          MinWidth="200">
-                                                    <ComboBox.ItemContainerStyle>
-                                                        <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
-                                                            <Setter Property="IsEnabled" Value="{Binding IsSelectable}"/>
-                                                        </Style>
-                                                    </ComboBox.ItemContainerStyle>
-                                                </ComboBox>
-                                            </controls:SettingRow>
-
-                                            <WrapPanel Margin="0,2,0,4">
-                                                <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxNamedWeaponChoices}"
-                                                          SelectedItem="{Binding DeviceConfig.ApexFluxSelectedNamedWeaponItem, Mode=TwoWay}"
-                                                          MinWidth="185" Margin="0,0,6,4">
-                                                    <ComboBox.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <Path Data="{Binding VectorIcon}" Fill="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                                                      Stretch="Uniform" Width="14" Height="14" Margin="0,0,6,0"
-                                                                      VerticalAlignment="Center" Visibility="{Binding HasVectorIconVisibility}"/>
-                                                                <Image Source="{Binding CustomImage}" Width="16" Height="16" Stretch="UniformToFill"
-                                                                       Margin="0,0,6,0" VerticalAlignment="Center" Visibility="{Binding HasCustomImageVisibility}"/>
-                                                                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"/>
-                                                            </StackPanel>
-                                                        </DataTemplate>
-                                                    </ComboBox.ItemTemplate>
-                                                </ComboBox>
-                                                <TextBox Text="{Binding DeviceConfig.ApexFluxNamedWeaponRenameText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                         IsEnabled="{Binding DeviceConfig.CanRenameSelectedApexFluxWeapon}"
-                                                         ToolTip="Weapon name (built-in Base profiles cannot be renamed)."
-                                                         MinWidth="135" Margin="0,0,6,4"/>
-                                                <ui:Button Content="Rename" Command="{Binding DeviceConfig.RenameApexFluxWeaponCommand}" IsEnabled="{Binding DeviceConfig.CanRenameSelectedApexFluxWeapon}" Padding="9,4" Margin="0,0,6,4"/>
-                                                <ui:Button Content="+ Duplicate" Command="{Binding DeviceConfig.CreateNewApexFluxWeaponCommand}" ToolTip="Create a new weapon inheriting all calibrated data from the currently selected profile (Base or Custom)." Padding="9,4" Margin="0,0,6,4"/>
-                                                <ui:Button Content="Set Icon" Command="{Binding DeviceConfig.BrowseApexFluxWeaponImageCommand}" IsEnabled="{Binding DeviceConfig.CanRenameSelectedApexFluxWeapon}" ToolTip="Choose a custom image icon for this user weapon (shown in lists and in-game overlay)." Padding="9,4" Margin="0,0,6,4"/>
-                                                <ui:Button Content="Clear Icon" Command="{Binding DeviceConfig.ClearApexFluxWeaponImageCommand}" IsEnabled="{Binding DeviceConfig.CanRenameSelectedApexFluxWeapon}" Padding="8,4" Margin="0,0,6,4"/>
-                                                <ui:Button Content="Reset Base" Command="{Binding DeviceConfig.ResetSelectedApexFluxWeaponToBaseCommand}" ToolTip="Restore this weapon to its built-in Base type defaults." Padding="9,4" Margin="0,0,6,4"/>
-                                                <ui:Button Content="Delete" Command="{Binding DeviceConfig.DeleteApexFluxWeaponCommand}" IsEnabled="{Binding DeviceConfig.CanDeleteSelectedApexFluxWeapon}" ToolTip="Delete custom weapon (built-in Base profiles cannot be deleted)." Padding="9,4" Margin="0,0,0,4"/>
-                                            </WrapPanel>
-
-                                            <controls:SettingRow Grow="True" MinHeight="36">
-                                                <TextBlock Text="Weapon Save / Start Shortcut" Style="{StaticResource DzSubLabel}"/>
-                                                <TextBox Text="{Binding DeviceConfig.ApexFluxWeaponCalibrationHotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                         ToolTip="Global shortcut to start Weapon Wizard when idle, or Save &amp; Advance the current move while recording (default: Ctrl+Shift+F12)."
-                                                         MinWidth="130"/>
-                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordWeaponHotkeyButtonText}"
-                                                           Command="{Binding DeviceConfig.RecordApexFluxWeaponHotkeyCommand}"
-                                                           ToolTip="Click then press your desired key combination (Esc to cancel)."
-                                                           Padding="10,4" Margin="4,0,4,0"/>
-                                                <ui:Button Command="{Binding DeviceConfig.ResetApexFluxWeaponHotkeyCommand}"
-                                                           Style="{StaticResource ResetButton}"
-                                                           ToolTip="Reset shortcut to default (Ctrl+Shift+F12)"/>
-                                            </controls:SettingRow>
-
-                                            <controls:SettingRow Grow="True" MinHeight="36">
-                                                <TextBlock Text="Weapon Skip Step Shortcut" Style="{StaticResource DzSubLabel}"/>
-                                                <TextBox Text="{Binding DeviceConfig.ApexFluxWeaponSkipHotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                         ToolTip="Global shortcut to skip the current move without saving (default: Ctrl+Shift+F11)."
-                                                         MinWidth="130"/>
-                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordWeaponSkipHotkeyButtonText}"
-                                                           Command="{Binding DeviceConfig.RecordApexFluxWeaponSkipHotkeyCommand}"
-                                                           ToolTip="Click then press your desired key combination (Esc to cancel)."
-                                                           Padding="10,4" Margin="4,0,4,0"/>
-                                                <ui:Button Command="{Binding DeviceConfig.ResetApexFluxWeaponSkipHotkeyCommand}"
-                                                           Style="{StaticResource ResetButton}"
-                                                           ToolTip="Reset shortcut to default (Ctrl+Shift+F11)"/>
-                                            </controls:SettingRow>
-
-                                            <WrapPanel Margin="0,4,0,6">
-                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxWeaponWizardButtonText}"
-                                                           Command="{Binding DeviceConfig.ToggleApexFluxWeaponWizardCommand}"
-                                                           IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}"
-                                                           ToolTip="Start or cancel the guided Weapon Wizard for the selected user weapon."
-                                                           Margin="0,0,8,4" Padding="12,5"/>
-                                                <ui:Button Content="Save &amp; Next"
-                                                           Command="{Binding DeviceConfig.SaveAndAdvanceApexFluxWeaponStepCommand}"
-                                                           ToolTip="Save captured attacks for the current move and advance (Ctrl+Shift+F12)."
-                                                           Margin="0,0,8,4" Padding="10,5"/>
-                                                <ui:Button Content="Skip Step"
-                                                           Command="{Binding DeviceConfig.SkipApexFluxWeaponStepCommand}"
-                                                           ToolTip="Skip the current move without saving (Ctrl+Shift+F11)."
-                                                           Margin="0,0,8,4" Padding="10,5"/>
-                                                <ui:Button Content="Record Ambient (2s)"
-                                                           Command="{Binding DeviceConfig.RecordApexFluxWeaponAmbientCommand}"
-                                                           ToolTip="Record 2 seconds of quiet background audio to establish a baseline floor."
-                                                           Margin="0,0,8,4" Padding="10,5"/>
-                                                <ui:Button Content="Reset All Weapons"
-                                                           Command="{Binding DeviceConfig.ResetAllApexFluxWeaponsCommand}"
-                                                           ToolTip="Clear all calibrated weapon &amp; loadout data for this preset."
-                                                           Margin="0,0,8,4" Padding="10,5"/>
-                                            </WrapPanel>
-
-                                            <TextBlock Text="{Binding DeviceConfig.ApexFluxWeaponCalStatus}"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,6"/>
-
-                                            <Border Background="{DynamicResource ControlFillColorSecondaryBrush}"
-                                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                                    BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,6">
-                                                <StackPanel>
-                                                    <DockPanel Margin="0,2">
-                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding DeviceConfig.ApexFluxWeaponAmbientStatus}"
-                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="Ambient Baseline" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                    </DockPanel>
-
-                                                    <DockPanel Margin="0,3">
-                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
-                                                            <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" ToolTip="Record Light Attack in one clean pass (median rejects flubs)." Command="{Binding DeviceConfig.RecordApexFluxWeaponLaCommand}"/>
-                                                            <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" ToolTip="Wipe Light Attack back to Auto." Command="{Binding DeviceConfig.ResetApexFluxWeaponLaCommand}"/>
-                                                            <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon/game has no Light Attack on this trigger (disables melee trigger force)." Command="{Binding DeviceConfig.SetApexFluxWeaponLaNoneCommand}"/>
-                                                            <ui:Button Content="Auto" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponLaCommand}"/>
-                                                        </StackPanel>
-                                                        <TextBlock VerticalAlignment="Center" FontSize="12">
-                                                            <Run Text="Light Attack (LA): " FontWeight="SemiBold"/>
-                                                            <Run Text="{Binding DeviceConfig.ApexFluxWeaponLaStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                        </TextBlock>
-                                                    </DockPanel>
-
-                                                    <DockPanel Margin="0,3">
-                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
-                                                            <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" ToolTip="Record Heavy Attack in one clean pass (median rejects flubs)." Command="{Binding DeviceConfig.RecordApexFluxWeaponHaCommand}"/>
-                                                            <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" ToolTip="Wipe Heavy Attack back to Auto." Command="{Binding DeviceConfig.ResetApexFluxWeaponHaCommand}"/>
-                                                            <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon/game has no Heavy Attack on this trigger (disables melee trigger force)." Command="{Binding DeviceConfig.SetApexFluxWeaponHaNoneCommand}"/>
-                                                            <ui:Button Content="Auto" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponHaCommand}"/>
-                                                        </StackPanel>
-                                                        <TextBlock VerticalAlignment="Center" FontSize="12">
-                                                            <Run Text="Heavy Attack (HA): " FontWeight="SemiBold"/>
-                                                            <Run Text="{Binding DeviceConfig.ApexFluxWeaponHaStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                        </TextBlock>
-                                                    </DockPanel>
-
-                                                    <DockPanel Margin="0,3">
-                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
-                                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxLcaFlipText}" Padding="7,2" Margin="3,0,0,0"
-                                                                       IsEnabled="{Binding DeviceConfig.IsApexFluxLcaCalibrated}"
-                                                                       ToolTip="Flip calibrated Light Charged between Auto-Execute (Case 1) and Hold-to-Release (Case 2)."
-                                                                       Command="{Binding DeviceConfig.FlipApexFluxWeaponLcaTypeCommand}"/>
-                                                            <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponLcaCommand}"/>
-                                                            <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.SetApexFluxWeaponLcaAutoCommand}"/>
-                                                            <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon has no Light Charged attack (disables Rattle on L2 hold)." Command="{Binding DeviceConfig.SetApexFluxWeaponLcaNoneCommand}"/>
-                                                            <ui:Button Content="Auto" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.SetApexFluxWeaponLcaAutoCommand}"/>
-                                                        </StackPanel>
-                                                        <TextBlock VerticalAlignment="Center" FontSize="12">
-                                                            <Run Text="Light Charged (LCA): " FontWeight="SemiBold"/>
-                                                            <Run Text="{Binding DeviceConfig.ApexFluxWeaponLcaStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                        </TextBlock>
-                                                    </DockPanel>
-
-                                                    <DockPanel Margin="0,3">
-                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
-                                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxHcaFlipText}" Padding="7,2" Margin="3,0,0,0"
-                                                                       IsEnabled="{Binding DeviceConfig.IsApexFluxHcaCalibrated}"
-                                                                       ToolTip="Flip calibrated Heavy Charged between Auto-Execute (Case 1) and Hold-to-Release (Case 2)."
-                                                                       Command="{Binding DeviceConfig.FlipApexFluxWeaponHcaTypeCommand}"/>
-                                                            <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponHcaCommand}"/>
-                                                            <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.SetApexFluxWeaponHcaAutoCommand}"/>
-                                                            <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon has no Heavy Charged attack (disables Rattle on R2 hold)." Command="{Binding DeviceConfig.SetApexFluxWeaponHcaNoneCommand}"/>
-                                                            <ui:Button Content="Auto" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.SetApexFluxWeaponHcaAutoCommand}"/>
-                                                        </StackPanel>
-                                                        <TextBlock VerticalAlignment="Center" FontSize="12">
-                                                            <Run Text="Heavy Charged (HCA): " FontWeight="SemiBold"/>
-                                                            <Run Text="{Binding DeviceConfig.ApexFluxWeaponHcaStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                        </TextBlock>
-                                                    </DockPanel>
-
-                                                    <DockPanel Margin="0,3">
-                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
-                                                            <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponPlungeCommand}"/>
-                                                            <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponPlungeCommand}"/>
-                                                            <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon/game has no Plunge attack." Command="{Binding DeviceConfig.SetApexFluxWeaponPlungeNoneCommand}"/>
-                                                            <ui:Button Content="Auto" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponPlungeCommand}"/>
-                                                        </StackPanel>
-                                                        <TextBlock VerticalAlignment="Center" FontSize="12">
-                                                            <Run Text="Plunge / Heavy Impact: " FontWeight="SemiBold"/>
-                                                            <Run Text="{Binding DeviceConfig.ApexFluxWeaponPlungeStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                        </TextBlock>
-                                                    </DockPanel>
-                                                </StackPanel>
-                                            </Border>
-
-                                            <!-- 3. Unlimited Controller Swap Rules (Cycle / Hold-Release / Toggle) -->
-                                            <StackPanel Margin="0,4,0,2">
-                                                <DockPanel Margin="0,0,0,4">
-                                                    <ui:Button DockPanel.Dock="Right" Content="+ Add Swap Rule"
-                                                               Command="{Binding DeviceConfig.AddApexFluxSwapRuleCommand}"
-                                                               Padding="9,3"/>
-                                                    <TextBlock Text="Weapon Swap Rules (Cycle, Hold-Release e.g. L1+R2 Bow, or Toggle)"
-                                                               FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                </DockPanel>
-                                                <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxSwapRules}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <WrapPanel Margin="0,2,0,4" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding ComboDisplay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                                           VerticalAlignment="Center" FontSize="12" MinWidth="110" Margin="0,0,6,2"/>
-                                                                <ui:Button Content="{Binding CaptureButtonText}"
-                                                                           Command="{Binding DataContext.DeviceConfig.CaptureApexFluxSwapRuleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                           CommandParameter="{Binding RuleId}"
-                                                                           Padding="8,3" Margin="0,0,6,2"/>
-                                                                <ComboBox ItemsSource="{Binding DataContext.DeviceConfig.ApexFluxSwapRuleModeChoices, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                          DisplayMemberPath="DisplayName" SelectedValuePath="Value"
-                                                                          SelectedValue="{Binding Mode, Mode=TwoWay}"
-                                                                          MinWidth="125" Margin="0,0,6,2"/>
-                                                                <ComboBox ItemsSource="{Binding DataContext.DeviceConfig.ApexFluxFlatWeaponCategoryChoices, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                          DisplayMemberPath="DisplayName" SelectedValuePath="Value"
-                                                                          SelectedValue="{Binding TargetCategory, Mode=TwoWay}"
-                                                                          Visibility="{Binding TargetCategoryVisibility}"
-                                                                          MinWidth="135" Margin="0,0,6,2"/>
-                                                                <ui:Button Content="−" Padding="7,2" FontWeight="Bold" ToolTip="Remove swap rule"
-                                                                           Command="{Binding DataContext.DeviceConfig.RemoveApexFluxSwapRuleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                           CommandParameter="{Binding RuleId}" Margin="0,0,0,2"/>
-                                                            </WrapPanel>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Expander>
-
-                                    <StackPanel Margin="0,4,0,6">
-                                        <WrapPanel Margin="0,0,0,6">
-                                            <ui:Button Content="Add Folders…" Command="{Binding DeviceConfig.AddApexFluxLibraryFoldersCommand}"
-                                                       ToolTip="Select one or more custom game library folders (GOG, Xbox, standalone)."
-                                                       Margin="0,0,8,4" Padding="12,5"/>
-                                            <ui:Button Content="Scan Libraries" Command="{Binding DeviceConfig.ScanApexFluxLibrariesCommand}"
-                                                       ToolTip="Rescan Steam, Epic Games, and User Libraries (also auto-scans on app launch)."
-                                                       Margin="0,0,8,4" Padding="10,5"/>
-                                            <ui:Button Content="Clear User Folders" Command="{Binding DeviceConfig.ClearApexFluxUserFoldersCommand}"
-                                                       ToolTip="Remove manually added user library folders."
-                                                       Margin="0,0,8,4" Padding="10,5"/>
-                                        </WrapPanel>
-                                        <TextBlock Text="{Binding DeviceConfig.ApexFluxLibraryScanSummary}"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" Margin="0,0,0,6" TextWrapping="Wrap"/>
-
-                                        <!-- Expandable/Retractable Store & Library Tree -->
-                                        <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxLibraryStores}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Expander Header="{Binding StoreHeader}" IsExpanded="False" Margin="0,0,0,4">
-                                                        <ItemsControl ItemsSource="{Binding Folders}" Margin="12,4,0,4">
-                                                            <ItemsControl.ItemTemplate>
-                                                                <DataTemplate>
-                                                                    <Expander Header="{Binding FolderHeader}" IsExpanded="False" Margin="0,0,0,3">
-                                                                        <ItemsControl ItemsSource="{Binding Games}" Margin="14,2,0,4">
-                                                                            <ItemsControl.ItemTemplate>
-                                                                                <DataTemplate>
-                                                                                    <TextBlock FontSize="11.5" Margin="0,1,0,1" TextTrimming="CharacterEllipsis"
-                                                                                               ToolTip="{Binding ExecutablePath}">
-                                                                                        <Run Text="{Binding DisplayName, Mode=OneWay}" FontWeight="SemiBold"/>
-                                                                                        <Run Text=" (" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                                                        <Run Text="{Binding ExecutableName, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                                                        <Run Text=")" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                                                        <Run Text="{Binding PresetBadge, Mode=OneWay}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                                                                    </TextBlock>
-                                                                                </DataTemplate>
-                                                                            </ItemsControl.ItemTemplate>
-                                                                        </ItemsControl>
-                                                                    </Expander>
-                                                                </DataTemplate>
-                                                            </ItemsControl.ItemTemplate>
-                                                        </ItemsControl>
-                                                    </Expander>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-
-                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
-                                        <TextBlock Text="Yield Apex 5 to Space Station (Use Official Profile)" Style="{StaticResource EndsLabel}"/>
-                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
-                                                  IsChecked="{Binding DeviceConfig.ApexFluxYieldToSpaceStation, Mode=TwoWay}"/>
                                     </controls:SettingRow>
                                 </StackPanel>
                             </StackPanel>
@@ -18268,6 +17494,878 @@
                         </Border>
                         </StackPanel>
                     </controls:FlexLinePanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ═══ SECTION 6: ApexFlux ═══ -->
+            <TabItem>
+                <ScrollViewer x:Name="ApexFluxSectionScroll" AutomationProperties.Name="ApexFlux" Padding="32,20,32,36"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer.Resources>
+                        <Style x:Key="DzLabel" TargetType="TextBlock">
+                            <Setter Property="Width" Value="170"/>
+                            <Setter Property="Margin" Value="0,0,12,0"/>
+                            <Setter Property="TextWrapping" Value="Wrap"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        </Style>
+                        <Style x:Key="DzSubLabel" TargetType="TextBlock" BasedOn="{StaticResource DzLabel}">
+                            <Setter Property="Width" Value="154"/>
+                            <Setter Property="Margin" Value="4,0,12,0"/>
+                            <Setter Property="Foreground" Value="{DynamicResource SubRowTextBrush}"/>
+                        </Style>
+                        <Style x:Key="DzValueEdit" TargetType="TextBox" BasedOn="{StaticResource FieldValueEdit}"/>
+                        <Style x:Key="DzPercent" TargetType="TextBlock" BasedOn="{StaticResource FieldUnit}"/>
+                    </ScrollViewer.Resources>
+                    <StackPanel MaxWidth="1160" HorizontalAlignment="Stretch">
+
+                        <!-- Card 1: Master Header & Quick Controls -->
+                        <Border x:Name="ApexFluxHybridCard" Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <Border Background="#26000000" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                        BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,8">
+                                    <DockPanel LastChildFill="False">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Left">
+                                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7E8;"
+                                                       FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                            <TextBlock Text="ApexFlux Engine" Style="{StaticResource HeroCardTitle}" VerticalAlignment="Center"/>
+                                            <Border Style="{StaticResource ChipSteel}" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="Apex 5" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.ApexFluxHybridEnabled, Mode=TwoWay}"
+                                                  ToolTip="Master switch for the ApexFlux engine (saved per profile, ON by default). Runs native DualSense triggers when available and falls back to audio-driven triggers &amp; rumble when not."/>
+                                    </DockPanel>
+                                </Border>
+
+                                <TextBlock Text="Runs native DualSense adaptive triggers when a game supports them, and seamlessly falls back to audio-driven adaptive triggers &amp; grip haptics when it doesn't (saved per profile, ON by default)."
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="2,0,2,8"/>
+
+                                <controls:TileGridPanel MinItemWidth="260" Gap="16" RowGap="4" Balance="True">
+                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="38"
+                                                         IsEnabled="{Binding DeviceConfig.ApexFluxHybridEnabled}">
+                                        <TextBlock Text="Manual Mute (Immediate Reset)" Style="{StaticResource EndsLabel}"/>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.ApexFluxManualMute, Mode=TwoWay}"/>
+                                    </controls:SettingRow>
+                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="38">
+                                        <TextBlock Text="Lighting Control (Saved per Profile)" Style="{StaticResource EndsLabel}"
+                                                   ToolTip="Mirrors the Lights &amp; Sound tab's Lighting Control switch and is saved per ApexFlux custom profile (ON by default). Turn OFF for competitive games to disable RGB/screen-capture lighting."/>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.PeripheralLightingEnabled, Mode=TwoWay}"/>
+                                    </controls:SettingRow>
+                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="38"
+                                                         IsEnabled="{Binding DeviceConfig.ApexFluxHybridEnabled}">
+                                        <TextBlock Text="Yield Apex 5 to Space Station" Style="{StaticResource EndsLabel}"
+                                                   ToolTip="Let Flydigi Space Station drive the controller using its onboard profile."/>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.ApexFluxYieldToSpaceStation, Mode=TwoWay}"/>
+                                    </controls:SettingRow>
+                                </controls:TileGridPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Row 2: Two-Column Grid (Triggers & Haptics Tuning | Game Profiles & Calibration) -->
+                        <controls:TileGridPanel MinItemWidth="460" Gap="16" RowGap="16" Balance="True" Margin="0,14,0,0">
+
+                            <!-- Left Card: Triggers & Haptics Tuning -->
+                            <Border Style="{StaticResource CardBorder}" IsEnabled="{Binding DeviceConfig.ApexFluxHybridEnabled}">
+                                <StackPanel>
+                                    <TextBlock Text="Triggers &amp; Haptics Tuning" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+
+                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="40">
+                                        <TextBlock Text="Fill Quiet DualSense Gaps (Audio Assist)" Style="{StaticResource EndsLabel}"
+                                                   ToolTip="When a game natively supports DualSense triggers (e.g. bow draw), still layer audio-driven triggers &amp; rumble during attacks that have no DualSense effect."/>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.ApexFluxAudioAssistInDualSense, Mode=TwoWay}"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow MinHeight="40">
+                                        <TextBlock Text="Transient Sensitivity" Style="{StaticResource DzSubLabel}"/>
+                                        <Slider Value="{Binding DeviceConfig.ApexFluxTransientSensitivity, Mode=TwoWay}"
+                                                Minimum="0.5" Maximum="8.0" TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                                Style="{StaticResource DzSlider}"/>
+                                        <TextBox Text="{Binding DeviceConfig.ApexFluxTransientSensitivity, Mode=TwoWay, StringFormat=F1, UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource DzValueEdit}"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow MinHeight="40">
+                                        <TextBlock Text="Trigger Pull Deadzone" Style="{StaticResource DzSubLabel}"/>
+                                        <Slider Value="{Binding DeviceConfig.ApexFluxPullDeadzonePercent, Mode=TwoWay}"
+                                                Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                Style="{StaticResource DzSlider}"/>
+                                        <TextBox Text="{Binding DeviceConfig.ApexFluxPullDeadzonePercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource DzValueEdit}"/>
+                                        <TextBlock Text="%" Style="{StaticResource DzPercent}"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow MinHeight="40">
+                                        <TextBlock Text="Max Trigger Force" Style="{StaticResource DzSubLabel}"/>
+                                        <Slider Value="{Binding DeviceConfig.ApexFluxMaxTriggerForcePercent, Mode=TwoWay}"
+                                                Minimum="10" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                Style="{StaticResource DzSlider}"/>
+                                        <TextBox Text="{Binding DeviceConfig.ApexFluxMaxTriggerForcePercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource DzValueEdit}"/>
+                                        <TextBlock Text="%" Style="{StaticResource DzPercent}"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow MinHeight="40">
+                                        <TextBlock Text="Audio Grip Gain" Style="{StaticResource DzSubLabel}"/>
+                                        <Slider Value="{Binding DeviceConfig.ApexFluxGripGainPercent, Mode=TwoWay}"
+                                                Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                Style="{StaticResource DzSlider}"/>
+                                        <TextBox Text="{Binding DeviceConfig.ApexFluxGripGainPercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource DzValueEdit}"/>
+                                        <TextBlock Text="%" Style="{StaticResource DzPercent}"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow MinHeight="40">
+                                        <TextBlock Text="DualSense Holdover (ms)" Style="{StaticResource DzSubLabel}"/>
+                                        <Slider Value="{Binding DeviceConfig.ApexFluxHoldoverMs, Mode=TwoWay}"
+                                                Minimum="1500" Maximum="3000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                                Style="{StaticResource DzSlider}"/>
+                                        <TextBox Text="{Binding DeviceConfig.ApexFluxHoldoverMs, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource DzValueEdit}"/>
+                                    </controls:SettingRow>
+
+                                    <Separator Margin="0,8,0,10" Opacity="0.25"/>
+                                    <TextBlock Text="Combat Behavior" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,4"/>
+
+                                    <controls:SettingRow Grow="True" MinHeight="40">
+                                        <TextBlock Text="Trigger Combat Scheme" Style="{StaticResource DzSubLabel}"
+                                                   ToolTip="Tell ApexFlux what L2 and R2 do in this game so light, heavy, charged, aim, and ranged weapons get accurate resistance. Native DualSense effects (like bows) always take priority."/>
+                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxTriggerSchemeChoices}"
+                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                  SelectedValue="{Binding DeviceConfig.ApexFluxTriggerScheme, Mode=TwoWay}"
+                                                  MinWidth="220" VerticalAlignment="Center"/>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow Grow="True" MinHeight="40"
+                                                         Visibility="{Binding DeviceConfig.IsApexFluxCustomTriggerScheme, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Text="Custom L2 / R2 Roles" Style="{StaticResource DzSubLabel}"
+                                                   ToolTip="Assign independent roles for Left Trigger (L2) and Right Trigger (R2)."/>
+                                        <WrapPanel VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,10,2">
+                                                <TextBlock Text="L2:" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.75"/>
+                                                <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxSingleTriggerRoleChoices}"
+                                                          DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                          SelectedValue="{Binding DeviceConfig.ApexFluxCustomLeftTriggerRole, Mode=TwoWay}"
+                                                          MinWidth="145" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
+                                                <TextBlock Text="R2:" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.75"/>
+                                                <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxSingleTriggerRoleChoices}"
+                                                          DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                          SelectedValue="{Binding DeviceConfig.ApexFluxCustomRightTriggerRole, Mode=TwoWay}"
+                                                          MinWidth="145" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </WrapPanel>
+                                    </controls:SettingRow>
+
+                                    <controls:SettingRow Grow="True" MinHeight="40">
+                                        <TextBlock Text="Charge Ramp Speed" Style="{StaticResource DzSubLabel}"
+                                                   ToolTip="How quickly charged-attack Rattle strength builds up while holding L2/R2."/>
+                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxChargeRampSpeedChoices}"
+                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                  SelectedValue="{Binding DeviceConfig.ApexFluxChargeRampSpeed, Mode=TwoWay}"
+                                                  MinWidth="200" VerticalAlignment="Center"/>
+                                    </controls:SettingRow>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Right Card: Game Profiles & Calibration (preset picker stays active even when engine is OFF) -->
+                            <Border Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <TextBlock Text="Game Profiles &amp; Calibration" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+
+                                    <TextBlock Text="Genre / Game Preset" Foreground="{DynamicResource SubRowTextBrush}" FontSize="12" Margin="0,0,0,4"/>
+                                    <WrapPanel Margin="0,0,0,6">
+                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxPresetChoices}"
+                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Id"
+                                                  SelectedValue="{Binding DeviceConfig.ApexFluxSelectedPresetId, Mode=TwoWay}"
+                                                  MinWidth="220" MaxWidth="340" Margin="0,2,8,4" VerticalAlignment="Center">
+                                            <ComboBox.ItemContainerStyle>
+                                                <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                                    <Setter Property="IsEnabled" Value="{Binding IsSelectable}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                            <Setter Property="Opacity" Value="0.65"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ComboBox.ItemContainerStyle>
+                                        </ComboBox>
+                                        <ui:Button Content="Apply Preset" Command="{Binding DeviceConfig.ApplySelectedApexFluxPresetCommand}"
+                                                   ToolTip="Re-apply the base preset settings (e.g. to reset from a calibrated run or manual tweaks)."
+                                                   Margin="0,2,6,4" Padding="10,4"/>
+                                        <ui:Button Content="Save" Command="{Binding DeviceConfig.SaveSelectedApexFluxPresetCommand}"
+                                                   Visibility="{Binding DeviceConfig.IsSelectedApexFluxPresetCustom, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                   IsEnabled="{Binding DeviceConfig.IsSelectedApexFluxPresetCustom}"
+                                                   ToolTip="Overwrite the selected User Custom Profile with your current ApexFlux settings."
+                                                   Margin="0,2,6,4" Padding="10,4"/>
+                                        <ui:Button Content="+ New" Command="{Binding DeviceConfig.ToggleNewApexFluxPresetPanelCommand}"
+                                                   ToolTip="Create a new User Custom Profile from your current ApexFlux settings."
+                                                   Margin="0,2,6,4" Padding="10,4"/>
+                                        <ui:Button Content="Delete" Command="{Binding DeviceConfig.DeleteSelectedApexFluxPresetCommand}"
+                                                   Visibility="{Binding DeviceConfig.CanDeleteSelectedApexFluxPreset, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                   ToolTip="Delete the selected User Custom Profile."
+                                                   Margin="0,2,6,4" Padding="10,4"/>
+                                        <ui:Button Content="{Binding DeviceConfig.ApexFluxCalibratedHistoryButtonText}"
+                                                   Command="{Binding DeviceConfig.ToggleApexFluxCalibratedHistoryCommand}"
+                                                   ToolTip="View and apply saved timestamped calibration runs for the selected preset."
+                                                   Margin="0,2,0,4" Padding="10,4"/>
+                                    </WrapPanel>
+
+                                    <Border Visibility="{Binding DeviceConfig.NewApexFluxPresetPanelOpen, Converter={StaticResource BoolToVisibilityConverter}}"
+                                            Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                            BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,2,0,8">
+                                        <StackPanel>
+                                            <TextBlock Text="New User Custom Profile" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6"/>
+                                            <WrapPanel>
+                                                <TextBox Text="{Binding DeviceConfig.NewApexFluxPresetName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         Width="170" Margin="0,0,8,4"
+                                                         ToolTip="Profile name (leave blank to auto-timestamp)"/>
+                                                <TextBox Text="{Binding DeviceConfig.NewApexFluxPresetExeHint, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         Width="145" Margin="0,0,4,4"
+                                                         ToolTip="Optional game executable for auto-apply (e.g. wwm.exe)"/>
+                                                <ui:Button Command="{Binding DeviceConfig.BrowseApexFluxPresetExeCommand}"
+                                                           Icon="{ui:SymbolIcon FolderOpen20}"
+                                                           ToolTip="Browse for a game executable (.exe)"
+                                                           Padding="8,4" Margin="0,0,8,4"/>
+                                                <ui:Button Content="Create" Command="{Binding DeviceConfig.CreateNewApexFluxPresetCommand}"
+                                                           Padding="12,4" Margin="0,0,0,4"/>
+                                            </WrapPanel>
+                                            <TextBlock Text="Left box: profile name (blank = auto timestamp). Right box (optional): game .exe (or click folder icon) to auto-apply when that game takes focus."
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="{Binding DeviceConfig.ApexFluxCustomPresetNotice}"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" Margin="0,0,0,4" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DeviceConfig.ApexFluxCustomPresetNotice}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+
+                                    <StackPanel IsEnabled="{Binding DeviceConfig.ApexFluxHybridEnabled}">
+                                        <Border Visibility="{Binding DeviceConfig.ApexFluxCalibratedHistoryOpen, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,2,0,8">
+                                            <StackPanel>
+                                                <TextBlock Text="Saved Calibrated Runs for Selected Preset" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6"/>
+                                                <TextBlock Text="No calibrated runs saved for this preset yet. Run a calibration pass to save one automatically."
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding DeviceConfig.HasApexFluxCalibratedHistory}" Value="False">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxCalibratedHistory}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <DockPanel Margin="0,2,0,2">
+                                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                                    <ui:Button Content="Apply" Padding="8,2" Margin="6,0,0,0"
+                                                                               Command="{Binding DataContext.DeviceConfig.ApplyCalibratedSnapshotCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                               CommandParameter="{Binding}"/>
+                                                                    <ui:Button Content="Delete" Padding="8,2" Margin="4,0,0,0"
+                                                                               Command="{Binding DataContext.DeviceConfig.DeleteCalibratedSnapshotCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                               CommandParameter="{Binding}"/>
+                                                                </StackPanel>
+                                                                <TextBlock Text="{Binding SummaryLine}" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                                            </DockPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="40">
+                                            <TextBlock Text="Auto-Apply Preset for Running Game (Custom → Game → Genre → Balanced)" Style="{StaticResource EndsLabel}"/>
+                                            <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                                      IsChecked="{Binding DeviceConfig.ApexFluxAutoMatchCuratedGames, Mode=TwoWay}"/>
+                                        </controls:SettingRow>
+
+                                        <Separator Margin="0,8,0,10" Opacity="0.25"/>
+                                        <TextBlock Text="Auto-Calibrate Game Profile (Global Sensitivity &amp; Grip Gain)"
+                                                   FontWeight="SemiBold" FontSize="13" Margin="0,0,0,6"/>
+
+                                        <WrapPanel Margin="0,0,0,6">
+                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxCalibrationButtonText}"
+                                                       Command="{Binding DeviceConfig.ToggleApexFluxCalibrationCommand}"
+                                                       Margin="0,0,8,4" Padding="12,5"/>
+                                            <ui:Button Content="Reset to Pass 1"
+                                                       Command="{Binding DeviceConfig.ResetApexFluxCalibrationCommand}"
+                                                       ToolTip="Reset game-profile calibration back to Pass 1 (fresh global sensitivity &amp; grip-gain baseline)."
+                                                       Margin="0,0,8,4" Padding="10,5"/>
+                                        </WrapPanel>
+
+                                        <controls:SettingRow Grow="True" MinHeight="38">
+                                            <TextBlock Text="Profile Calibration Shortcut" Style="{StaticResource DzSubLabel}"/>
+                                            <TextBox Text="{Binding DeviceConfig.ApexFluxCalibrationHotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="Global shortcut for Game Profile Auto-Calibration (default: Ctrl+Shift+F10)."
+                                                     MinWidth="130"/>
+                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordProfileHotkeyButtonText}"
+                                                       Command="{Binding DeviceConfig.RecordApexFluxCalibrationHotkeyCommand}"
+                                                       ToolTip="Click then press your desired key combination (Esc to cancel)."
+                                                       Padding="10,4" Margin="4,0,4,0"/>
+                                            <ui:Button Command="{Binding DeviceConfig.ResetApexFluxCalibrationHotkeyCommand}"
+                                                       Style="{StaticResource ResetButton}"
+                                                       ToolTip="Reset shortcut to default (Ctrl+Shift+F10)"/>
+                                        </controls:SettingRow>
+
+                                        <TextBlock Text="{Binding DeviceConfig.ApexFluxCalibrationStatus}"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        <TextBlock Text="Tip: Calibrate 1-2 passes starting with your lightest/quietest weapon or attacks, then add passes for heavier skills or other weapons."
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        <TextBlock Text="Click-through corner overlay (zero hooks) + tactile confirmation (750 ms Start pulse, 2x 400 ms Stop double-tap)."
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                        </controls:TileGridPanel>
+
+                        <!-- Card 3: Weapons, Loadouts & Swap Rules (Full Width) -->
+                        <Border Style="{StaticResource CardBorder}" Margin="0,14,0,0"
+                                IsEnabled="{Binding DeviceConfig.ApexFluxHybridEnabled}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,10">
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource ChipSteel}" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DeviceConfig.ApexFluxLiveActiveWeaponDisplay}"
+                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" FontWeight="SemiBold"/>
+                                    </Border>
+                                    <TextBlock Text="Weapons, Loadouts &amp; Swap Rules" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                </DockPanel>
+
+                                <!-- Subsection A: Active Weapon Loadout (Combo Set) -->
+                                <Border Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                        BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="Active Weapon Loadout (Combo Set)" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+                                        <WrapPanel Margin="0,0,0,6">
+                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxLoadoutChoices}"
+                                                      DisplayMemberPath="DisplayName" SelectedValuePath="Id"
+                                                      SelectedValue="{Binding DeviceConfig.ApexFluxSelectedLoadoutId, Mode=TwoWay}"
+                                                      MinWidth="230" Margin="0,0,8,4"/>
+                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxLoadoutFavoriteButtonText}"
+                                                       Command="{Binding DeviceConfig.CycleApexFluxLoadoutFavoriteCommand}"
+                                                       ToolTip="Cycle Favorite Slot (Off → ★1 → ★2 → ★3) for quick hotkey switching."
+                                                       Padding="10,4" Margin="0,0,6,4"/>
+                                            <ui:Button Content="+ New" Command="{Binding DeviceConfig.CreateNewApexFluxLoadoutCommand}"
+                                                       Padding="9,4" Margin="0,0,6,4"/>
+                                            <ui:Button Content="Delete" Command="{Binding DeviceConfig.DeleteApexFluxLoadoutCommand}"
+                                                       Padding="9,4" Margin="0,0,12,4"/>
+                                            <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutRenameText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="Optional custom loadout name (leave blank to auto-name; 3+ weapons use acronyms)."
+                                                     MinWidth="180" Margin="0,0,6,4"/>
+                                            <ui:Button Content="Rename Loadout" Command="{Binding DeviceConfig.RenameApexFluxLoadoutCommand}"
+                                                       Padding="10,4" Margin="0,0,0,4"/>
+                                        </WrapPanel>
+
+                                        <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxActiveLoadoutSlots}" Margin="0,0,0,6">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                            BorderThickness="1" CornerRadius="6" Padding="6,4" Margin="0,0,6,4">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <ui:Button Content="◀" Padding="5,1" Margin="0,0,2,0" FontSize="10"
+                                                                       IsEnabled="{Binding CanMoveLeft}" ToolTip="Move left in cycle order"
+                                                                       Command="{Binding DataContext.DeviceConfig.MoveLoadoutSlotLeftCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                       CommandParameter="{Binding SlotIndex}"/>
+                                                            <ui:Button Content="▶" Padding="5,1" Margin="0,0,5,0" FontSize="10"
+                                                                       IsEnabled="{Binding CanMoveRight}" ToolTip="Move right in cycle order"
+                                                                       Command="{Binding DataContext.DeviceConfig.MoveLoadoutSlotRightCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                       CommandParameter="{Binding SlotIndex}"/>
+                                                            <TextBlock Text="{Binding CategoryBadge}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                       FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                                            <ComboBox ItemsSource="{Binding Choices}"
+                                                                      SelectedValuePath="Id"
+                                                                      SelectedValue="{Binding SelectedWeaponId, Mode=TwoWay}"
+                                                                      MinWidth="150" Margin="0,0,5,0">
+                                                                <ComboBox.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <StackPanel Orientation="Horizontal">
+                                                                            <Path Data="{Binding VectorIcon}" Fill="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                                  Stretch="Uniform" Width="13" Height="13" Margin="0,0,5,0"
+                                                                                  VerticalAlignment="Center" Visibility="{Binding HasVectorIconVisibility}"/>
+                                                                            <Image Source="{Binding CustomImage}" Width="15" Height="15" Stretch="UniformToFill"
+                                                                                   Margin="0,0,5,0" VerticalAlignment="Center" Visibility="{Binding HasCustomImageVisibility}"/>
+                                                                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" FontSize="11.5"/>
+                                                                        </StackPanel>
+                                                                    </DataTemplate>
+                                                                </ComboBox.ItemTemplate>
+                                                            </ComboBox>
+                                                            <ui:Button Content="−" Padding="6,1" FontWeight="Bold"
+                                                                       ToolTip="Remove category from this loadout"
+                                                                       Command="{Binding DataContext.DeviceConfig.RemoveLoadoutSlotAtCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                       CommandParameter="{Binding SlotIndex}"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <WrapPanel Margin="0,0,0,6">
+                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxFlatWeaponCategoryChoices}"
+                                                      DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding DeviceConfig.ApexFluxCategoryToAddToLoadout, Mode=TwoWay}"
+                                                      MinWidth="180" Margin="0,0,6,4"/>
+                                            <ui:Button Content="+ Add Category" Command="{Binding DeviceConfig.AddCategoryToActiveLoadoutCommand}"
+                                                       ToolTip="Add a weapon category slot to this loadout."
+                                                       Padding="10,4" Margin="0,0,0,4"/>
+                                        </WrapPanel>
+
+                                        <controls:TileGridPanel MinItemWidth="400" Gap="12" RowGap="6" Balance="True">
+                                            <Expander Header="Loadout Shortcuts (Cycle + ★1 / ★2 / ★3)" IsExpanded="False">
+                                                <StackPanel Margin="4,6,4,2">
+                                                    <CheckBox Content="Tactile Rumble Feedback (Cycle / ★1 / ★2 / ★3)"
+                                                              IsChecked="{Binding DeviceConfig.ApexFluxLoadoutRumbleEnabled, Mode=TwoWay}"
+                                                              ToolTip="Uncheck to disable controller rumble pulses when switching loadouts via shortcuts."
+                                                              Margin="0,0,0,6"/>
+                                                    <controls:SettingRow Grow="True" MinHeight="34">
+                                                        <TextBlock Text="Cycle Loadout" Style="{StaticResource DzSubLabel}"/>
+                                                        <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutCycleHotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
+                                                        <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutCycleButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutCycleHotkeyCommand}" Padding="8,3" Margin="4,0"/>
+                                                        <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutCycleHotkeyCommand}" Padding="8,3"/>
+                                                    </controls:SettingRow>
+                                                    <controls:SettingRow Grow="True" MinHeight="34">
+                                                        <TextBlock Text="Favorite ★1" Style="{StaticResource DzSubLabel}"/>
+                                                        <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav1Hotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
+                                                        <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav1ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav1HotkeyCommand}" Padding="8,3" Margin="4,0"/>
+                                                        <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav1HotkeyCommand}" Padding="8,3"/>
+                                                    </controls:SettingRow>
+                                                    <controls:SettingRow Grow="True" MinHeight="34">
+                                                        <TextBlock Text="Favorite ★2" Style="{StaticResource DzSubLabel}"/>
+                                                        <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav2Hotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
+                                                        <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav2ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav2HotkeyCommand}" Padding="8,3" Margin="4,0"/>
+                                                        <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav2HotkeyCommand}" Padding="8,3"/>
+                                                    </controls:SettingRow>
+                                                    <controls:SettingRow Grow="True" MinHeight="34">
+                                                        <TextBlock Text="Favorite ★3" Style="{StaticResource DzSubLabel}"/>
+                                                        <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav3Hotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
+                                                        <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav3ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav3HotkeyCommand}" Padding="8,3" Margin="4,0"/>
+                                                        <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav3HotkeyCommand}" Padding="8,3"/>
+                                                    </controls:SettingRow>
+                                                </StackPanel>
+                                            </Expander>
+
+                                            <Expander Header="Overlay &amp; Toast Settings (Opacity, Fade, Per-Action Toggles)" IsExpanded="False">
+                                                <StackPanel Margin="4,6,4,2">
+                                                    <controls:SettingRow Grow="True" MinHeight="34">
+                                                        <TextBlock Text="Overlay Opacity (%)" Style="{StaticResource DzSubLabel}"/>
+                                                        <Slider Minimum="30" Maximum="100" Value="{Binding DeviceConfig.ApexFluxOverlayOpacityPercent, Mode=TwoWay}" TickFrequency="5" IsSnapToTickEnabled="True" MinWidth="130" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding DeviceConfig.ApexFluxOverlayOpacityPercent, StringFormat={}{0}%}" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="36"/>
+                                                    </controls:SettingRow>
+                                                    <controls:SettingRow Grow="True" MinHeight="34">
+                                                        <TextBlock Text="Toast Duration (s)" Style="{StaticResource DzSubLabel}"/>
+                                                        <Slider Minimum="0.5" Maximum="4.0" Value="{Binding DeviceConfig.ApexFluxOverlayDurationSeconds, Mode=TwoWay}" TickFrequency="0.2" IsSnapToTickEnabled="True" MinWidth="130" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding DeviceConfig.ApexFluxOverlayDurationSeconds, StringFormat={}{0:F1}s}" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="36"/>
+                                                    </controls:SettingRow>
+                                                    <WrapPanel Margin="0,4,0,0">
+                                                        <CheckBox Content="Profile Cal Overlay" IsChecked="{Binding DeviceConfig.ApexFluxOverlayProfileCalEnabled, Mode=TwoWay}" Margin="0,0,12,4"/>
+                                                        <CheckBox Content="Weapon Cal Overlay" IsChecked="{Binding DeviceConfig.ApexFluxOverlayWeaponCalEnabled, Mode=TwoWay}" Margin="0,0,12,4"/>
+                                                        <CheckBox Content="Loadout Switch Toast" IsChecked="{Binding DeviceConfig.ApexFluxOverlayLoadoutSwitchEnabled, Mode=TwoWay}" Margin="0,0,12,4"/>
+                                                        <CheckBox Content="Weapon Swap Toast" IsChecked="{Binding DeviceConfig.ApexFluxOverlayWeaponSwapEnabled, Mode=TwoWay}" Margin="0,0,0,4"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Expander>
+                                        </controls:TileGridPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Subsection B: Weapon Library & Per-Weapon Calibration -->
+                                <Border Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                        BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding DeviceConfig.ApexFluxWeaponHeaderText}" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+                                        <WrapPanel Margin="0,0,0,6">
+                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxWeaponCategoryChoices}"
+                                                      DisplayMemberPath="DisplayName"
+                                                      SelectedValuePath="Category"
+                                                      SelectedValue="{Binding DeviceConfig.ApexFluxSelectedWeaponClassNullable, Mode=TwoWay}"
+                                                      MinWidth="185" Margin="0,0,8,4">
+                                                <ComboBox.ItemContainerStyle>
+                                                    <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                                        <Setter Property="IsEnabled" Value="{Binding IsSelectable}"/>
+                                                    </Style>
+                                                </ComboBox.ItemContainerStyle>
+                                            </ComboBox>
+                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxNamedWeaponChoices}"
+                                                      SelectedItem="{Binding DeviceConfig.ApexFluxSelectedNamedWeaponItem, Mode=TwoWay}"
+                                                      MinWidth="195" Margin="0,0,8,4">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Path Data="{Binding VectorIcon}" Fill="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                  Stretch="Uniform" Width="14" Height="14" Margin="0,0,6,0"
+                                                                  VerticalAlignment="Center" Visibility="{Binding HasVectorIconVisibility}"/>
+                                                            <Image Source="{Binding CustomImage}" Width="16" Height="16" Stretch="UniformToFill"
+                                                                   Margin="0,0,6,0" VerticalAlignment="Center" Visibility="{Binding HasCustomImageVisibility}"/>
+                                                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                            <TextBox Text="{Binding DeviceConfig.ApexFluxNamedWeaponRenameText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding DeviceConfig.CanRenameSelectedApexFluxWeapon}"
+                                                     ToolTip="Weapon name (built-in Base profiles cannot be renamed)."
+                                                     MinWidth="145" Margin="0,0,6,4"/>
+                                            <ui:Button Content="Rename" Command="{Binding DeviceConfig.RenameApexFluxWeaponCommand}" IsEnabled="{Binding DeviceConfig.CanRenameSelectedApexFluxWeapon}" Padding="9,4" Margin="0,0,6,4"/>
+                                            <ui:Button Content="+ Duplicate" Command="{Binding DeviceConfig.CreateNewApexFluxWeaponCommand}" ToolTip="Create a new weapon inheriting all calibrated data from the currently selected profile (Base or Custom)." Padding="9,4" Margin="0,0,6,4"/>
+                                            <ui:Button Content="Set Icon" Command="{Binding DeviceConfig.BrowseApexFluxWeaponImageCommand}" IsEnabled="{Binding DeviceConfig.CanRenameSelectedApexFluxWeapon}" ToolTip="Choose a custom image icon for this user weapon (shown in lists and in-game overlay)." Padding="9,4" Margin="0,0,6,4"/>
+                                            <ui:Button Content="Clear Icon" Command="{Binding DeviceConfig.ClearApexFluxWeaponImageCommand}" IsEnabled="{Binding DeviceConfig.CanRenameSelectedApexFluxWeapon}" Padding="8,4" Margin="0,0,6,4"/>
+                                            <ui:Button Content="Reset Base" Command="{Binding DeviceConfig.ResetSelectedApexFluxWeaponToBaseCommand}" ToolTip="Restore this weapon to its built-in Base type defaults." Padding="9,4" Margin="0,0,6,4"/>
+                                            <ui:Button Content="Delete" Command="{Binding DeviceConfig.DeleteApexFluxWeaponCommand}" IsEnabled="{Binding DeviceConfig.CanDeleteSelectedApexFluxWeapon}" ToolTip="Delete custom weapon (built-in Base profiles cannot be deleted)." Padding="9,4" Margin="0,0,0,4"/>
+                                        </WrapPanel>
+
+                                        <controls:TileGridPanel MinItemWidth="400" Gap="16" RowGap="4" Balance="True">
+                                            <controls:SettingRow Grow="True" MinHeight="36">
+                                                <TextBlock Text="Weapon Save / Start Shortcut" Style="{StaticResource DzSubLabel}"/>
+                                                <TextBox Text="{Binding DeviceConfig.ApexFluxWeaponCalibrationHotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                         ToolTip="Global shortcut to start Weapon Wizard when idle, or Save &amp; Advance the current move while recording (default: Ctrl+Shift+F12)."
+                                                         MinWidth="130"/>
+                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordWeaponHotkeyButtonText}"
+                                                           Command="{Binding DeviceConfig.RecordApexFluxWeaponHotkeyCommand}"
+                                                           ToolTip="Click then press your desired key combination (Esc to cancel)."
+                                                           Padding="10,4" Margin="4,0,4,0"/>
+                                                <ui:Button Command="{Binding DeviceConfig.ResetApexFluxWeaponHotkeyCommand}"
+                                                           Style="{StaticResource ResetButton}"
+                                                           ToolTip="Reset shortcut to default (Ctrl+Shift+F12)"/>
+                                            </controls:SettingRow>
+
+                                            <controls:SettingRow Grow="True" MinHeight="36">
+                                                <TextBlock Text="Weapon Skip Step Shortcut" Style="{StaticResource DzSubLabel}"/>
+                                                <TextBox Text="{Binding DeviceConfig.ApexFluxWeaponSkipHotkey, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                         ToolTip="Global shortcut to skip the current move without saving (default: Ctrl+Shift+F11)."
+                                                         MinWidth="130"/>
+                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordWeaponSkipHotkeyButtonText}"
+                                                           Command="{Binding DeviceConfig.RecordApexFluxWeaponSkipHotkeyCommand}"
+                                                           ToolTip="Click then press your desired key combination (Esc to cancel)."
+                                                           Padding="10,4" Margin="4,0,4,0"/>
+                                                <ui:Button Command="{Binding DeviceConfig.ResetApexFluxWeaponSkipHotkeyCommand}"
+                                                           Style="{StaticResource ResetButton}"
+                                                           ToolTip="Reset shortcut to default (Ctrl+Shift+F11)"/>
+                                            </controls:SettingRow>
+                                        </controls:TileGridPanel>
+
+                                        <WrapPanel Margin="0,6,0,6">
+                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxWeaponWizardButtonText}"
+                                                       Command="{Binding DeviceConfig.ToggleApexFluxWeaponWizardCommand}"
+                                                       IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}"
+                                                       ToolTip="Start or cancel the guided Weapon Wizard for the selected user weapon."
+                                                       Margin="0,0,8,4" Padding="12,5"/>
+                                            <ui:Button Content="Save &amp; Next"
+                                                       Command="{Binding DeviceConfig.SaveAndAdvanceApexFluxWeaponStepCommand}"
+                                                       ToolTip="Save captured attacks for the current move and advance (Ctrl+Shift+F12)."
+                                                       Margin="0,0,8,4" Padding="10,5"/>
+                                            <ui:Button Content="Skip Step"
+                                                       Command="{Binding DeviceConfig.SkipApexFluxWeaponStepCommand}"
+                                                       ToolTip="Skip the current move without saving (Ctrl+Shift+F11)."
+                                                       Margin="0,0,8,4" Padding="10,5"/>
+                                            <ui:Button Content="Record Ambient (2s)"
+                                                       Command="{Binding DeviceConfig.RecordApexFluxWeaponAmbientCommand}"
+                                                       ToolTip="Record 2 seconds of quiet background audio to establish a baseline floor."
+                                                       Margin="0,0,8,4" Padding="10,5"/>
+                                            <ui:Button Content="Reset All Weapons"
+                                                       Command="{Binding DeviceConfig.ResetAllApexFluxWeaponsCommand}"
+                                                       ToolTip="Clear all calibrated weapon &amp; loadout data for this preset."
+                                                       Margin="0,0,8,4" Padding="10,5"/>
+                                        </WrapPanel>
+
+                                        <TextBlock Text="{Binding DeviceConfig.ApexFluxWeaponCalStatus}"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,6"/>
+
+                                        <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                BorderThickness="1" CornerRadius="6" Padding="10,8">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,2">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding DeviceConfig.ApexFluxWeaponAmbientStatus}"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="Ambient Baseline" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                </DockPanel>
+
+                                                <DockPanel Margin="0,3">
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
+                                                        <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" ToolTip="Record Light Attack in one clean pass (median rejects flubs)." Command="{Binding DeviceConfig.RecordApexFluxWeaponLaCommand}"/>
+                                                        <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" ToolTip="Wipe Light Attack back to Auto." Command="{Binding DeviceConfig.ResetApexFluxWeaponLaCommand}"/>
+                                                        <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon/game has no Light Attack on this trigger (disables melee trigger force)." Command="{Binding DeviceConfig.SetApexFluxWeaponLaNoneCommand}"/>
+                                                        <ui:Button Content="Auto" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponLaCommand}"/>
+                                                    </StackPanel>
+                                                    <TextBlock VerticalAlignment="Center" FontSize="12">
+                                                        <Run Text="Light Attack (LA): " FontWeight="SemiBold"/>
+                                                        <Run Text="{Binding DeviceConfig.ApexFluxWeaponLaStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    </TextBlock>
+                                                </DockPanel>
+
+                                                <DockPanel Margin="0,3">
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
+                                                        <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" ToolTip="Record Heavy Attack in one clean pass (median rejects flubs)." Command="{Binding DeviceConfig.RecordApexFluxWeaponHaCommand}"/>
+                                                        <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" ToolTip="Wipe Heavy Attack back to Auto." Command="{Binding DeviceConfig.ResetApexFluxWeaponHaCommand}"/>
+                                                        <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon/game has no Heavy Attack on this trigger (disables melee trigger force)." Command="{Binding DeviceConfig.SetApexFluxWeaponHaNoneCommand}"/>
+                                                        <ui:Button Content="Auto" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponHaCommand}"/>
+                                                    </StackPanel>
+                                                    <TextBlock VerticalAlignment="Center" FontSize="12">
+                                                        <Run Text="Heavy Attack (HA): " FontWeight="SemiBold"/>
+                                                        <Run Text="{Binding DeviceConfig.ApexFluxWeaponHaStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    </TextBlock>
+                                                </DockPanel>
+
+                                                <DockPanel Margin="0,3">
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
+                                                        <ui:Button Content="{Binding DeviceConfig.ApexFluxLcaFlipText}" Padding="7,2" Margin="3,0,0,0"
+                                                                   IsEnabled="{Binding DeviceConfig.IsApexFluxLcaCalibrated}"
+                                                                   ToolTip="Flip calibrated Light Charged between Auto-Execute (Case 1) and Hold-to-Release (Case 2)."
+                                                                   Command="{Binding DeviceConfig.FlipApexFluxWeaponLcaTypeCommand}"/>
+                                                        <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponLcaCommand}"/>
+                                                        <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.SetApexFluxWeaponLcaAutoCommand}"/>
+                                                        <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon has no Light Charged attack (disables Rattle on L2 hold)." Command="{Binding DeviceConfig.SetApexFluxWeaponLcaNoneCommand}"/>
+                                                        <ui:Button Content="Auto" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.SetApexFluxWeaponLcaAutoCommand}"/>
+                                                    </StackPanel>
+                                                    <TextBlock VerticalAlignment="Center" FontSize="12">
+                                                        <Run Text="Light Charged (LCA): " FontWeight="SemiBold"/>
+                                                        <Run Text="{Binding DeviceConfig.ApexFluxWeaponLcaStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    </TextBlock>
+                                                </DockPanel>
+
+                                                <DockPanel Margin="0,3">
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
+                                                        <ui:Button Content="{Binding DeviceConfig.ApexFluxHcaFlipText}" Padding="7,2" Margin="3,0,0,0"
+                                                                   IsEnabled="{Binding DeviceConfig.IsApexFluxHcaCalibrated}"
+                                                                   ToolTip="Flip calibrated Heavy Charged between Auto-Execute (Case 1) and Hold-to-Release (Case 2)."
+                                                                   Command="{Binding DeviceConfig.FlipApexFluxWeaponHcaTypeCommand}"/>
+                                                        <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponHcaCommand}"/>
+                                                        <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.SetApexFluxWeaponHcaAutoCommand}"/>
+                                                        <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon has no Heavy Charged attack (disables Rattle on R2 hold)." Command="{Binding DeviceConfig.SetApexFluxWeaponHcaNoneCommand}"/>
+                                                        <ui:Button Content="Auto" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.SetApexFluxWeaponHcaAutoCommand}"/>
+                                                    </StackPanel>
+                                                    <TextBlock VerticalAlignment="Center" FontSize="12">
+                                                        <Run Text="Heavy Charged (HCA): " FontWeight="SemiBold"/>
+                                                        <Run Text="{Binding DeviceConfig.ApexFluxWeaponHcaStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    </TextBlock>
+                                                </DockPanel>
+
+                                                <DockPanel Margin="0,3">
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding DeviceConfig.CanEditSelectedApexFluxWeapon}">
+                                                        <ui:Button Content="Record" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.RecordApexFluxWeaponPlungeCommand}"/>
+                                                        <ui:Button Content="Clear" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponPlungeCommand}"/>
+                                                        <ui:Button Content="None" Padding="7,2" Margin="3,0,0,0" ToolTip="This weapon/game has no Plunge attack." Command="{Binding DeviceConfig.SetApexFluxWeaponPlungeNoneCommand}"/>
+                                                        <ui:Button Content="Auto" Padding="7,2" Margin="3,0,0,0" Command="{Binding DeviceConfig.ResetApexFluxWeaponPlungeCommand}"/>
+                                                    </StackPanel>
+                                                    <TextBlock VerticalAlignment="Center" FontSize="12">
+                                                        <Run Text="Plunge / Heavy Impact: " FontWeight="SemiBold"/>
+                                                        <Run Text="{Binding DeviceConfig.ApexFluxWeaponPlungeStatus, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    </TextBlock>
+                                                </DockPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Subsection C: Weapon Swap Rules -->
+                                <Border Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                        BorderThickness="1" CornerRadius="6" Padding="12,10">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,6">
+                                            <ui:Button DockPanel.Dock="Right" Content="+ Add Swap Rule"
+                                                       Command="{Binding DeviceConfig.AddApexFluxSwapRuleCommand}"
+                                                       Padding="10,4"/>
+                                            <TextBlock Text="Weapon Swap Rules (Cycle, Hold-Release e.g. L1+R2 Bow, or Toggle)"
+                                                       FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxSwapRules}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <WrapPanel Margin="0,2,0,4" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding ComboDisplay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                   VerticalAlignment="Center" FontSize="12" MinWidth="120" Margin="0,0,8,2"/>
+                                                        <ui:Button Content="{Binding CaptureButtonText}"
+                                                                   Command="{Binding DataContext.DeviceConfig.CaptureApexFluxSwapRuleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                   CommandParameter="{Binding RuleId}"
+                                                                   Padding="8,3" Margin="0,0,6,2"/>
+                                                        <ComboBox ItemsSource="{Binding DataContext.DeviceConfig.ApexFluxSwapRuleModeChoices, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                                  SelectedValue="{Binding Mode, Mode=TwoWay}"
+                                                                  MinWidth="130" Margin="0,0,6,2"/>
+                                                        <ComboBox ItemsSource="{Binding DataContext.DeviceConfig.ApexFluxFlatWeaponCategoryChoices, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                                                  SelectedValue="{Binding TargetCategory, Mode=TwoWay}"
+                                                                  Visibility="{Binding TargetCategoryVisibility}"
+                                                                  MinWidth="140" Margin="0,0,6,2"/>
+                                                        <ui:Button Content="−" Padding="7,2" FontWeight="Bold" ToolTip="Remove swap rule"
+                                                                   Command="{Binding DataContext.DeviceConfig.RemoveApexFluxSwapRuleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                   CommandParameter="{Binding RuleId}" Margin="0,0,0,2"/>
+                                                    </WrapPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Row 4: Two-Column Grid (Installed Game Libraries | Settings Backup & Restore) -->
+                        <controls:TileGridPanel MinItemWidth="460" Gap="16" RowGap="16" Balance="True" Margin="0,14,0,0">
+
+                            <!-- Left Card: Installed Game Libraries -->
+                            <Border Style="{StaticResource CardBorder}" IsEnabled="{Binding DeviceConfig.ApexFluxHybridEnabled}">
+                                <StackPanel>
+                                    <TextBlock Text="Installed Game Libraries" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+
+                                    <WrapPanel Margin="0,0,0,6">
+                                        <ui:Button Content="Add Folders…" Command="{Binding DeviceConfig.AddApexFluxLibraryFoldersCommand}"
+                                                   ToolTip="Select one or more custom game library folders (GOG, Xbox, standalone)."
+                                                   Margin="0,0,8,4" Padding="12,5"/>
+                                        <ui:Button Content="Scan Libraries" Command="{Binding DeviceConfig.ScanApexFluxLibrariesCommand}"
+                                                   ToolTip="Rescan Steam, Epic Games, and User Libraries (also auto-scans on app launch)."
+                                                   Margin="0,0,8,4" Padding="10,5"/>
+                                        <ui:Button Content="Clear User Folders" Command="{Binding DeviceConfig.ClearApexFluxUserFoldersCommand}"
+                                                   ToolTip="Remove manually added user library folders."
+                                                   Margin="0,0,0,4" Padding="10,5"/>
+                                    </WrapPanel>
+
+                                    <TextBlock Text="{Binding DeviceConfig.ApexFluxLibraryScanSummary}"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                                    <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxLibraryStores}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Expander Header="{Binding StoreHeader}" IsExpanded="False" Margin="0,0,0,4">
+                                                    <ItemsControl ItemsSource="{Binding Folders}" Margin="12,4,0,4">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Expander Header="{Binding FolderHeader}" IsExpanded="False" Margin="0,0,0,3">
+                                                                    <ItemsControl ItemsSource="{Binding Games}" Margin="14,2,0,4">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate>
+                                                                                <TextBlock FontSize="11.5" Margin="0,1,0,1" TextTrimming="CharacterEllipsis"
+                                                                                           ToolTip="{Binding ExecutablePath}">
+                                                                                    <Run Text="{Binding DisplayName, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                                                    <Run Text=" (" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                                                    <Run Text="{Binding ExecutableName, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                                                    <Run Text=")" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                                                    <Run Text="{Binding PresetBadge, Mode=OneWay}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                                                </TextBlock>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </Expander>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </Expander>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Right Card: Settings Backup & Restore -->
+                            <Border Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <TextBlock Text="Settings Backup &amp; Restore" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+
+                                    <TextBlock Text="Back up &amp; restore PadForge.xml + all ApexFlux weapon profiles, loadouts, calibrations &amp; custom presets."
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+                                    <WrapPanel Margin="0,0,0,6">
+                                        <ui:Button Content="Backup Now"
+                                                   Command="{Binding DeviceConfig.BackupApexFluxSettingsCommand}"
+                                                   ToolTip="Saves a timestamped backup of PadForge.xml + all ApexFlux weapon profiles, loadouts, calibrations &amp; presets to %LOCALAPPDATA%\PadForge\Backups."
+                                                   Padding="10,4" Margin="0,0,8,6"/>
+                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxBackups}"
+                                                  DisplayMemberPath="DisplayName"
+                                                  SelectedItem="{Binding DeviceConfig.SelectedApexFluxBackup, Mode=TwoWay}"
+                                                  MinWidth="220" Margin="0,0,0,6" VerticalAlignment="Center"
+                                                  ToolTip="Select a saved timestamped backup to populate the Restore / Import path."/>
+                                    </WrapPanel>
+
+                                    <WrapPanel Margin="0,0,0,6">
+                                        <TextBox Text="{Binding DeviceConfig.ApexFluxRestorePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 MinWidth="230" MaxWidth="340" Margin="0,0,6,4" VerticalAlignment="Center"
+                                                 ToolTip="Folder path containing PadForge.xml and/or apexflux_*.json files to restore."/>
+                                        <ui:Button Command="{Binding DeviceConfig.BrowseApexFluxRestoreFolderCommand}"
+                                                   Icon="{ui:SymbolIcon FolderOpen20}"
+                                                   ToolTip="Browse for a backup or settings folder"
+                                                   Padding="8,4" Margin="0,0,8,4"/>
+                                        <ui:Button Content="Restore / Import"
+                                                   Command="{Binding DeviceConfig.RestoreApexFluxSettingsCommand}"
+                                                   ToolTip="Restores PadForge.xml and any ApexFlux JSON files from the selected folder (auto-backs up current settings first)."
+                                                   Padding="10,4" Margin="0,0,0,4"/>
+                                    </WrapPanel>
+
+                                    <TextBlock Text="{Binding DeviceConfig.ApexFluxDebugReleaseSyncStatus}"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+
+                        </controls:TileGridPanel>
+
+                        <!-- Card 5: Developer & Testing Tools (Debug Build Only) -->
+                        <Border Style="{StaticResource CardBorder}" Margin="0,14,0,0"
+                                Visibility="{Binding DeviceConfig.IsDebugBuild, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <StackPanel>
+                                <TextBlock Text="Developer &amp; Testing Tools (Debug Only)" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+
+                                <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="40">
+                                    <TextBlock Text="Diagnostic CSV Telemetry Log" Style="{StaticResource EndsLabel}"/>
+                                    <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                              IsChecked="{Binding DeviceConfig.ApexFluxTelemetryLogEnabled, Mode=TwoWay}"/>
+                                </controls:SettingRow>
+
+                                <controls:SettingRow Grow="True" MinHeight="40">
+                                    <TextBlock Text="Trigger Engine (Debug A/B)" Style="{StaticResource DzSubLabel}"
+                                               ToolTip="Debug comparison toggle: Classic (No-Latch) vs. Combat-Aware Option A (Smooth Ramp) vs. Option B (Crisp Heavy Break)."/>
+                                    <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxTriggerEngineModeChoices}"
+                                              DisplayMemberPath="DisplayName" SelectedValuePath="Value"
+                                              SelectedValue="{Binding DeviceConfig.ApexFluxTriggerEngineMode, Mode=TwoWay}"
+                                              MinWidth="260" VerticalAlignment="Center"/>
+                                </controls:SettingRow>
+
+                                <WrapPanel Margin="0,8,0,0">
+                                    <ui:Button Content="Export Settings → Release"
+                                               Command="{Binding DeviceConfig.ExportDebugToReleaseCommand}"
+                                               ToolTip="Saves current Debug PadForge.xml (controllers, lighting, macros, &amp; all ApexFlux settings) and copies it to Release (auto-backs up first)."
+                                               Padding="10,4" Margin="0,0,8,4"/>
+                                    <ui:Button Content="Import Settings ← Release"
+                                               Command="{Binding DeviceConfig.ImportReleaseToDebugCommand}"
+                                               ToolTip="Copies Release PadForge.xml into Debug (auto-backs up first) and reloads settings immediately."
+                                               Padding="10,4" Margin="0,0,0,4"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                    </StackPanel>
                 </ScrollViewer>
             </TabItem>
         </controls:ContentTabControl>

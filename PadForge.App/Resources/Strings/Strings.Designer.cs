@@ -115,7 +115,21 @@ public class Strings : INotifyPropertyChanged
         }
     }
 
-    public static string Get(string key) => (ValueSeam?.Invoke(key)) ?? _rm.GetString(key, CultureInfo.CurrentUICulture) ?? key;
+    private static readonly System.Text.RegularExpressions.Regex _padForgeBrandRegex =
+        new(@"\bPadForge\b(?!\.(?:xml|org|exe|dll|json|log)\b|\s+Contributors\b)",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    public static string Get(string key) =>
+        BrandForApexFlux(key, (ValueSeam?.Invoke(key)) ?? _rm.GetString(key, CultureInfo.CurrentUICulture) ?? key);
+
+    private static string BrandForApexFlux(string key, string value)
+    {
+        if (string.IsNullOrEmpty(value) || !value.Contains("PadForge", StringComparison.Ordinal))
+            return value;
+        if (key != null && (key.StartsWith("About_", StringComparison.Ordinal) || string.Equals(key, "Profiles_DropTileFormats", StringComparison.Ordinal)))
+            return value;
+        return _padForgeBrandRegex.Replace(value, "ApexFlux");
+    }
 
     /// <summary>Test seam: a key's value as a locale would give it, or null
     /// for the resource's own. Null in production.</summary>

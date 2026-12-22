@@ -28,7 +28,7 @@ namespace PadForge.ViewModels
     public partial class PadViewModel
     {
         /// <summary>How many sections the page has.</summary>
-        public const int SectionCount = 6;
+        public const int SectionCount = 7;
 
         /// <summary>Buttons: the picture, the mapping list and the output
         /// options.</summary>
@@ -51,6 +51,12 @@ namespace PadForge.ViewModels
         /// <summary>Macros &amp; Menus.</summary>
         public const int MacrosSection = 5;
 
+        /// <summary>ApexFlux Engine &amp; Profiles.</summary>
+        public const int ApexFluxSection = 6;
+
+        /// <summary>The tab number of ApexFlux Engine.</summary>
+        public const int ApexFluxTabIndex = 18;
+
         /// <summary>The tab that is the picture of the controller.</summary>
         public const int PictureTabIndex = 0;
 
@@ -67,6 +73,7 @@ namespace PadForge.ViewModels
             new[] { 8, 10, 13 },
             new[] { 7, AudioTabIndex },
             new[] { 1, 15 },
+            new[] { ApexFluxTabIndex },
         };
 
         /// <summary>The tabs of a section in page order, empty for a number
