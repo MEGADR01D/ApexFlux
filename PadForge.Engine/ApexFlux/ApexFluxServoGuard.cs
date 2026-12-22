@@ -120,7 +120,6 @@ namespace PadForge.Engine.ApexFlux
             public bool ChargeDoneThisPull;
             public float ChargeElapsedMs;
             public float ChargeSilenceMs;
-            public float ChargePeakPullNorm;
             public float PullStartFloor;
             public float PullStartAirFloor;
             public float PullEarlyPeakEnv;
@@ -225,7 +224,6 @@ namespace PadForge.Engine.ApexFlux
             ch.ChargeDoneThisPull = false;
             ch.ChargeElapsedMs = 0f;
             ch.ChargeSilenceMs = 0f;
-            ch.ChargePeakPullNorm = 0f;
         }
 
         private static void ResetChannel(TriggerChannel ch)
@@ -399,26 +397,7 @@ namespace PadForge.Engine.ApexFlux
 
                 if (pullNorm >= ApexFluxCombatTriggerModel.ChargeDeepPullThreshold && !chargeExplicitlyDisabled)
                 {
-                    if (pullNorm > ch.ChargePeakPullNorm)
-                        ch.ChargePeakPullNorm = pullNorm;
-
-                    // Partial lift-off release detector: require lifting back by >= 80% from peak pull
-                    // so strong Rattle servo pushback (which can push a finger back 25-35%) never
-                    // prematurely kills a Hold-Release charge while held above the 45% deep-hold threshold.
-                    bool partialRelease = ch.ChargePeakPullNorm >= 0.70f
-                        && pullNorm < ch.ChargePeakPullNorm - 0.80f;
-                    if (partialRelease)
-                    {
-                        if (ch.ChargeConfirmed || ch.DeepHoldMs >= 140f)
-                            ch.LastChargeReleaseMs = nowMs;
-                        ch.ChargeConfirmed = false;
-                        ch.ChargeDoneThisPull = true;
-                        ch.ChargeAudioAccumMs = 0f;
-                    }
-                    else
-                    {
-                        ch.DeepHoldMs += dtMs;
-                    }
+                    ch.DeepHoldMs += dtMs;
                     float bassChargeThreshold = MathF.Max(0.010f, ch.PullStartFloor * 1.35f);
                     float airChargeThreshold = MathF.Max(0.014f, ch.PullStartAirFloor * 1.55f);
 
