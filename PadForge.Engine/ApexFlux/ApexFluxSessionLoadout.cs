@@ -203,9 +203,9 @@ namespace PadForge.Engine.ApexFlux
 
                 if (bestLoadoutSim <= 0f) return false;
 
-                // Hard-gate #1: if the swing already matches ANY weapon in the active Loadout reasonably well
-                // (dist <= 0.045, ~+-21% sub-bass), NEVER hijack the user's calibrated weapon with a Temp override!
-                if (bestLoadoutDist <= 0.045f)
+                // Hard-gate #1: if the swing already matches ANY weapon in the active Loadout closely
+                // (dist <= 0.016, ~+-12.5% sub-bass), NEVER hijack the user's calibrated weapon!
+                if (bestLoadoutDist <= 0.016f)
                 {
                     _pendingStreak = 0;
                     _pendingCandidateId = null;
@@ -246,10 +246,10 @@ namespace PadForge.Engine.ApexFlux
                 }
 
                 float ratio = bestOutSim / MathF.Max(0.01f, bestLoadoutSim);
-                // Hard-gate #2: built-in Base profiles require a massive mismatch (dist >= 0.06 & ratio >= 2.2x)
-                // so a generic Base profile can never override a calibrated loadout weapon!
-                float minRatio = bestOut.IsBuiltInBase ? 2.20f : 1.60f;
-                if (ratio < minRatio || (bestOut.IsBuiltInBase && bestLoadoutDist < 0.06f))
+                // Hard-gate #2: built-in Base profiles require a clear mismatch (dist >= 0.025 & ratio >= 1.85x);
+                // saved custom weapons require ratio >= 1.50x.
+                float minRatio = bestOut.IsBuiltInBase ? 1.85f : 1.50f;
+                if (ratio < minRatio || (bestOut.IsBuiltInBase && bestLoadoutDist < 0.025f))
                 {
                     _pendingStreak = 0;
                     _pendingCandidateId = null;
@@ -264,9 +264,9 @@ namespace PadForge.Engine.ApexFlux
                     _pendingStreak = 1;
                 }
 
-                // Hard-gate #3: never promote a low-confidence guess (< 70%, e.g. 53% Shotgun in a melee game!).
+                // Hard-gate #3: require >= 75% match confidence so weak guesses like 53% Shotgun never promote.
                 int scorePct = Math.Clamp((int)MathF.Round(100f / (1f + bestOutDist * 25f)), 25, 99);
-                if (scorePct < 70)
+                if (scorePct < 75)
                 {
                     _pendingStreak = 0;
                     _pendingCandidateId = null;
