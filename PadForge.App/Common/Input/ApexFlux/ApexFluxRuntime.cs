@@ -92,24 +92,23 @@ namespace PadForge.Common.Input.ApexFlux
                 case 3: // Step: 220 ms
                     if (elapsed < 220) { low = 120; high = 140; return true; }
                     break;
-                case 4: // Loadout Cycle: 110 ms low-heavy -> 130 ms high-crisp sweep
-                    if (elapsed < 110) { low = 170; high = 0; return true; }
-                    if (elapsed < 240) { low = 0; high = 180; return true; }
+                case 4: // Loadout Cycle: 1 long heavy left-motor thrum (420 ms, clearly distinct from ★1)
+                    if (elapsed < 420) { low = 220; high = 0; return true; }
                     break;
-                case 5: // Favorite ★1: 1 crisp tap (150 ms)
-                    if (elapsed < 150) { low = 110; high = 160; return true; }
+                case 5: // Favorite ★1: 1 crisp right-motor tap (160 ms)
+                    if (elapsed < 160) { low = 0; high = 210; return true; }
                     break;
-                case 6: // Favorite ★2: 2 crisp taps (110 on, 90 off, 110 on)
-                    if (elapsed < 110) { low = 110; high = 160; return true; }
-                    if (elapsed < 200) { low = 0; high = 0; return true; }
-                    if (elapsed < 310) { low = 110; high = 160; return true; }
+                case 6: // Favorite ★2: 2 crisp right-motor taps (150 on, 220 off, 150 on)
+                    if (elapsed < 150) { low = 0; high = 210; return true; }
+                    if (elapsed < 370) { low = 0; high = 0; return true; }
+                    if (elapsed < 520) { low = 0; high = 210; return true; }
                     break;
-                case 7: // Favorite ★3: 3 crisp taps (95 on, 80 off, 95 on, 80 off, 95 on)
-                    if (elapsed < 95) { low = 110; high = 160; return true; }
-                    if (elapsed < 175) { low = 0; high = 0; return true; }
-                    if (elapsed < 270) { low = 110; high = 160; return true; }
-                    if (elapsed < 350) { low = 0; high = 0; return true; }
-                    if (elapsed < 445) { low = 110; high = 160; return true; }
+                case 7: // Favorite ★3: 3 crisp right-motor taps (140 on, 220 off, 140 on, 220 off, 140 on)
+                    if (elapsed < 140) { low = 0; high = 210; return true; }
+                    if (elapsed < 360) { low = 0; high = 0; return true; }
+                    if (elapsed < 500) { low = 0; high = 210; return true; }
+                    if (elapsed < 720) { low = 0; high = 0; return true; }
+                    if (elapsed < 860) { low = 0; high = 210; return true; }
                     break;
             }
 

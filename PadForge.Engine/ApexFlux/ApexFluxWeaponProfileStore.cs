@@ -795,6 +795,16 @@ namespace PadForge.Engine.ApexFlux
             }
         }
 
+        public void Reload()
+        {
+            lock (_gate)
+            {
+                _profiles.Clear();
+                LoadLocked();
+                System.Threading.Interlocked.Increment(ref _version);
+            }
+        }
+
         private void LoadLocked()
         {
             try

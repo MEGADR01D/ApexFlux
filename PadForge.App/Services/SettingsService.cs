@@ -50,6 +50,24 @@ namespace PadForge.Services
         private DispatcherTimer _autoSaveTimer;
         private readonly List<UserProfileData> _userProfiles = new();
 
+        /// <summary>Latest active SettingsService instance for Debug/Release settings sync.</summary>
+        public static SettingsService ActiveInstance { get; private set; }
+
+        /// <summary>Immediately pushes ViewModel state and flushes PadForge.xml to disk.</summary>
+        public bool FlushSaveNow()
+        {
+            try
+            {
+                UpdatePadSettingsFromViewModels();
+                PushUiExtraSourcesIntoSlotMappingSets();
+                return Save();
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         /// <summary>App-layer hook for fetching the active profile's
         /// custom touchpad gestures at save time. SettingsService
         /// doesn't own the live list (that's InputService._activeTouchpadGestures);
@@ -153,6 +171,7 @@ namespace PadForge.Services
         public SettingsService(MainViewModel mainVm)
         {
             _mainVm = mainVm ?? throw new ArgumentNullException(nameof(mainVm));
+            ActiveInstance = this;
 
             // Wire the post-MergeMappingSetsFromLegacy hook so device-
             // assignment changes (DeviceService) trigger the motion-rows

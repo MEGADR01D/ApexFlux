@@ -136,6 +136,15 @@ namespace PadForge.Engine.ApexFlux
             }
         }
 
+        public void Reload()
+        {
+            lock (_gate)
+            {
+                _entries = null;
+                EnsureLoadedLocked();
+            }
+        }
+
         private void EnsureLoadedLocked()
         {
             if (_entries != null) return;

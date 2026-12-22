@@ -469,11 +469,15 @@ namespace PadForge.Engine.ApexFlux
                                 ch.ChargeExecutionPeakSeen = true;
                             }
 
+                            bool isCalibratedAutoExec = chargeIsCalibrated
+                                && calibratedCharge.ReleaseType == ApexFluxChargeReleaseType.AutoExecute;
                             if (ch.ChargeExecutionPeakSeen)
                             {
-                                float quietThreshold = MathF.Max(0.012f, ch.PullStartFloor * 1.25f);
+                                float quietThreshold = isCalibratedAutoExec
+                                    ? MathF.Max(0.018f, ch.PullStartFloor * 1.45f)
+                                    : MathF.Max(0.012f, ch.PullStartFloor * 1.25f);
                                 bool airQuiet = !chargeIsCalibrated || !calibratedCharge.UsesAirBand
-                                    || dsp.ChargeAirFastEnv < MathF.Max(0.014f, ch.PullStartAirFloor * 1.30f);
+                                    || dsp.ChargeAirFastEnv < MathF.Max(isCalibratedAutoExec ? 0.018f : 0.014f, ch.PullStartAirFloor * 1.35f);
                                 if (dsp.FastEnvelope < quietThreshold
                                     && liveImpact < ApexFluxCombatTriggerModel.ChargePostExecQuietImpact
                                     && airQuiet)
@@ -488,15 +492,16 @@ namespace PadForge.Engine.ApexFlux
                         }
 
                         float postExecSilenceTarget = (chargeIsCalibrated && calibratedCharge.ReleaseType == ApexFluxChargeReleaseType.AutoExecute)
-                            ? 100f
+                            ? 120f
                             : ApexFluxCombatTriggerModel.ChargePostExecSilenceMs;
                         bool doneAfterExec = !isCalibratedHoldToRelease
                             && ch.ChargeExecutionPeakSeen
                             && ch.ChargeSilenceMs >= postExecSilenceTarget;
                         bool doneCalibratedAutoExecDur = chargeIsCalibrated
                             && calibratedCharge.ReleaseType == ApexFluxChargeReleaseType.AutoExecute
+                            && ch.ChargeExecutionPeakSeen
                             && calibratedCharge.TypicalDurationMs >= 500f
-                            && ch.ChargeElapsedMs >= MathF.Max(450f, calibratedCharge.TypicalDurationMs - 250f);
+                            && ch.ChargeElapsedMs >= MathF.Max(1500f, calibratedCharge.TypicalDurationMs + 600f);
                         bool doneMaxCap = ch.ChargeElapsedMs >= ApexFluxCombatTriggerModel.ChargeMaxDurationMs;
 
                         if (doneAfterExec || doneCalibratedAutoExecDur || doneMaxCap)

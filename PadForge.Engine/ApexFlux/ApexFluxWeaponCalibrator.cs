@@ -360,6 +360,9 @@ namespace PadForge.Engine.ApexFlux
                 }
 
                 // Charged moves: LightCharged / HeavyCharged (keep accumulating until user presses Save & Next!)
+                float chargeAirFloor = _workingProfile.HasAmbientBaseline
+                    ? MathF.Max(_workingProfile.AmbientAirFloor, frame.ChargeAirSlowFloor * 0.6f)
+                    : MathF.Max(frame.ChargeAirSlowFloor, 0.002f);
                 if (_triggerPulled)
                 {
                     _chargeLastPreReleaseEnv = frame.FastEnvelope;
@@ -378,7 +381,8 @@ namespace PadForge.Engine.ApexFlux
                         }
                         else if (_chargePeakDuringHold >= 0.035f
                             && holdMs - _chargePeakDuringHoldMs >= 160
-                            && frame.FastEnvelope < _chargePeakDuringHold * 0.50f)
+                            && frame.FastEnvelope < _chargePeakDuringHold * 0.50f
+                            && frame.ChargeAirFastEnv < MathF.Max(0.014f, chargeAirFloor * 2.0f))
                         {
                             _chargeSilenceBeforeReleaseMs += dtMs;
                             if (_chargeSilenceBeforeReleaseMs >= 160)
@@ -391,7 +395,8 @@ namespace PadForge.Engine.ApexFlux
                     if (frame.FastEnvelope > _chargePeakPostRelease)
                         _chargePeakPostRelease = frame.FastEnvelope;
 
-                    if (nowMs - _pullReleaseMs >= 420)
+                    // 900 ms post-release window captures slow heavy-weapon charged slam wind-ups!
+                    if (nowMs - _pullReleaseMs >= 900)
                     {
                         TryFinalizePendingChargeLocked(nowMs, force: true);
                     }
@@ -455,7 +460,7 @@ namespace PadForge.Engine.ApexFlux
             float airRatio = (_curSwingPeakFast + _curSwingPeakAir) > 1e-5f
                 ? _curSwingPeakAir / (_curSwingPeakFast + _curSwingPeakAir)
                 : 0.35f;
-            long startRefMs = (CurrentMoveLocked() == ApexFluxWeaponMoveKind.PlungeAttack && _curSwingAudioStartMs > 0)
+            long startRefMs = _curSwingAudioStartMs > 0
                 ? _curSwingAudioStartMs
                 : _pullStartMs;
             float durMs = Math.Clamp(_curSwingLastLoudMs - startRefMs, 80f, 1500f);

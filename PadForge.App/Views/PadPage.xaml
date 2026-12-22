@@ -8210,6 +8210,44 @@
                                                   MinWidth="260" VerticalAlignment="Center"/>
                                     </controls:SettingRow>
 
+                                    <StackPanel Margin="0,4,0,8">
+                                        <WrapPanel Margin="0,0,0,4"
+                                                   Visibility="{Binding DeviceConfig.IsDebugBuild, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <ui:Button Content="Export Settings → Release"
+                                                       Command="{Binding DeviceConfig.ExportDebugToReleaseCommand}"
+                                                       ToolTip="Saves current Debug PadForge.xml (controllers, lighting, macros, &amp; all ApexFlux settings) and copies it to Release (auto-backs up first)."
+                                                       Padding="10,4" Margin="0,0,8,4"/>
+                                            <ui:Button Content="Import Settings ← Release"
+                                                       Command="{Binding DeviceConfig.ImportReleaseToDebugCommand}"
+                                                       ToolTip="Copies Release PadForge.xml into Debug (auto-backs up first) and reloads settings immediately."
+                                                       Padding="10,4" Margin="0,0,0,4"/>
+                                        </WrapPanel>
+                                        <WrapPanel Margin="0,0,0,4">
+                                            <ui:Button Content="Backup Now"
+                                                       Command="{Binding DeviceConfig.BackupApexFluxSettingsCommand}"
+                                                       ToolTip="Saves a timestamped backup of PadForge.xml + all ApexFlux weapon profiles, loadouts, calibrations &amp; presets to %LOCALAPPDATA%\PadForge\Backups."
+                                                       Padding="10,4" Margin="0,0,8,4"/>
+                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxBackups}"
+                                                      DisplayMemberPath="DisplayName"
+                                                      SelectedItem="{Binding DeviceConfig.SelectedApexFluxBackup, Mode=TwoWay}"
+                                                      MinWidth="210" Margin="0,0,8,4" VerticalAlignment="Center"
+                                                      ToolTip="Select a saved timestamped backup to populate the Restore / Import path."/>
+                                            <TextBox Text="{Binding DeviceConfig.ApexFluxRestorePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     Width="210" Margin="0,0,4,4" VerticalAlignment="Center"
+                                                     ToolTip="Folder path containing PadForge.xml and/or apexflux_*.json files to restore."/>
+                                            <ui:Button Command="{Binding DeviceConfig.BrowseApexFluxRestoreFolderCommand}"
+                                                       Icon="{ui:SymbolIcon FolderOpen20}"
+                                                       ToolTip="Browse for a backup or settings folder"
+                                                       Padding="8,4" Margin="0,0,8,4"/>
+                                            <ui:Button Content="Restore / Import"
+                                                       Command="{Binding DeviceConfig.RestoreApexFluxSettingsCommand}"
+                                                       ToolTip="Restores PadForge.xml and any ApexFlux JSON files from the selected folder (auto-backs up current settings first)."
+                                                       Padding="10,4" Margin="0,0,0,4"/>
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding DeviceConfig.ApexFluxDebugReleaseSyncStatus}"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap"/>
+                                    </StackPanel>
+
                                     <controls:SettingRow Grow="True" MinHeight="44">
                                         <TextBlock Text="Trigger Combat Scheme" Style="{StaticResource DzSubLabel}"
                                                    ToolTip="Tell ApexFlux what L2 and R2 do in this game so light, heavy, charged, aim, and ranged weapons get accurate resistance. Native DualSense effects (like bows) always take priority."/>

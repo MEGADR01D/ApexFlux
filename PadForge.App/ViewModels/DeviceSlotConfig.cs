@@ -1691,6 +1691,357 @@ namespace PadForge.ViewModels
             false;
 #endif
 
+        public sealed record ApexFluxBackupEntry(string FullPath, string DisplayName);
+
+        private static string ApexFluxLocalDataDir => System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "PadForge");
+
+        private static string ApexFluxBackupsRootDir => System.IO.Path.Combine(ApexFluxLocalDataDir, "Backups");
+
+        private System.Collections.ObjectModel.ObservableCollection<ApexFluxBackupEntry> _apexFluxBackups;
+        public System.Collections.ObjectModel.ObservableCollection<ApexFluxBackupEntry> ApexFluxBackups
+        {
+            get
+            {
+                if (_apexFluxBackups == null)
+                {
+                    _apexFluxBackups = new System.Collections.ObjectModel.ObservableCollection<ApexFluxBackupEntry>();
+                    RefreshApexFluxBackups();
+                }
+                return _apexFluxBackups;
+            }
+        }
+
+        private ApexFluxBackupEntry _selectedApexFluxBackup;
+        public ApexFluxBackupEntry SelectedApexFluxBackup
+        {
+            get => _selectedApexFluxBackup;
+            set
+            {
+                if (SetProperty(ref _selectedApexFluxBackup, value) && value != null)
+                {
+                    ApexFluxRestorePath = value.FullPath;
+                }
+            }
+        }
+
+        private string _apexFluxRestorePath = string.Empty;
+        public string ApexFluxRestorePath
+        {
+            get => _apexFluxRestorePath;
+            set => SetProperty(ref _apexFluxRestorePath, value ?? string.Empty);
+        }
+
+        private string _apexFluxDebugReleaseSyncStatus = "Back up & restore PadForge.xml + all ApexFlux weapon profiles, loadouts, calibrations & custom presets.";
+        public string ApexFluxDebugReleaseSyncStatus
+        {
+            get => _apexFluxDebugReleaseSyncStatus;
+            private set => SetProperty(ref _apexFluxDebugReleaseSyncStatus, value);
+        }
+
+        private static string FormatBackupDisplayName(string dirPath)
+        {
+            string name = System.IO.Path.GetFileName(dirPath) ?? dirPath;
+            // Format "2026-12-21_03-35-10_Debug" -> "2026-12-21 03:35:10 (Debug)"
+            var parts = name.Split('_');
+            if (parts.Length >= 2 && parts[0].Length == 10 && parts[1].Length == 8)
+            {
+                string time = parts[1].Replace('-', ':');
+                string tag = parts.Length >= 3 ? $" ({string.Join(" ", parts, 2, parts.Length - 2)})" : string.Empty;
+                return $"{parts[0]} {time}{tag}";
+            }
+            try
+            {
+                var dt = System.IO.Directory.GetLastWriteTime(dirPath);
+                return $"{dt:yyyy-MM-dd HH:mm:ss} — {name}";
+            }
+            catch
+            {
+                return name;
+            }
+        }
+
+        public void RefreshApexFluxBackups()
+        {
+            if (_apexFluxBackups == null)
+                _apexFluxBackups = new System.Collections.ObjectModel.ObservableCollection<ApexFluxBackupEntry>();
+
+            string prevPath = _selectedApexFluxBackup?.FullPath;
+            _apexFluxBackups.Clear();
+
+            try
+            {
+                if (System.IO.Directory.Exists(ApexFluxBackupsRootDir))
+                {
+                    var dirs = System.IO.Directory.GetDirectories(ApexFluxBackupsRootDir)
+                        .OrderByDescending(d => System.IO.Directory.GetLastWriteTimeUtc(d))
+                        .ThenByDescending(d => System.IO.Path.GetFileName(d), StringComparer.OrdinalIgnoreCase);
+
+                    foreach (string dir in dirs)
+                    {
+                        _apexFluxBackups.Add(new ApexFluxBackupEntry(dir, FormatBackupDisplayName(dir)));
+                    }
+                }
+            }
+            catch { }
+
+            if (!string.IsNullOrEmpty(prevPath))
+            {
+                var match = _apexFluxBackups.FirstOrDefault(b => string.Equals(b.FullPath, prevPath, StringComparison.OrdinalIgnoreCase));
+                if (match != null)
+                {
+                    _selectedApexFluxBackup = match;
+                    OnPropertyChanged(nameof(SelectedApexFluxBackup));
+                }
+            }
+        }
+
+        private string CreateBackupSnapshot(string tag, string xmlSourceOverride = null)
+        {
+            var svc = PadForge.Services.SettingsService.ActiveInstance;
+            if (string.IsNullOrWhiteSpace(xmlSourceOverride))
+                svc?.FlushSaveNow();
+
+            string xmlSource = xmlSourceOverride;
+            if (string.IsNullOrWhiteSpace(xmlSource))
+            {
+                xmlSource = svc?.SettingsFilePath;
+                if (string.IsNullOrWhiteSpace(xmlSource) || !System.IO.File.Exists(xmlSource))
+                    xmlSource = System.IO.Path.Combine(AppContext.BaseDirectory, PadForge.Services.SettingsService.PrimaryFileName);
+            }
+
+            string safeTag = string.IsNullOrWhiteSpace(tag) ? (IsDebugBuild ? "Debug" : "Release") : tag;
+            string folderName = $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{safeTag}";
+            string destDir = System.IO.Path.Combine(ApexFluxBackupsRootDir, folderName);
+            int suffix = 2;
+            while (System.IO.Directory.Exists(destDir))
+                destDir = System.IO.Path.Combine(ApexFluxBackupsRootDir, $"{folderName}_{suffix++}");
+
+            System.IO.Directory.CreateDirectory(destDir);
+
+            if (!string.IsNullOrWhiteSpace(xmlSource) && System.IO.File.Exists(xmlSource))
+            {
+                System.IO.File.Copy(xmlSource, System.IO.Path.Combine(destDir, PadForge.Services.SettingsService.PrimaryFileName), overwrite: true);
+            }
+
+            if (System.IO.Directory.Exists(ApexFluxLocalDataDir))
+            {
+                foreach (string jsonFile in System.IO.Directory.GetFiles(ApexFluxLocalDataDir, "apexflux_*.json"))
+                {
+                    string fileName = System.IO.Path.GetFileName(jsonFile);
+                    System.IO.File.Copy(jsonFile, System.IO.Path.Combine(destDir, fileName), overwrite: true);
+                }
+            }
+
+            RefreshApexFluxBackups();
+            return destDir;
+        }
+
+        public RelayCommand BackupApexFluxSettingsCommand => _backupApexFluxSettingsCmd ??= new RelayCommand(() =>
+        {
+            try
+            {
+                string dir = CreateBackupSnapshot(IsDebugBuild ? "Debug" : "Release");
+                var entry = ApexFluxBackups.FirstOrDefault(b => string.Equals(b.FullPath, dir, StringComparison.OrdinalIgnoreCase));
+                if (entry != null) SelectedApexFluxBackup = entry;
+                else ApexFluxRestorePath = dir;
+                ApexFluxDebugReleaseSyncStatus = $"Backup saved ({DateTime.Now:HH:mm:ss}) → {System.IO.Path.GetFileName(dir)}";
+            }
+            catch (Exception ex)
+            {
+                ApexFluxDebugReleaseSyncStatus = $"Backup failed: {ex.Message}";
+            }
+        });
+        private RelayCommand _backupApexFluxSettingsCmd;
+
+        public RelayCommand BrowseApexFluxRestoreFolderCommand => _browseApexFluxRestoreFolderCmd ??= new RelayCommand(() =>
+        {
+            var dlg = new Microsoft.Win32.OpenFolderDialog
+            {
+                Title = "Select Settings Backup Folder to Restore / Import",
+                InitialDirectory = System.IO.Directory.Exists(ApexFluxBackupsRootDir)
+                    ? ApexFluxBackupsRootDir
+                    : ApexFluxLocalDataDir,
+            };
+            if (dlg.ShowDialog() == true && !string.IsNullOrWhiteSpace(dlg.FolderName))
+            {
+                ApexFluxRestorePath = dlg.FolderName;
+            }
+        });
+        private RelayCommand _browseApexFluxRestoreFolderCmd;
+
+        public RelayCommand RestoreApexFluxSettingsCommand => _restoreApexFluxSettingsCmd ??= new RelayCommand(() =>
+        {
+            string rawPath = (ApexFluxRestorePath ?? string.Empty).Trim().Trim('"');
+            if (string.IsNullOrWhiteSpace(rawPath))
+            {
+                ApexFluxDebugReleaseSyncStatus = "Select a backup from the dropdown or browse for a folder first.";
+                return;
+            }
+
+            string sourceDir = rawPath;
+            string explicitXmlFile = null;
+            if (System.IO.File.Exists(rawPath))
+            {
+                explicitXmlFile = rawPath;
+                sourceDir = System.IO.Path.GetDirectoryName(rawPath) ?? string.Empty;
+            }
+            else if (!System.IO.Directory.Exists(sourceDir))
+            {
+                ApexFluxDebugReleaseSyncStatus = "Selected backup path does not exist.";
+                return;
+            }
+
+            string xmlInSource = explicitXmlFile
+                ?? System.IO.Path.Combine(sourceDir, PadForge.Services.SettingsService.PrimaryFileName);
+            bool hasXml = System.IO.File.Exists(xmlInSource);
+            string[] jsonFiles = System.IO.Directory.Exists(sourceDir)
+                ? System.IO.Directory.GetFiles(sourceDir, "apexflux_*.json")
+                : Array.Empty<string>();
+
+            if (!hasXml && jsonFiles.Length == 0)
+            {
+                ApexFluxDebugReleaseSyncStatus = "No PadForge.xml or apexflux_*.json files found in that folder.";
+                return;
+            }
+
+            try
+            {
+                // Auto-backup current state before overwriting.
+                CreateBackupSnapshot("PreRestore");
+
+                var svc = PadForge.Services.SettingsService.ActiveInstance;
+                int restoredJson = 0;
+
+                if (jsonFiles.Length > 0)
+                {
+                    System.IO.Directory.CreateDirectory(ApexFluxLocalDataDir);
+                    foreach (string jf in jsonFiles)
+                    {
+                        string dest = System.IO.Path.Combine(ApexFluxLocalDataDir, System.IO.Path.GetFileName(jf));
+                        string tmp = dest + ".tmp";
+                        System.IO.File.Copy(jf, tmp, overwrite: true);
+                        System.IO.File.Move(tmp, dest, overwrite: true);
+                        restoredJson++;
+                    }
+
+                    PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.Reload();
+                    PadForge.Engine.ApexFlux.ApexFluxCalibrationStore.Default.Reload();
+                    PadForge.Engine.ApexFlux.ApexFluxCustomPresetStore.Default.Reload();
+                }
+
+                if (hasXml)
+                {
+                    string targetXml = svc?.SettingsFilePath;
+                    if (string.IsNullOrWhiteSpace(targetXml))
+                        targetXml = System.IO.Path.Combine(AppContext.BaseDirectory, PadForge.Services.SettingsService.PrimaryFileName);
+                    string tmp = targetXml + ".tmp";
+                    System.IO.File.Copy(xmlInSource, tmp, overwrite: true);
+                    System.IO.File.Move(tmp, targetXml, overwrite: true);
+                    svc?.LoadFromFile(targetXml);
+                }
+
+                RefreshApexFluxPresetChoices();
+                RefreshWeaponProfileUi();
+                ApexFluxDebugReleaseSyncStatus = $"Restored {(hasXml ? "PadForge.xml" : "")}{(hasXml && restoredJson > 0 ? " + " : "")}{(restoredJson > 0 ? $"{restoredJson} ApexFlux file(s)" : "")} ({DateTime.Now:HH:mm:ss}).";
+            }
+            catch (Exception ex)
+            {
+                ApexFluxDebugReleaseSyncStatus = $"Restore failed: {ex.Message}";
+            }
+        });
+        private RelayCommand _restoreApexFluxSettingsCmd;
+
+        private static string ResolveSiblingReleaseXmlPath()
+        {
+            string baseDir = AppContext.BaseDirectory ?? string.Empty;
+            string sibling = baseDir.Replace(@"\bin\Debug\", @"\bin\Release\", StringComparison.OrdinalIgnoreCase);
+            if (!string.Equals(sibling, baseDir, StringComparison.OrdinalIgnoreCase) && System.IO.Directory.Exists(sibling))
+                return System.IO.Path.Combine(sibling, PadForge.Services.SettingsService.PrimaryFileName);
+            return null;
+        }
+
+        public RelayCommand ExportDebugToReleaseCommand => _exportDebugToReleaseCmd ??= new RelayCommand(() =>
+        {
+            var svc = PadForge.Services.SettingsService.ActiveInstance;
+            svc?.FlushSaveNow();
+
+            string debugXml = svc?.SettingsFilePath;
+            if (string.IsNullOrWhiteSpace(debugXml) || !System.IO.File.Exists(debugXml))
+                debugXml = System.IO.Path.Combine(AppContext.BaseDirectory, PadForge.Services.SettingsService.PrimaryFileName);
+            if (!System.IO.File.Exists(debugXml))
+            {
+                ApexFluxDebugReleaseSyncStatus = "Debug PadForge.xml not found yet.";
+                return;
+            }
+
+            string releaseXml = ResolveSiblingReleaseXmlPath();
+            if (string.IsNullOrWhiteSpace(releaseXml))
+            {
+                var dlg = new Microsoft.Win32.SaveFileDialog
+                {
+                    Title = "Select Release PadForge.xml Destination",
+                    FileName = PadForge.Services.SettingsService.PrimaryFileName,
+                    Filter = "PadForge Settings (PadForge.xml)|PadForge.xml|XML files (*.xml)|*.xml",
+                };
+                if (dlg.ShowDialog() != true || string.IsNullOrWhiteSpace(dlg.FileName)) return;
+                releaseXml = dlg.FileName;
+            }
+
+            try
+            {
+                if (System.IO.File.Exists(releaseXml))
+                    CreateBackupSnapshot("PreExportRelease", releaseXml);
+                string tmp = releaseXml + ".tmp";
+                System.IO.File.Copy(debugXml, tmp, overwrite: true);
+                System.IO.File.Move(tmp, releaseXml, overwrite: true);
+                ApexFluxDebugReleaseSyncStatus = $"Exported PadForge.xml → Release ({DateTime.Now:HH:mm:ss}).";
+            }
+            catch (Exception ex)
+            {
+                ApexFluxDebugReleaseSyncStatus = $"Export failed: {ex.Message}";
+            }
+        });
+        private RelayCommand _exportDebugToReleaseCmd;
+
+        public RelayCommand ImportReleaseToDebugCommand => _importReleaseToDebugCmd ??= new RelayCommand(() =>
+        {
+            string releaseXml = ResolveSiblingReleaseXmlPath();
+            if (string.IsNullOrWhiteSpace(releaseXml) || !System.IO.File.Exists(releaseXml))
+            {
+                var dlg = new Microsoft.Win32.OpenFileDialog
+                {
+                    Title = "Select Release PadForge.xml to Import",
+                    Filter = "PadForge Settings (PadForge.xml)|PadForge.xml|XML files (*.xml)|*.xml",
+                    CheckFileExists = true,
+                };
+                if (dlg.ShowDialog() != true || string.IsNullOrWhiteSpace(dlg.FileName)) return;
+                releaseXml = dlg.FileName;
+            }
+
+            var svc = PadForge.Services.SettingsService.ActiveInstance;
+            string debugXml = svc?.SettingsFilePath;
+            if (string.IsNullOrWhiteSpace(debugXml))
+                debugXml = System.IO.Path.Combine(AppContext.BaseDirectory, PadForge.Services.SettingsService.PrimaryFileName);
+
+            try
+            {
+                if (System.IO.File.Exists(debugXml))
+                    CreateBackupSnapshot("PreImportDebug", debugXml);
+                string tmp = debugXml + ".tmp";
+                System.IO.File.Copy(releaseXml, tmp, overwrite: true);
+                System.IO.File.Move(tmp, debugXml, overwrite: true);
+                svc?.LoadFromFile(debugXml);
+                ApexFluxDebugReleaseSyncStatus = $"Imported PadForge.xml ← Release ({DateTime.Now:HH:mm:ss}).";
+            }
+            catch (Exception ex)
+            {
+                ApexFluxDebugReleaseSyncStatus = $"Import failed: {ex.Message}";
+            }
+        });
+        private RelayCommand _importReleaseToDebugCmd;
+
         public sealed record ApexFluxEnumChoice<T>(T Value, string DisplayName);
 
         private static readonly System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode>> s_triggerEngineModes =
