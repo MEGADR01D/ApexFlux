@@ -402,11 +402,11 @@ namespace PadForge.Engine.ApexFlux
                     if (pullNorm > ch.ChargePeakPullNorm)
                         ch.ChargePeakPullNorm = pullNorm;
 
-                    // Partial lift-off release detector: if the user pulled deep (>= 70%) and then lifted
-                    // their finger back by >= 30% (e.g. 95% -> < 65% so the game executes a regular HA or
-                    // releases a Hold-Rel CA while finger still rests above 45%), stop Rattle immediately!
+                    // Partial lift-off release detector: require lifting back by >= 80% from peak pull
+                    // so strong Rattle servo pushback (which can push a finger back 25-35%) never
+                    // prematurely kills a Hold-Release charge while held above the 45% deep-hold threshold.
                     bool partialRelease = ch.ChargePeakPullNorm >= 0.70f
-                        && pullNorm < ch.ChargePeakPullNorm - 0.30f;
+                        && pullNorm < ch.ChargePeakPullNorm - 0.80f;
                     if (partialRelease)
                     {
                         if (ch.ChargeConfirmed || ch.DeepHoldMs >= 140f)
