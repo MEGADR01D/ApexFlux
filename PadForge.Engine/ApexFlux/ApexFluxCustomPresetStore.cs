@@ -22,7 +22,8 @@ namespace PadForge.Engine.ApexFlux
         bool YieldToSpaceStation,
         bool HybridEnabled = true,
         bool Lighting12ZoneEnabled = true,
-        bool LightingControlEnabled = true);
+        bool LightingControlEnabled = true,
+        ApexFluxChargeRampSpeed ChargeRampSpeed = ApexFluxChargeRampSpeed.Medium);
 
     /// <summary>
     /// Persists user-created custom presets (and the built-in editable "user:custom" slot)
@@ -114,7 +115,8 @@ namespace PadForge.Engine.ApexFlux
             bool yieldToSpaceStation,
             bool hybridEnabled = true,
             bool lighting12ZoneEnabled = true,
-            bool lightingControlEnabled = true)
+            bool lightingControlEnabled = true,
+            ApexFluxChargeRampSpeed chargeRampSpeed = ApexFluxChargeRampSpeed.Medium)
         {
             string cleanName = string.IsNullOrWhiteSpace(displayName)
                 ? $"Custom Profile ({DateTime.Now:yyyy-MM-dd HH:mm:ss})"
@@ -136,7 +138,8 @@ namespace PadForge.Engine.ApexFlux
                 YieldToSpaceStation: yieldToSpaceStation,
                 HybridEnabled: hybridEnabled,
                 Lighting12ZoneEnabled: lighting12ZoneEnabled,
-                LightingControlEnabled: lightingControlEnabled);
+                LightingControlEnabled: lightingControlEnabled,
+                ChargeRampSpeed: chargeRampSpeed);
 
             lock (_gate)
             {
@@ -161,7 +164,8 @@ namespace PadForge.Engine.ApexFlux
             bool yieldToSpaceStation,
             bool hybridEnabled = true,
             bool lighting12ZoneEnabled = true,
-            bool lightingControlEnabled = true)
+            bool lightingControlEnabled = true,
+            ApexFluxChargeRampSpeed chargeRampSpeed = ApexFluxChargeRampSpeed.Medium)
         {
             if (!IsCustomPresetId(id)) return null;
 
@@ -190,7 +194,8 @@ namespace PadForge.Engine.ApexFlux
                     YieldToSpaceStation: yieldToSpaceStation,
                     HybridEnabled: hybridEnabled,
                     Lighting12ZoneEnabled: lighting12ZoneEnabled,
-                    LightingControlEnabled: lightingControlEnabled);
+                    LightingControlEnabled: lightingControlEnabled,
+                    ChargeRampSpeed: chargeRampSpeed);
 
                 if (idx >= 0)
                     _presets[idx] = updated;

@@ -408,6 +408,7 @@ namespace PadForge.Common.Input.ApexFlux
                         : null;
                     s_overlay.UpdateStatus(headline, subline, opacity, vecIcon, customImg, isRecordingAccent: false);
                     s_overlay.Show();
+                    s_overlay.EnsureTopmostNoActivate();
                 }
             });
         }
@@ -714,7 +715,9 @@ namespace PadForge.Common.Input.ApexFlux
                             cfg.ApexFluxMaxTriggerForcePercent,
                             cfg.ApexFluxAudioAssistInDualSense,
                             lightSubShareAnchor: result.LightSubShareAnchor,
-                            heavySubShareAnchor: result.HeavySubShareAnchor);
+                            heavySubShareAnchor: result.HeavySubShareAnchor,
+                            triggerScheme: cfg.ApexFluxTriggerScheme,
+                            chargeRampSpeed: cfg.ApexFluxChargeRampSpeed);
                         cfg.RefreshCalibratedHistory();
                     }
                     if (app != null && !app.Dispatcher.CheckAccess())
@@ -847,7 +850,7 @@ namespace PadForge.Common.Input.ApexFlux
             {
                 bool gameFocused = ApexFluxRuntime.IsAnyGameForegroundActive;
                 static bool CanFireKey(in ApexFluxHotkey hk, bool inGame)
-                    => inGame || hk.Ctrl || hk.Shift || hk.Alt;
+                    => inGame || hk.Ctrl || hk.Shift || hk.Alt || (hk.VirtualKey >= 0x7C && hk.VirtualKey <= 0x87);
 
                 if (s_loadoutCycleHotkey.HasValue)
                 {

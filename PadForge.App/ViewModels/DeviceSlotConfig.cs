@@ -1470,6 +1470,14 @@ namespace PadForge.ViewModels
                 ApexFluxAudioAssistInDualSense = entry.AudioAssist;
                 ApexFluxCalibratedLightSubShare = entry.LightSubShareAnchor;
                 ApexFluxCalibratedHeavySubShare = entry.HeavySubShareAnchor;
+                if (entry.TriggerScheme.HasValue)
+                    ApexFluxTriggerScheme = entry.TriggerScheme.Value;
+                else
+                {
+                    var basePreset = PadForge.Engine.ApexFlux.ApexFluxPresets.FindById(entry.PresetId);
+                    if (basePreset != null) ApexFluxTriggerScheme = basePreset.RecommendedTriggerScheme;
+                }
+                ApexFluxChargeRampSpeed = entry.ChargeRampSpeed;
             }
             var app = System.Windows.Application.Current;
             if (app != null && !app.Dispatcher.CheckAccess())
@@ -2207,6 +2215,7 @@ namespace PadForge.ViewModels
                 ApexFluxCustomLeftTriggerRole = custom.CustomLeftRole;
                 ApexFluxCustomRightTriggerRole = custom.CustomRightRole;
                 ApexFluxYieldToSpaceStation = custom.YieldToSpaceStation;
+                ApexFluxChargeRampSpeed = custom.ChargeRampSpeed;
                 ApexFluxCalibratedLightSubShare = null;
                 ApexFluxCalibratedHeavySubShare = null;
             }
@@ -2253,7 +2262,8 @@ namespace PadForge.ViewModels
                     ApexFluxYieldToSpaceStation,
                     ApexFluxHybridEnabled,
                     Apex5Custom12ZoneEnabled,
-                    PeripheralLightingEnabled);
+                    PeripheralLightingEnabled,
+                    ApexFluxChargeRampSpeed);
                 if (saved != null)
                 {
                     // Existing custom preset list didn't change — avoid rebuilding ItemsSource so ComboBox stays rock-solid.
@@ -2288,7 +2298,8 @@ namespace PadForge.ViewModels
                     ApexFluxYieldToSpaceStation,
                     ApexFluxHybridEnabled,
                     Apex5Custom12ZoneEnabled,
-                    PeripheralLightingEnabled);
+                    PeripheralLightingEnabled,
+                    ApexFluxChargeRampSpeed);
                 NewApexFluxPresetName = string.Empty;
                 NewApexFluxPresetExeHint = string.Empty;
                 NewApexFluxPresetPanelOpen = false;

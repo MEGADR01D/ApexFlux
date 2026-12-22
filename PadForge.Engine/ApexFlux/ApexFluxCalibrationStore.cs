@@ -17,7 +17,9 @@ namespace PadForge.Engine.ApexFlux
         int MaxTriggerForcePercent,
         bool AudioAssist,
         float? LightSubShareAnchor = null,
-        float? HeavySubShareAnchor = null)
+        float? HeavySubShareAnchor = null,
+        ApexFluxTriggerScheme? TriggerScheme = null,
+        ApexFluxChargeRampSpeed ChargeRampSpeed = ApexFluxChargeRampSpeed.Medium)
     {
         public string SummaryLine =>
             $"{TimestampDisplay}  —  {PassCount} pass{(PassCount == 1 ? "" : "es")} (Sens {Sensitivity:F1}, Grip {GripGainPercent}%)";
@@ -82,7 +84,9 @@ namespace PadForge.Engine.ApexFlux
             bool audioAssist,
             DateTime? nowLocal = null,
             float? lightSubShareAnchor = null,
-            float? heavySubShareAnchor = null)
+            float? heavySubShareAnchor = null,
+            ApexFluxTriggerScheme? triggerScheme = null,
+            ApexFluxChargeRampSpeed chargeRampSpeed = ApexFluxChargeRampSpeed.Medium)
         {
             string key = string.IsNullOrWhiteSpace(presetId) ? "genre:balanced" : presetId;
             var ts = nowLocal ?? DateTime.Now;
@@ -97,7 +101,9 @@ namespace PadForge.Engine.ApexFlux
                 MaxTriggerForcePercent: Math.Clamp(maxTriggerForcePercent, 10, 100),
                 AudioAssist: audioAssist,
                 LightSubShareAnchor: lightSubShareAnchor,
-                HeavySubShareAnchor: heavySubShareAnchor);
+                HeavySubShareAnchor: heavySubShareAnchor,
+                TriggerScheme: triggerScheme,
+                ChargeRampSpeed: chargeRampSpeed);
 
             lock (_gate)
             {

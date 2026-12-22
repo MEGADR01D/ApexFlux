@@ -26,6 +26,7 @@ namespace PadForge.Common.Input.ApexFlux
             public volatile int LeftTriggerPos;
             public volatile int RightTriggerPos;
             public volatile bool AudioFallbackActive;
+            public volatile bool GameForegroundActive;
             public volatile bool ForceSilence;
             public int LastStickX = 32768, LastStickY = 32768, LastStickRx = 32768, LastStickRy = 32768;
             public string CachedWeaponPresetId;
@@ -293,6 +294,7 @@ namespace PadForge.Common.Input.ApexFlux
 
             rt.ForceSilence = decision.ShouldHoldSilent;
             rt.AudioFallbackActive = wantAudio;
+            rt.GameForegroundActive = foregroundPid != 0 && !decision.ShouldHoldSilent;
             rt.Pipeline.SetTargetProcess(wantAudio || wantDryRun ? foregroundPid : 0u);
 
             if (decision.RequiresCleanTeardown || !wantAudio)
@@ -339,7 +341,7 @@ namespace PadForge.Common.Input.ApexFlux
             {
                 foreach (var rt in s_devices.Values)
                 {
-                    if (rt.AudioFallbackActive && !rt.ForceSilence)
+                    if (rt.GameForegroundActive)
                         return true;
                 }
                 return false;
@@ -443,6 +445,7 @@ namespace PadForge.Common.Input.ApexFlux
             if (!s_devices.TryGetValue(device, out var rt)) return;
             rt.ForceSilence = false;
             rt.AudioFallbackActive = false;
+            rt.GameForegroundActive = false;
             rt.Pipeline.SetTargetProcess(0u);
         }
 
