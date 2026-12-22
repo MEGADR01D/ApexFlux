@@ -455,7 +455,8 @@ namespace PadForge.Common.Input.ApexFlux
             ApexFluxWeaponProfileStore.Default.Save(profile);
 
             string name = profile.GetLoadoutDisplayName(target);
-            ApexFluxRuntime.TriggerLoadoutPulse(favSlotOrZeroToCycle, Environment.TickCount64);
+            if (s_activeConfig.ApexFluxLoadoutRumbleEnabled)
+                ApexFluxRuntime.TriggerLoadoutPulse(favSlotOrZeroToCycle, Environment.TickCount64);
 
             if (s_activeConfig.ApexFluxOverlayLoadoutSwitchEnabled)
             {

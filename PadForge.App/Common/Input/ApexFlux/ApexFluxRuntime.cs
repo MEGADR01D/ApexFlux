@@ -92,8 +92,8 @@ namespace PadForge.Common.Input.ApexFlux
                 case 3: // Step: 220 ms
                     if (elapsed < 220) { low = 120; high = 140; return true; }
                     break;
-                case 4: // Loadout Cycle: 1 long heavy left-motor thrum (420 ms, clearly distinct from ★1)
-                    if (elapsed < 420) { low = 220; high = 0; return true; }
+                case 4: // Loadout Cycle: 1 long gentle left-motor thrum (420 ms, clearly distinct from ★1)
+                    if (elapsed < 420) { low = 132; high = 0; return true; }
                     break;
                 case 5: // Favorite ★1: 1 crisp right-motor tap (160 ms)
                     if (elapsed < 160) { low = 0; high = 210; return true; }

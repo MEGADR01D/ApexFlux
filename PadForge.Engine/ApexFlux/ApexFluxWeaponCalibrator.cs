@@ -219,8 +219,13 @@ namespace PadForge.Engine.ApexFlux
                 _lastLeftTrigger = leftTrigger;
                 _lastRightTrigger = rightTrigger;
 
-                bool pulledNow = leftTrigger >= 38 || rightTrigger >= 38; // ~15%
-                bool deepNow = leftTrigger >= 115 || rightTrigger >= 115; // ~45%
+                // Schmitt-trigger hysteresis prevents micro-jitter around the threshold from double-counting pulls.
+                bool pulledNow = _triggerPulled
+                    ? (leftTrigger >= 20 || rightTrigger >= 20)
+                    : (leftTrigger >= 45 || rightTrigger >= 45);
+                bool deepNow = _triggerPulled
+                    ? (leftTrigger >= 90 || rightTrigger >= 90)
+                    : (leftTrigger >= 115 || rightTrigger >= 115);
 
                 var move = CurrentMoveLocked();
                 if (move == ApexFluxWeaponMoveKind.LightCharged || move == ApexFluxWeaponMoveKind.HeavyCharged)
@@ -467,8 +472,8 @@ namespace PadForge.Engine.ApexFlux
 
             _swingSamples.Add((subShare, airRatio, _curSwingPeakFast, _curSwingPeakAir, durMs));
             _lastCompletedSwingMs = nowMs;
-            if (CurrentMoveLocked() == ApexFluxWeaponMoveKind.PlungeAttack)
-                _pullReleaseMs = 0;
+            // Guarantee at most 1 captured swing per trigger pull (prevents tail/reverb re-triggering!).
+            _pullReleaseMs = 0;
             _curSwingPeakFast = 0f;
             _curSwingPeakAir = 0f;
             _curSwingSubSum = 0f;

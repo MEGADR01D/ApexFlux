@@ -1331,6 +1331,13 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _apexFluxOverlayLoadoutSwitchEnabled, value);
         }
 
+        private bool _apexFluxLoadoutRumbleEnabled = true;
+        public bool ApexFluxLoadoutRumbleEnabled
+        {
+            get => _apexFluxLoadoutRumbleEnabled;
+            set => SetProperty(ref _apexFluxLoadoutRumbleEnabled, value);
+        }
+
         private bool _apexFluxOverlayWeaponSwapEnabled = true;
         public bool ApexFluxOverlayWeaponSwapEnabled
         {
@@ -4812,6 +4819,7 @@ namespace PadForge.ViewModels
         [XmlAttribute] public bool ApexFluxOverlayProfileCalEnabled { get; set; } = true;
         [XmlAttribute] public bool ApexFluxOverlayWeaponCalEnabled { get; set; } = true;
         [XmlAttribute] public bool ApexFluxOverlayLoadoutSwitchEnabled { get; set; } = true;
+        [XmlAttribute] public bool ApexFluxLoadoutRumbleEnabled { get; set; } = true;
         [XmlAttribute] public bool ApexFluxOverlayWeaponSwapEnabled { get; set; } = true;
         [XmlAttribute] public bool ApexFluxAudioAssistInDualSense { get; set; } = false;
         [XmlAttribute] public bool ApexFluxAutoMatchCuratedGames { get; set; } = true;

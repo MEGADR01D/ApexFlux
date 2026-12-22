@@ -3869,6 +3869,7 @@ namespace PadForge.Services
                     cfg.ApexFluxOverlayProfileCalEnabled = cfgData.ApexFluxOverlayProfileCalEnabled;
                     cfg.ApexFluxOverlayWeaponCalEnabled = cfgData.ApexFluxOverlayWeaponCalEnabled;
                     cfg.ApexFluxOverlayLoadoutSwitchEnabled = cfgData.ApexFluxOverlayLoadoutSwitchEnabled;
+                    cfg.ApexFluxLoadoutRumbleEnabled = cfgData.ApexFluxLoadoutRumbleEnabled;
                     cfg.ApexFluxOverlayWeaponSwapEnabled = cfgData.ApexFluxOverlayWeaponSwapEnabled;
                     cfg.ApexFluxCustomLibraryFolders = cfgData.ApexFluxCustomLibraryFolders ?? string.Empty;
                     cfg.ApexFluxTriggerEngineMode = cfgData.ApexFluxTriggerEngineMode;
@@ -5931,6 +5932,7 @@ namespace PadForge.Services
                 ApexFluxOverlayProfileCalEnabled = cfg.ApexFluxOverlayProfileCalEnabled,
                 ApexFluxOverlayWeaponCalEnabled = cfg.ApexFluxOverlayWeaponCalEnabled,
                 ApexFluxOverlayLoadoutSwitchEnabled = cfg.ApexFluxOverlayLoadoutSwitchEnabled,
+                ApexFluxLoadoutRumbleEnabled = cfg.ApexFluxLoadoutRumbleEnabled,
                 ApexFluxOverlayWeaponSwapEnabled = cfg.ApexFluxOverlayWeaponSwapEnabled,
                 ApexFluxCustomLibraryFolders = cfg.ApexFluxCustomLibraryFolders,
                 ApexFluxTriggerEngineMode = cfg.ApexFluxTriggerEngineMode,

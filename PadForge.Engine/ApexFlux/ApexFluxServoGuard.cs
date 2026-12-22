@@ -290,7 +290,7 @@ namespace PadForge.Engine.ApexFlux
                 if (leftTriggerPos / 255f >= dz) _left.LastActivePullMs = nowMs;
                 if (rightTriggerPos / 255f >= dz) _right.LastActivePullMs = nowMs;
                 bool anyChargingOrDeepHeld = _left.ChargeConfirmed || _right.ChargeConfirmed
-                    || _left.DeepHoldMs >= 180f || _right.DeepHoldMs >= 180f;
+                    || _left.DeepHoldMs >= 140f || _right.DeepHoldMs >= 140f;
                 bool recentAttackPull = !anyChargingOrDeepHeld
                     && ((_left.LastActivePullMs > 0 && nowMs - _left.LastActivePullMs <= 350)
                         || (_right.LastActivePullMs > 0 && nowMs - _right.LastActivePullMs <= 350));

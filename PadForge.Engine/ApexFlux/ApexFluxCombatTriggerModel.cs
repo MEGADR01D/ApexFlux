@@ -108,8 +108,6 @@ namespace PadForge.Engine.ApexFlux
         {
             _weaponProfile = profile;
             _hasConfiguredSwapRules = profile?.SwapRules != null && profile.SwapRules.Exists(r => !string.IsNullOrWhiteSpace(r.Combo));
-            if (_hasConfiguredSwapRules && _swapVerifyMaxSwings == 0)
-                _lockedUntilNextSwap = true;
         }
 
         /// <summary>
@@ -264,9 +262,9 @@ namespace PadForge.Engine.ApexFlux
         /// </summary>
         public void ObserveTransient(in AudioHapticDspFrame dsp, bool attackTriggerActiveRecently)
         {
-            if (!attackTriggerActiveRecently || dsp.GateGain < 0.45f || dsp.FastEnvelope < 0.025f) return;
+            if (!attackTriggerActiveRecently || dsp.GateGain < 0.25f || dsp.FastEnvelope < 0.012f) return;
             float totalBand = dsp.SubBassEnergy + dsp.MidBassEnergy;
-            if (totalBand < 0.008f) return;
+            if (totalBand < 0.004f) return;
 
             float subShare = dsp.SubBassEnergy / totalBand;
 
@@ -358,19 +356,23 @@ namespace PadForge.Engine.ApexFlux
                             }
                         }
                     }
-                    else if (isNewSwing && !_lockedUntilNextSwap)
+                    else if (isNewSwing && !_preTemporaryClass.HasValue)
                     {
                         _lastSwingObserveMs = dsp.TimestampMs;
                         if (best == _matchedClass)
                         {
                             _pendingSwitchVotes = 0;
                         }
-                        else
+                        else if (!_lockedUntilNextSwap || (currentSim > 0f && bestSim >= currentSim * 1.45f))
                         {
                             if (best == _pendingClass) _pendingSwitchVotes++;
                             else { _pendingClass = best; _pendingSwitchVotes = 1; }
 
-                            int requiredVotes = (currentSim > 0f && bestSim >= currentSim * 2.2f) ? 2 : 3;
+                            // Strong hysteresis when locked after a swap (4 consecutive clear swings to recover
+                            // from a missed swap key), or 2-3 swings when unlocked (initial launch / loadout switch).
+                            int requiredVotes = _lockedUntilNextSwap
+                                ? 4
+                                : ((currentSim > 0f && bestSim >= currentSim * 2.2f) ? 2 : 3);
                             if (_pendingSwitchVotes >= requiredVotes)
                             {
                                 _matchedClass = best;

@@ -8541,6 +8541,10 @@
 
                                                     <Expander Header="Loadout Shortcuts (Cycle + ★1 / ★2 / ★3)" IsExpanded="False" Margin="0,2,0,0">
                                                         <StackPanel Margin="4,4,4,2">
+                                                            <CheckBox Content="Tactile Rumble Feedback (Cycle / ★1 / ★2 / ★3)"
+                                                                      IsChecked="{Binding DeviceConfig.ApexFluxLoadoutRumbleEnabled, Mode=TwoWay}"
+                                                                      ToolTip="Uncheck to disable controller rumble pulses when switching loadouts via shortcuts."
+                                                                      Margin="0,0,0,6"/>
                                                             <controls:SettingRow Grow="True" MinHeight="34">
                                                                 <TextBlock Text="Cycle Loadout" Style="{StaticResource DzSubLabel}"/>
                                                                 <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutCycleHotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
