@@ -56,10 +56,11 @@ namespace PadForge.Engine.ApexFlux
         private long _lastCompletedSwingMs;
 
         // Charged attack accumulators (supports 1 or more charge holds before user presses Save)
-        private readonly List<(long holdDurMs, long peakDuringHoldMs, bool decayedBeforeRelease, float peakDuringHold, float peakPostRelease, bool usesAir, float avgBass, float avgAir)> _chargedSamples = new();
+        private readonly List<(long holdDurMs, long peakDuringHoldMs, bool decayedBeforeRelease, float peakDuringHold, float peakPostRelease, float preReleaseEnv, bool usesAir, float avgBass, float avgAir)> _chargedSamples = new();
         private bool _chargeHoldQualified;
         private float _chargePeakDuringHold;
         private float _chargePeakPostRelease;
+        private float _chargeLastPreReleaseEnv;
         private long _chargePeakDuringHoldMs;
         private float _chargeSustainedBassSum;
         private float _chargeSustainedAirSum;
@@ -337,6 +338,7 @@ namespace PadForge.Engine.ApexFlux
                 // Charged moves: LightCharged / HeavyCharged (keep accumulating until user presses Save & Next!)
                 if (_triggerPulled)
                 {
+                    _chargeLastPreReleaseEnv = frame.FastEnvelope;
                     long holdMs = nowMs - _pullStartMs;
                     if (holdMs >= 250)
                     {
@@ -460,6 +462,7 @@ namespace PadForge.Engine.ApexFlux
                 _chargeDecayedBeforeRelease,
                 _chargePeakDuringHold,
                 _chargePeakPostRelease,
+                _chargeLastPreReleaseEnv,
                 usesAir,
                 avgBass,
                 avgAir));
@@ -567,25 +570,41 @@ namespace PadForge.Engine.ApexFlux
         {
             if (_chargedSamples.Count == 0) return;
 
-            // Tight +-220 ms fixed-duration epsilon + post-release burst check:
-            // AutoExecute only applies if execution happened while held (no post-release attack burst)
-            // AND across 2+ holds the execution peak timestamp stayed fixed within +-220 ms (440 ms span).
+            // Tight +-220 ms fixed-duration epsilon + hold-duration variance + post-release burst check:
+            // - Bows / Crossbows always default to HoldToRelease.
+            // - If the user intentionally held for varying durations (>= 450 ms spread) OR any hold
+            //   had a post-release audio burst (>= 0.015 and >= 1.35x pre-release level), classify as HoldToRelease!
+            // - AutoExecute ONLY applies if peak timing was fixed within +-220 ms AND holds didn't vary
+            //   with post-release bursts AND all holds decayed cleanly while still held.
             int postReleaseBurstCount = _chargedSamples.Count(s =>
-                s.peakPostRelease >= 0.032f && s.peakPostRelease >= s.peakDuringHold * 0.45f);
+                s.peakPostRelease >= 0.015f
+                && (s.peakPostRelease >= s.preReleaseEnv * 1.35f || s.peakPostRelease >= s.peakDuringHold * 0.35f));
             int decayedPreReleaseCount = _chargedSamples.Count(s => s.decayedBeforeRelease);
 
             ApexFluxChargeReleaseType releaseType;
-            if (_chargedSamples.Count >= 2)
+            if (_weaponClass == ApexFluxWeaponClass.BowCrossbow)
+            {
+                releaseType = ApexFluxChargeReleaseType.HoldToRelease;
+            }
+            else if (_chargedSamples.Count >= 2)
             {
                 long minPeakMs = _chargedSamples.Min(s => s.peakDuringHoldMs);
                 long maxPeakMs = _chargedSamples.Max(s => s.peakDuringHoldMs);
                 long peakSpanMs = maxPeakMs - minPeakMs;
 
+                long minHoldMs = _chargedSamples.Min(s => s.holdDurMs);
+                long maxHoldMs = _chargedSamples.Max(s => s.holdDurMs);
+                long holdSpanMs = maxHoldMs - minHoldMs;
+
+                bool varyingHoldDurations = holdSpanMs >= 450;
                 bool fixedTiming = peakSpanMs <= 440; // +-220 ms epsilon
                 bool noPostReleaseBursts = postReleaseBurstCount == 0;
                 bool mostlyDecayedWhileHeld = decayedPreReleaseCount * 2 >= _chargedSamples.Count;
 
-                releaseType = (fixedTiming && noPostReleaseBursts && mostlyDecayedWhileHeld)
+                // If user varied hold durations AND there was any post-release burst, it's definitively HoldToRelease.
+                // Even without a loud post-release burst, varying holds where the user released before silence -> HoldToRelease.
+                bool allHeldPastPeakAndSilent = _chargedSamples.All(s => s.decayedBeforeRelease && s.holdDurMs >= s.peakDuringHoldMs + 350);
+                releaseType = (fixedTiming && noPostReleaseBursts && mostlyDecayedWhileHeld && (!varyingHoldDurations || allHeldPastPeakAndSilent))
                     ? ApexFluxChargeReleaseType.AutoExecute
                     : ApexFluxChargeReleaseType.HoldToRelease;
             }
@@ -593,8 +612,8 @@ namespace PadForge.Engine.ApexFlux
             {
                 var s = _chargedSamples[0];
                 bool clearAutoExec = s.decayedBeforeRelease
-                    && s.peakPostRelease < 0.032f
-                    && s.peakDuringHold > s.peakPostRelease * 1.4f;
+                    && s.peakPostRelease < 0.015f
+                    && s.peakDuringHold > s.peakPostRelease * 1.6f;
                 releaseType = clearAutoExec
                     ? ApexFluxChargeReleaseType.AutoExecute
                     : ApexFluxChargeReleaseType.HoldToRelease;

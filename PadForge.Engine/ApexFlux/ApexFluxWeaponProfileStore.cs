@@ -171,6 +171,8 @@ namespace PadForge.Engine.ApexFlux
         public ApexFluxWeaponClass Category { get; set; } = ApexFluxWeaponClass.Light;
         public bool IsBuiltInBase { get; set; }
         public string BaseTemplateId { get; set; } = string.Empty;
+        public string BuiltInIconKey { get; set; } = string.Empty;
+        public string CustomIconPath { get; set; } = string.Empty;
         public ApexFluxWeaponClassProfile Data { get; set; } = new();
 
         public ApexFluxNamedWeaponProfile Clone() => new()
@@ -180,6 +182,8 @@ namespace PadForge.Engine.ApexFlux
             Category = Category,
             IsBuiltInBase = IsBuiltInBase,
             BaseTemplateId = BaseTemplateId ?? string.Empty,
+            BuiltInIconKey = BuiltInIconKey ?? string.Empty,
+            CustomIconPath = CustomIconPath ?? string.Empty,
             Data = Data?.Clone() ?? new() { WeaponClass = Category },
         };
     }
@@ -188,6 +192,8 @@ namespace PadForge.Engine.ApexFlux
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
         public string CustomName { get; set; } = string.Empty;
+        public List<string> WeaponIds { get; set; } = new();
+        // Legacy slot properties retained for backward-compatible JSON migration
         public string LightWeaponId { get; set; } = string.Empty;
         public string MediumWeaponId { get; set; } = string.Empty;
         public string HeavyWeaponId { get; set; } = string.Empty;
@@ -197,10 +203,30 @@ namespace PadForge.Engine.ApexFlux
         /// <summary>0 = not favorite, 1 = Fav 1, 2 = Fav 2, 3 = Fav 3.</summary>
         public int FavoriteSlot { get; set; }
 
+        public void EnsureWeaponIdsMigrated()
+        {
+            WeaponIds ??= new();
+            if (WeaponIds.Count == 0)
+            {
+                void AddIf(string id)
+                {
+                    if (!string.IsNullOrWhiteSpace(id) && !WeaponIds.Contains(id, StringComparer.OrdinalIgnoreCase))
+                        WeaponIds.Add(id);
+                }
+                AddIf(LightWeaponId);
+                AddIf(MediumWeaponId);
+                AddIf(HeavyWeaponId);
+                AddIf(RangedWeaponId);
+                AddIf(SpecialWeaponId);
+                AddIf(FirearmsWeaponId);
+            }
+        }
+
         public ApexFluxWeaponLoadout Clone() => new()
         {
             Id = Id,
             CustomName = CustomName ?? string.Empty,
+            WeaponIds = WeaponIds != null ? new List<string>(WeaponIds) : new(),
             LightWeaponId = LightWeaponId ?? string.Empty,
             MediumWeaponId = MediumWeaponId ?? string.Empty,
             HeavyWeaponId = HeavyWeaponId ?? string.Empty,
@@ -276,12 +302,13 @@ namespace PadForge.Engine.ApexFlux
             MakeBase("base-hw", "Heavy Weapon (Base)", ApexFluxWeaponClass.Heavy, sub: 0.60f, air: 0.22f, durMs: 550f,
                 lcaMode: ApexFluxChargeMoveMode.Auto, hcaMode: ApexFluxChargeMoveMode.Auto),
 
-            // Ranged bases
+            // Ranged bases (both Bow and Crossbow default to Hold-Release)
             MakeBase("base-bow", "Bow (Base)", ApexFluxWeaponClass.BowCrossbow, sub: 0.30f, air: 0.55f, durMs: 400f,
                 lcaMode: ApexFluxChargeMoveMode.Auto, hcaMode: ApexFluxChargeMoveMode.Calibrated,
                 hcaRelease: ApexFluxChargeReleaseType.HoldToRelease, hcaAir: true, hcaDurMs: 2500f),
             MakeBase("base-crossbow", "Crossbow (Base)", ApexFluxWeaponClass.BowCrossbow, sub: 0.38f, air: 0.30f, durMs: 180f,
-                lcaMode: ApexFluxChargeMoveMode.None, hcaMode: ApexFluxChargeMoveMode.None),
+                lcaMode: ApexFluxChargeMoveMode.Auto, hcaMode: ApexFluxChargeMoveMode.Calibrated,
+                hcaRelease: ApexFluxChargeReleaseType.HoldToRelease, hcaAir: false, hcaDurMs: 1800f),
 
             // Special base
             MakeBase("base-skills", "Magic / Skills (Base)", ApexFluxWeaponClass.MagicSkills, sub: 0.36f, air: 0.58f, durMs: 450f,
@@ -336,6 +363,7 @@ namespace PadForge.Engine.ApexFlux
                 Category = cls,
                 IsBuiltInBase = true,
                 BaseTemplateId = id,
+                BuiltInIconKey = id,
                 Data = new ApexFluxWeaponClassProfile
                 {
                     WeaponClass = cls,
@@ -395,25 +423,37 @@ namespace PadForge.Engine.ApexFlux
             Loadouts ??= new();
 
             bool hadLegacyOnly = NamedWeapons.Count == 0;
-            foreach (var baseDef in CreateBuiltInBaseWeapons())
-            {
-                string legacyId = baseDef.Id switch
-                {
-                    "base-lw" => "default-lw",
-                    "base-mw" => "default-mw",
-                    "base-hw" => "default-hw",
-                    _ => null,
-                };
+            var bases = CreateBuiltInBaseWeapons();
 
+            // Promote any legacy default-lw/mw/hw that the user renamed (e.g. "Snowparting Blade",
+            // "Phalanxbane Blade") to a normal user weapon so the true Base profile stays clean at the top!
+            foreach (var w in NamedWeapons)
+            {
+                bool isLegacyDefault = string.Equals(w.Id, "default-lw", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(w.Id, "default-mw", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(w.Id, "default-hw", StringComparison.OrdinalIgnoreCase);
+                bool matchesBaseName = bases.Any(b => string.Equals(b.Name, w.Name, StringComparison.OrdinalIgnoreCase));
+                if (isLegacyDefault && !matchesBaseName)
+                {
+                    w.IsBuiltInBase = false;
+                    if (string.IsNullOrWhiteSpace(w.BaseTemplateId))
+                        w.BaseTemplateId = FindBuiltInTemplate(null, w.Category).Id;
+                    if (string.IsNullOrWhiteSpace(w.BuiltInIconKey))
+                        w.BuiltInIconKey = w.BaseTemplateId;
+                }
+            }
+
+            foreach (var baseDef in bases)
+            {
                 var existing = NamedWeapons.FirstOrDefault(w =>
-                    string.Equals(w.Id, baseDef.Id, StringComparison.OrdinalIgnoreCase)
-                    || (legacyId != null && string.Equals(w.Id, legacyId, StringComparison.OrdinalIgnoreCase)));
+                    string.Equals(w.Id, baseDef.Id, StringComparison.OrdinalIgnoreCase));
 
                 if (existing != null)
                 {
                     existing.IsBuiltInBase = true;
-                    if (string.IsNullOrWhiteSpace(existing.BaseTemplateId))
-                        existing.BaseTemplateId = baseDef.Id;
+                    existing.Name = baseDef.Name;
+                    existing.BaseTemplateId = baseDef.Id;
+                    existing.BuiltInIconKey = baseDef.Id;
                 }
                 else
                 {
@@ -423,19 +463,32 @@ namespace PadForge.Engine.ApexFlux
                 }
             }
 
+            // Ensure every weapon has a BuiltInIconKey fallback.
+            foreach (var w in NamedWeapons)
+            {
+                if (string.IsNullOrWhiteSpace(w.BuiltInIconKey))
+                    w.BuiltInIconKey = FindBuiltInTemplate(w.BaseTemplateId, w.Category).Id;
+            }
+
             if (Loadouts.Count == 0)
             {
-                var defLw = NamedWeapons.FirstOrDefault(w => w.Category == ApexFluxWeaponClass.Light);
-                var defHw = NamedWeapons.FirstOrDefault(w => w.Category == ApexFluxWeaponClass.Heavy);
+                var defLw = NamedWeapons.FirstOrDefault(w => w.Category == ApexFluxWeaponClass.Light && !w.IsBuiltInBase)
+                    ?? NamedWeapons.FirstOrDefault(w => w.Category == ApexFluxWeaponClass.Light);
+                var defHw = NamedWeapons.FirstOrDefault(w => w.Category == ApexFluxWeaponClass.Heavy && !w.IsBuiltInBase)
+                    ?? NamedWeapons.FirstOrDefault(w => w.Category == ApexFluxWeaponClass.Heavy);
                 var defLoadout = new ApexFluxWeaponLoadout
                 {
                     Id = "default-loadout",
-                    LightWeaponId = defLw?.Id ?? string.Empty,
-                    HeavyWeaponId = defHw?.Id ?? string.Empty,
+                    WeaponIds = new List<string>(),
                 };
+                if (defLw != null) defLoadout.WeaponIds.Add(defLw.Id);
+                if (defHw != null) defLoadout.WeaponIds.Add(defHw.Id);
                 Loadouts.Add(defLoadout);
                 ActiveLoadoutId = defLoadout.Id;
             }
+
+            foreach (var l in Loadouts)
+                l.EnsureWeaponIdsMigrated();
 
             if (string.IsNullOrWhiteSpace(ActiveLoadoutId) || !Loadouts.Any(l => string.Equals(l.Id, ActiveLoadoutId, StringComparison.OrdinalIgnoreCase)))
                 ActiveLoadoutId = Loadouts[0].Id;
@@ -457,53 +510,77 @@ namespace PadForge.Engine.ApexFlux
         public string GetLoadoutDisplayName(ApexFluxWeaponLoadout loadout)
         {
             if (loadout == null) return "Default Loadout";
+            loadout.EnsureWeaponIdsMigrated();
             string star = loadout.FavoriteSlot is >= 1 and <= 3 ? $"★{loadout.FavoriteSlot} " : string.Empty;
             if (!string.IsNullOrWhiteSpace(loadout.CustomName))
                 return star + loadout.CustomName.Trim();
 
-            var parts = new List<string>(3);
-            var lw = FindNamedWeapon(loadout.LightWeaponId);
-            var mw = FindNamedWeapon(loadout.MediumWeaponId);
-            var hw = FindNamedWeapon(loadout.HeavyWeaponId);
-            if (lw != null && !string.IsNullOrWhiteSpace(lw.Name)) parts.Add(lw.Name);
-            if (mw != null && !string.IsNullOrWhiteSpace(mw.Name)) parts.Add(mw.Name);
-            if (hw != null && !string.IsNullOrWhiteSpace(hw.Name)) parts.Add(hw.Name);
-            if (parts.Count == 0)
+            var weapons = new List<ApexFluxNamedWeaponProfile>();
+            foreach (string wid in loadout.WeaponIds)
             {
-                var rw = FindNamedWeapon(loadout.RangedWeaponId);
-                var sw = FindNamedWeapon(loadout.SpecialWeaponId);
-                var fw = FindNamedWeapon(loadout.FirearmsWeaponId);
-                if (rw != null) parts.Add(rw.Name);
-                if (sw != null) parts.Add(sw.Name);
-                if (fw != null) parts.Add(fw.Name);
+                var w = FindNamedWeapon(wid);
+                if (w != null && !string.IsNullOrWhiteSpace(w.Name))
+                    weapons.Add(w);
             }
-            return star + (parts.Count > 0 ? string.Join(" + ", parts) : "Empty Loadout");
+            if (weapons.Count == 0) return star + "Empty Loadout";
+
+            // Use full names for 1-2 weapons, and compact acronyms for 3+ weapons so names stay short.
+            bool useAcronyms = weapons.Count >= 3;
+            var parts = weapons.Select(w => useAcronyms ? MakeAcronym(w.Name) : w.Name).ToList();
+            return star + string.Join(" + ", parts);
+        }
+
+        public static string MakeAcronym(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return "?";
+            string clean = name.Replace("(Base)", string.Empty, StringComparison.OrdinalIgnoreCase).Trim();
+            var words = clean.Split(new[] { ' ', '/', '-', '_' }, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length == 1)
+                return words[0].Length <= 4 ? words[0] : words[0][..3].ToUpperInvariant();
+            return string.Concat(words.Take(4).Select(w => char.ToUpperInvariant(w[0])));
         }
 
         /// <summary>
         /// Copies the active loadout's chosen named weapons into the fast runtime slots
         /// (<see cref="Light"/>, <see cref="Medium"/>, <see cref="Heavy"/>, etc.).
+        /// Unequipped categories are cleared so 3-swing matching only considers weapons in the active loadout.
         /// </summary>
         public void SyncActiveLoadoutToSlots()
         {
             var active = Loadouts?.FirstOrDefault(l => string.Equals(l.Id, ActiveLoadoutId, StringComparison.OrdinalIgnoreCase));
             if (active == null) return;
+            active.EnsureWeaponIdsMigrated();
 
-            void Apply(ApexFluxWeaponClass cls, string weaponId)
+            // Clear all slots first so only weapons in the active loadout participate in runtime matching.
+            SetWeapon(ApexFluxWeaponClass.Light, new ApexFluxWeaponClassProfile { WeaponClass = ApexFluxWeaponClass.Light });
+            SetWeapon(ApexFluxWeaponClass.Medium, new ApexFluxWeaponClassProfile { WeaponClass = ApexFluxWeaponClass.Medium });
+            SetWeapon(ApexFluxWeaponClass.Heavy, new ApexFluxWeaponClassProfile { WeaponClass = ApexFluxWeaponClass.Heavy });
+            SetWeapon(ApexFluxWeaponClass.BowCrossbow, new ApexFluxWeaponClassProfile { WeaponClass = ApexFluxWeaponClass.BowCrossbow });
+            SetWeapon(ApexFluxWeaponClass.MagicSkills, new ApexFluxWeaponClassProfile { WeaponClass = ApexFluxWeaponClass.MagicSkills });
+            SetWeapon(ApexFluxWeaponClass.Firearms, new ApexFluxWeaponClassProfile { WeaponClass = ApexFluxWeaponClass.Firearms });
+
+            active.LightWeaponId = string.Empty;
+            active.MediumWeaponId = string.Empty;
+            active.HeavyWeaponId = string.Empty;
+            active.RangedWeaponId = string.Empty;
+            active.SpecialWeaponId = string.Empty;
+            active.FirearmsWeaponId = string.Empty;
+
+            foreach (string wid in active.WeaponIds)
             {
-                var w = FindNamedWeapon(weaponId);
-                if (w?.Data != null)
-                    SetWeapon(cls, w.Data);
-                else
-                    SetWeapon(cls, new ApexFluxWeaponClassProfile { WeaponClass = cls });
+                var w = FindNamedWeapon(wid);
+                if (w?.Data == null) continue;
+                SetWeapon(w.Category, w.Data);
+                switch (w.Category)
+                {
+                    case ApexFluxWeaponClass.Light: active.LightWeaponId = w.Id; break;
+                    case ApexFluxWeaponClass.Medium: active.MediumWeaponId = w.Id; break;
+                    case ApexFluxWeaponClass.Heavy: active.HeavyWeaponId = w.Id; break;
+                    case ApexFluxWeaponClass.BowCrossbow: active.RangedWeaponId = w.Id; break;
+                    case ApexFluxWeaponClass.MagicSkills: active.SpecialWeaponId = w.Id; break;
+                    case ApexFluxWeaponClass.Firearms: active.FirearmsWeaponId = w.Id; break;
+                }
             }
-
-            Apply(ApexFluxWeaponClass.Light, active.LightWeaponId);
-            Apply(ApexFluxWeaponClass.Medium, active.MediumWeaponId);
-            Apply(ApexFluxWeaponClass.Heavy, active.HeavyWeaponId);
-            Apply(ApexFluxWeaponClass.BowCrossbow, active.RangedWeaponId);
-            Apply(ApexFluxWeaponClass.MagicSkills, active.SpecialWeaponId);
-            Apply(ApexFluxWeaponClass.Firearms, active.FirearmsWeaponId);
         }
 
         [JsonIgnore]

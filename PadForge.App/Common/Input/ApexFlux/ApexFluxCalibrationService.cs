@@ -63,12 +63,17 @@ namespace PadForge.Common.Input.ApexFlux
         private static int s_capturingHotkeyTarget; // 0=none, 1=Profile, 2=WeaponSave, 3=WeaponSkip, 4=Cycle, 5=Fav1, 6=Fav2, 7=Fav3
         private static int s_capturingSwapSlot; // 0=none, 1=Swap1, 2=Swap2
         private static long s_toastUntilMs;
+        private static ApexFluxWeaponClass s_liveWeaponClass = ApexFluxWeaponClass.Light;
+        private static string s_liveWeaponName = "Light Weapon";
         private static bool s_forceFreshFromPass1;
         private static string s_lastPresetId;
         private static string s_weaponCalPresetId;
 
         public static event Action StatusChanged;
         public static event Action WeaponProfileChanged;
+
+        public static ApexFluxWeaponClass LiveWeaponClass => s_liveWeaponClass;
+        public static string LiveWeaponName => s_liveWeaponName;
 
         public static bool IsRecording => s_calibrator.IsRecording;
         public static bool IsWeaponCalibrating => s_weaponCalibrator.IsActive;
@@ -249,11 +254,19 @@ namespace PadForge.Common.Input.ApexFlux
             NotifyWeaponChanged();
         }
 
-        public static void ShowTransientToast(string headline, string subline, long durationMs = 1500)
+        public static void ShowTransientToast(
+            string headline,
+            string subline,
+            string builtInIconKey = null,
+            ApexFluxWeaponClass iconCategory = ApexFluxWeaponClass.Light,
+            string customImagePath = null)
         {
             if (IsAnyRecording) return;
-            long now = Environment.TickCount64;
-            s_toastUntilMs = now + Math.Max(400, durationMs);
+            var cfg = s_activeConfig;
+            double opacity = (cfg?.ApexFluxOverlayOpacityPercent ?? 82) / 100.0;
+            long holdMs = Math.Clamp((long)Math.Round((cfg?.ApexFluxOverlayDurationSeconds ?? 1.5) * 1000.0), 400, 5000);
+            s_toastUntilMs = Environment.TickCount64 + holdMs;
+
             var app = Application.Current;
             if (app == null) return;
             app.Dispatcher.BeginInvoke(() =>
@@ -262,10 +275,50 @@ namespace PadForge.Common.Input.ApexFlux
                 {
                     if (s_overlay == null)
                         s_overlay = new ApexFluxCalibrationOverlay();
-                    s_overlay.UpdateStatus(headline, subline);
+                    var customImg = ApexFluxWeaponIcons.TryLoadCustomImage(customImagePath);
+                    var vecIcon = customImg == null && !string.IsNullOrWhiteSpace(builtInIconKey)
+                        ? ApexFluxWeaponIcons.GetVectorIcon(builtInIconKey, iconCategory)
+                        : null;
+                    s_overlay.UpdateStatus(headline, subline, opacity, vecIcon, customImg, isRecordingAccent: false);
                     s_overlay.Show();
                 }
             });
+        }
+
+        public static void NotifyLiveActiveWeaponChanged(
+            ApexFluxGameWeaponProfile profile,
+            ApexFluxWeaponClass newClass,
+            string reason)
+        {
+            s_liveWeaponClass = newClass;
+            ApexFluxNamedWeaponProfile matched = null;
+            if (profile != null)
+            {
+                var activeLoadout = profile.GetActiveLoadout();
+                foreach (string wid in activeLoadout.WeaponIds)
+                {
+                    var w = profile.FindNamedWeapon(wid);
+                    if (w != null && w.Category == newClass)
+                    {
+                        matched = w;
+                        break;
+                    }
+                }
+                matched ??= profile.NamedWeapons?.Find(w => w.Category == newClass);
+            }
+
+            s_liveWeaponName = matched?.Name ?? ApexFluxGameWeaponProfile.DefaultWeaponName(newClass);
+            NotifyWeaponChanged();
+
+            if (s_activeConfig?.ApexFluxOverlayWeaponSwapEnabled == true && !IsAnyRecording)
+            {
+                ShowTransientToast(
+                    s_liveWeaponName,
+                    reason ?? "Active Weapon Switched",
+                    matched?.BuiltInIconKey ?? ApexFluxGameWeaponProfile.FindBuiltInTemplate(null, newClass).Id,
+                    newClass,
+                    matched?.CustomIconPath);
+            }
         }
 
         private static void TriggerLoadoutSwitch(int favSlotOrZeroToCycle)
@@ -293,7 +346,17 @@ namespace PadForge.Common.Input.ApexFlux
 
             string name = profile.GetLoadoutDisplayName(target);
             ApexFluxRuntime.TriggerWeaponStepPulse(Environment.TickCount64);
-            ShowTransientToast($"◆ Loadout: {name}", favSlotOrZeroToCycle == 0 ? "Cycled Active Weapon Loadout" : $"Favorite Slot ★{favSlotOrZeroToCycle}");
+
+            if (s_activeConfig.ApexFluxOverlayLoadoutSwitchEnabled)
+            {
+                var firstW = target.WeaponIds.Count > 0 ? profile.FindNamedWeapon(target.WeaponIds[0]) : null;
+                ShowTransientToast(
+                    $"Loadout: {name}",
+                    favSlotOrZeroToCycle == 0 ? "Cycled Active Weapon Loadout" : $"Favorite Slot ★{favSlotOrZeroToCycle}",
+                    firstW?.BuiltInIconKey ?? "base-lw",
+                    firstW?.Category ?? ApexFluxWeaponClass.Light,
+                    firstW?.CustomIconPath);
+            }
             NotifyWeaponChanged();
         }
 
@@ -526,11 +589,11 @@ namespace PadForge.Common.Input.ApexFlux
                 return;
             }
 
-            // Auto-hide transient loadout toast after duration expires.
+            // Auto-hide transient loadout/swap toast with smooth fade-out after duration expires.
             if (s_toastUntilMs > 0 && !IsAnyRecording && Environment.TickCount64 >= s_toastUntilMs)
             {
                 s_toastUntilMs = 0;
-                HideOverlay();
+                FadeOutOverlay();
             }
 
             var hk = s_hotkey;
@@ -602,20 +665,24 @@ namespace PadForge.Common.Input.ApexFlux
 
             if (s_weaponCalibrator.IsActive && s_overlay != null)
             {
+                double opacity = (s_activeConfig?.ApexFluxOverlayOpacityPercent ?? 82) / 100.0;
                 var st = s_weaponCalibrator.GetStatus(whk.DisplayText, wsk.DisplayText);
-                s_overlay.UpdateStatus(st.Headline, st.Instruction);
+                s_overlay.UpdateStatus(st.Headline, st.Instruction, opacity, isRecordingAccent: true);
                 StatusChanged?.Invoke();
                 return;
             }
 
             if (s_calibrator.IsRecording && s_overlay != null)
             {
+                double opacity = (s_activeConfig?.ApexFluxOverlayOpacityPercent ?? 82) / 100.0;
                 long elapsedMs = s_calibrator.ElapsedRecordingMs(Environment.TickCount64);
                 var rec = s_calibrator.ComputeRecommendation();
                 string sensPart = rec.HasEnoughData ? $" | Rec Sens: {rec.RecommendedSensitivity:F1}" : string.Empty;
                 s_overlay.UpdateStatus(
                     $"● REC [Pass {rec.PassCount}]  {elapsedMs / 1000.0:F1}s | Peaks: {rec.PeakCount}{sensPart}",
-                    $"{PassHint(rec.PassCount)} | {hk.DisplayText} to Stop");
+                    $"{PassHint(rec.PassCount)} | {hk.DisplayText} to Stop",
+                    opacity,
+                    isRecordingAccent: true);
                 StatusChanged?.Invoke();
             }
         }
@@ -629,6 +696,8 @@ namespace PadForge.Common.Input.ApexFlux
 
         private static void ShowOverlay()
         {
+            if (s_activeConfig?.ApexFluxOverlayProfileCalEnabled == false) return;
+            double opacity = (s_activeConfig?.ApexFluxOverlayOpacityPercent ?? 82) / 100.0;
             var app = Application.Current;
             if (app == null) return;
             app.Dispatcher.BeginInvoke(() =>
@@ -640,7 +709,9 @@ namespace PadForge.Common.Input.ApexFlux
                     int p = s_calibrator.PassCount;
                     s_overlay.UpdateStatus(
                         $"● REC [Pass {p}]  0.0s",
-                        $"{PassHint(p)} | {s_hotkey.DisplayText} to Stop");
+                        $"{PassHint(p)} | {s_hotkey.DisplayText} to Stop",
+                        opacity,
+                        isRecordingAccent: true);
                     s_overlay.Show();
                 }
             });
@@ -648,6 +719,8 @@ namespace PadForge.Common.Input.ApexFlux
 
         private static void ShowWeaponOverlay()
         {
+            if (s_activeConfig?.ApexFluxOverlayWeaponCalEnabled == false) return;
+            double opacity = (s_activeConfig?.ApexFluxOverlayOpacityPercent ?? 82) / 100.0;
             var app = Application.Current;
             if (app == null) return;
             app.Dispatcher.BeginInvoke(() =>
@@ -657,8 +730,24 @@ namespace PadForge.Common.Input.ApexFlux
                     if (s_overlay == null)
                         s_overlay = new ApexFluxCalibrationOverlay();
                     var st = s_weaponCalibrator.GetStatus(s_weaponHotkey.DisplayText, s_weaponSkipHotkey.DisplayText);
-                    s_overlay.UpdateStatus(st.Headline, st.Instruction);
+                    s_overlay.UpdateStatus(st.Headline, st.Instruction, opacity, isRecordingAccent: true);
                     s_overlay.Show();
+                }
+            });
+        }
+
+        private static void FadeOutOverlay()
+        {
+            var app = Application.Current;
+            if (app == null) return;
+            app.Dispatcher.BeginInvoke(() =>
+            {
+                lock (s_uiGate)
+                {
+                    if (s_overlay == null) return;
+                    var closing = s_overlay;
+                    s_overlay = null;
+                    closing.FadeOutAndClose(350, null);
                 }
             });
         }

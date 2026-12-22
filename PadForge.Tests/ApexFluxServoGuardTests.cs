@@ -565,16 +565,32 @@ namespace PadForge.Tests
         {
             var profile = new ApexFluxGameWeaponProfile { PresetId = "test:lib" };
             profile.EnsureLibraryInitialized();
-            var lw = profile.NamedWeapons[0];
-            lw.Name = "Nameless Sword";
+            var lw = new ApexFluxNamedWeaponProfile
+            {
+                Id = "user-lw",
+                Name = "Nameless Sword",
+                Category = ApexFluxWeaponClass.Light,
+                IsBuiltInBase = false,
+            };
             lw.Data.LightAttack = new ApexFluxMoveSignature
             {
                 IsCalibrated = true, SubBassShare = 0.20f, AirBandRatio = 0.45f,
                 PeakFastEnv = 0.04f, DurationMs = 260f, SampleCount = 4, PassCount = 1,
             };
-            var hw = profile.NamedWeapons[2];
-            hw.Name = "Mo Blade";
-            Assert.Equal("Nameless Sword + Mo Blade", profile.GetLoadoutDisplayName(profile.GetActiveLoadout()));
+            var hw = new ApexFluxNamedWeaponProfile
+            {
+                Id = "user-hw",
+                Name = "Mo Blade",
+                Category = ApexFluxWeaponClass.Heavy,
+                IsBuiltInBase = false,
+            };
+            profile.NamedWeapons.Add(lw);
+            profile.NamedWeapons.Add(hw);
+            var activeL = profile.GetActiveLoadout();
+            activeL.WeaponIds.Clear();
+            activeL.WeaponIds.Add(lw.Id);
+            activeL.WeaponIds.Add(hw.Id);
+            Assert.Equal("Nameless Sword + Mo Blade", profile.GetLoadoutDisplayName(activeL));
 
             // Record an accidental Heavy swing (Sub ~60%) while refining Nameless Sword (Sub 20%) -> rejected!
             var cal = new ApexFluxWeaponCalibrator();
@@ -593,6 +609,46 @@ namespace PadForge.Tests
 
             Assert.Contains("Pass ignored", cal.LastWarning);
             Assert.Equal(1, saved.FindNamedWeapon(lw.Id).Data.LightAttack.PassCount);
+        }
+
+        [Fact]
+        public void BaseMigrationPreservesRenamedUserWeaponsAndAcronymLoadoutNaming()
+        {
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:migrate" };
+            profile.NamedWeapons.Add(new ApexFluxNamedWeaponProfile
+            {
+                Id = "default-lw",
+                Name = "Snowparting Blade",
+                Category = ApexFluxWeaponClass.Light,
+                IsBuiltInBase = true,
+            });
+            profile.NamedWeapons.Add(new ApexFluxNamedWeaponProfile
+            {
+                Id = "default-hw",
+                Name = "Phalanxbane Blade",
+                Category = ApexFluxWeaponClass.Heavy,
+                IsBuiltInBase = true,
+            });
+
+            profile.EnsureLibraryInitialized();
+
+            // User-renamed weapons must be promoted to non-base user weapons, while clean Base profiles exist!
+            var sb = profile.FindNamedWeapon("default-lw");
+            Assert.NotNull(sb);
+            Assert.False(sb.IsBuiltInBase);
+            var baseLw = profile.FindNamedWeapon("base-lw");
+            Assert.NotNull(baseLw);
+            Assert.True(baseLw.IsBuiltInBase);
+
+            // 3+ weapons in a loadout must auto-name with compact acronyms.
+            var l = profile.GetActiveLoadout();
+            l.WeaponIds.Clear();
+            l.WeaponIds.Add("default-lw");
+            l.WeaponIds.Add("default-hw");
+            Assert.Equal("Snowparting Blade + Phalanxbane Blade", profile.GetLoadoutDisplayName(l));
+
+            l.WeaponIds.Add("base-bow");
+            Assert.Equal("SB + PB + Bow", profile.GetLoadoutDisplayName(l));
         }
     }
 }

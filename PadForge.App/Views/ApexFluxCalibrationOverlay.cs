@@ -4,12 +4,15 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
 
 namespace PadForge.Views
 {
     /// <summary>
-    /// Click-through topmost corner status pill for audio calibration.
-    /// Uses standard Win32 extended window styles (no graphics hooks or DLL injection).
+    /// Click-through topmost corner status pill for audio calibration, loadout switches,
+    /// and weapon swaps. Supports configurable opacity, smooth fade-out, SVG vector icons,
+    /// and custom user weapon images (zero graphics hooks or DLL injection).
     /// </summary>
     internal sealed class ApexFluxCalibrationOverlay : Window
     {
@@ -26,6 +29,10 @@ namespace PadForge.Views
 
         private readonly TextBlock _statusText;
         private readonly TextBlock _hintText;
+        private readonly Path _vectorIcon;
+        private readonly Image _customImage;
+        private readonly Border _iconBox;
+        private readonly Border _rootBorder;
 
         public ApexFluxCalibrationOverlay()
         {
@@ -38,6 +45,39 @@ namespace PadForge.Views
             IsHitTestVisible = false;
             SizeToContent = SizeToContent.WidthAndHeight;
             ResizeMode = ResizeMode.NoResize;
+
+            _vectorIcon = new Path
+            {
+                Fill = new SolidColorBrush(Color.FromRgb(147, 197, 253)),
+                Stretch = Stretch.Uniform,
+                Width = 22,
+                Height = 22,
+                Visibility = Visibility.Collapsed,
+            };
+
+            _customImage = new Image
+            {
+                Width = 24,
+                Height = 24,
+                Stretch = Stretch.UniformToFill,
+                Visibility = Visibility.Collapsed,
+            };
+
+            var iconGrid = new Grid();
+            iconGrid.Children.Add(_vectorIcon);
+            iconGrid.Children.Add(_customImage);
+
+            _iconBox = new Border
+            {
+                Width = 30,
+                Height = 30,
+                CornerRadius = new CornerRadius(6),
+                Background = new SolidColorBrush(Color.FromArgb(90, 59, 130, 246)),
+                Margin = new Thickness(0, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = Visibility.Collapsed,
+                Child = iconGrid,
+            };
 
             _statusText = new TextBlock
             {
@@ -52,22 +92,27 @@ namespace PadForge.Views
                 Foreground = new SolidColorBrush(Color.FromRgb(176, 188, 214)),
                 FontSize = 11,
                 Margin = new Thickness(0, 2, 0, 0),
-                Text = "Press Ctrl+Shift+F9 to Stop & Apply"
+                Text = "Press Ctrl+Shift+F10 to Stop & Apply"
             };
 
-            var stack = new StackPanel();
-            stack.Children.Add(_statusText);
-            stack.Children.Add(_hintText);
+            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            textStack.Children.Add(_statusText);
+            textStack.Children.Add(_hintText);
 
-            Content = new Border
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(_iconBox);
+            row.Children.Add(textStack);
+
+            _rootBorder = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(220, 20, 24, 38)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(220, 239, 68, 68)),
-                BorderThickness = new Thickness(1.5),
+                Background = new SolidColorBrush(Color.FromArgb(225, 20, 24, 38)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(210, 96, 165, 250)),
+                BorderThickness = new Thickness(1.2),
                 CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(14, 8, 14, 8),
-                Child = stack,
+                Padding = new Thickness(13, 8, 13, 8),
+                Child = row,
             };
+            Content = _rootBorder;
 
             SourceInitialized += (_, _) =>
             {
@@ -81,11 +126,58 @@ namespace PadForge.Views
             };
         }
 
-        public void UpdateStatus(string statusLine, string hintLine = null)
+        public void UpdateStatus(
+            string statusLine,
+            string hintLine = null,
+            double opacity = 0.85,
+            Geometry vectorIcon = null,
+            ImageSource customImage = null,
+            bool isRecordingAccent = false)
         {
+            BeginAnimation(OpacityProperty, null);
+            Opacity = Math.Clamp(opacity, 0.25, 1.0);
+
+            _rootBorder.BorderBrush = isRecordingAccent
+                ? new SolidColorBrush(Color.FromArgb(220, 239, 68, 68))
+                : new SolidColorBrush(Color.FromArgb(200, 96, 165, 250));
+
             _statusText.Text = statusLine ?? string.Empty;
             if (hintLine != null) _hintText.Text = hintLine;
+
+            if (customImage != null)
+            {
+                _customImage.Source = customImage;
+                _customImage.Visibility = Visibility.Visible;
+                _vectorIcon.Visibility = Visibility.Collapsed;
+                _iconBox.Visibility = Visibility.Visible;
+            }
+            else if (vectorIcon != null && !vectorIcon.IsEmpty())
+            {
+                _vectorIcon.Data = vectorIcon;
+                _vectorIcon.Visibility = Visibility.Visible;
+                _customImage.Visibility = Visibility.Collapsed;
+                _iconBox.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _iconBox.Visibility = Visibility.Collapsed;
+            }
+
             PositionTopRight();
+        }
+
+        public void FadeOutAndClose(double fadeMs, Action onClosed)
+        {
+            var anim = new DoubleAnimation(Opacity, 0.0, TimeSpan.FromMilliseconds(Math.Clamp(fadeMs, 150, 1500)))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            };
+            anim.Completed += (_, _) =>
+            {
+                try { Close(); } catch { }
+                onClosed?.Invoke();
+            };
+            BeginAnimation(OpacityProperty, anim);
         }
 
         private void PositionTopRight()

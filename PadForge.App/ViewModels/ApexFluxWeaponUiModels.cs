@@ -1,3 +1,5 @@
+using System.Windows;
+using System.Windows.Media;
 using PadForge.Engine.ApexFlux;
 
 namespace PadForge.ViewModels
@@ -27,5 +29,24 @@ namespace PadForge.ViewModels
     {
         public string Id { get; init; } = string.Empty;
         public string DisplayName { get; init; } = string.Empty;
+        public Geometry VectorIcon { get; init; }
+        public ImageSource CustomImage { get; init; }
+        public Visibility HasCustomImageVisibility => CustomImage != null ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility HasVectorIconVisibility => CustomImage == null && VectorIcon != null && !VectorIcon.IsEmpty()
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    public sealed class ApexFluxLoadoutSlotItem
+    {
+        public string WeaponId { get; init; } = string.Empty;
+        public string DisplayName { get; init; } = string.Empty;
+        public string CategoryBadge { get; init; } = string.Empty;
+        public Geometry VectorIcon { get; init; }
+        public ImageSource CustomImage { get; init; }
+        public Visibility HasCustomImageVisibility => CustomImage != null ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility HasVectorIconVisibility => CustomImage == null && VectorIcon != null && !VectorIcon.IsEmpty()
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 }

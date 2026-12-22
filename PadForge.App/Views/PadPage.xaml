@@ -8413,7 +8413,12 @@
                                                     BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                                                     BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
                                                 <StackPanel>
-                                                    <TextBlock Text="Active Weapon Loadout (Combo Set)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                                    <DockPanel Margin="0,0,0,6">
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding DeviceConfig.ApexFluxLiveActiveWeaponDisplay}"
+                                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                   FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="Active Weapon Loadout (Combo Set)" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    </DockPanel>
                                                     <WrapPanel Margin="0,0,0,4">
                                                         <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxLoadoutChoices}"
                                                                   DisplayMemberPath="DisplayName" SelectedValuePath="Id"
@@ -8430,33 +8435,66 @@
                                                     </WrapPanel>
                                                     <WrapPanel Margin="0,0,0,6">
                                                         <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutRenameText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                                 ToolTip="Optional custom loadout name (leave blank to auto-name as LW + MW + HW)."
+                                                                 ToolTip="Optional custom loadout name (leave blank to auto-name; 3+ weapons use acronyms)."
                                                                  MinWidth="190" Margin="0,0,6,4"/>
                                                         <ui:Button Content="Rename Loadout" Command="{Binding DeviceConfig.RenameApexFluxLoadoutCommand}"
                                                                    Padding="10,4" Margin="0,0,0,4"/>
                                                     </WrapPanel>
+
+                                                    <!-- Dynamic Loadout Weapon Slots (+ / - any category!) -->
+                                                    <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxActiveLoadoutSlots}" Margin="0,0,0,4">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <WrapPanel/>
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                                        BorderThickness="1" CornerRadius="5" Padding="6,3" Margin="0,0,6,4">
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <Path Data="{Binding VectorIcon}" Fill="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                              Stretch="Uniform" Width="14" Height="14" Margin="0,0,5,0"
+                                                                              VerticalAlignment="Center" Visibility="{Binding HasVectorIconVisibility}"/>
+                                                                        <Image Source="{Binding CustomImage}" Width="16" Height="16" Stretch="UniformToFill"
+                                                                               Margin="0,0,5,0" VerticalAlignment="Center" Visibility="{Binding HasCustomImageVisibility}"/>
+                                                                        <TextBlock VerticalAlignment="Center" FontSize="11.5">
+                                                                            <Run Text="{Binding CategoryBadge, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                                            <Run Text=": " Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                                            <Run Text="{Binding DisplayName, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                                        </TextBlock>
+                                                                        <ui:Button Content="−" Padding="6,0" Margin="6,0,0,0" FontWeight="Bold"
+                                                                                   ToolTip="Remove weapon from this loadout"
+                                                                                   Command="{Binding DataContext.DeviceConfig.RemoveWeaponFromActiveLoadoutCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                                   CommandParameter="{Binding WeaponId}"/>
+                                                                    </StackPanel>
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+
                                                     <WrapPanel Margin="0,0,0,4">
-                                                        <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
-                                                            <TextBlock Text="LW:" VerticalAlignment="Center" FontSize="11.5" Margin="0,0,4,0"/>
-                                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxLoadoutLightChoices}"
-                                                                      DisplayMemberPath="DisplayName" SelectedValuePath="Id"
-                                                                      SelectedValue="{Binding DeviceConfig.ApexFluxLoadoutLightId, Mode=TwoWay}"
-                                                                      MinWidth="125"/>
-                                                        </StackPanel>
-                                                        <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
-                                                            <TextBlock Text="MW:" VerticalAlignment="Center" FontSize="11.5" Margin="0,0,4,0"/>
-                                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxLoadoutMediumChoices}"
-                                                                      DisplayMemberPath="DisplayName" SelectedValuePath="Id"
-                                                                      SelectedValue="{Binding DeviceConfig.ApexFluxLoadoutMediumId, Mode=TwoWay}"
-                                                                      MinWidth="125"/>
-                                                        </StackPanel>
-                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                                            <TextBlock Text="HW:" VerticalAlignment="Center" FontSize="11.5" Margin="0,0,4,0"/>
-                                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxLoadoutHeavyChoices}"
-                                                                      DisplayMemberPath="DisplayName" SelectedValuePath="Id"
-                                                                      SelectedValue="{Binding DeviceConfig.ApexFluxLoadoutHeavyId, Mode=TwoWay}"
-                                                                      MinWidth="125"/>
-                                                        </StackPanel>
+                                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxAllWeaponsForLoadoutAdd}"
+                                                                  SelectedValuePath="Id"
+                                                                  SelectedValue="{Binding DeviceConfig.ApexFluxWeaponIdToAddToLoadout, Mode=TwoWay}"
+                                                                  MinWidth="200" Margin="0,0,6,4">
+                                                            <ComboBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <Path Data="{Binding VectorIcon}" Fill="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                              Stretch="Uniform" Width="14" Height="14" Margin="0,0,6,0"
+                                                                              VerticalAlignment="Center" Visibility="{Binding HasVectorIconVisibility}"/>
+                                                                        <Image Source="{Binding CustomImage}" Width="16" Height="16" Stretch="UniformToFill"
+                                                                               Margin="0,0,6,0" VerticalAlignment="Center" Visibility="{Binding HasCustomImageVisibility}"/>
+                                                                        <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"/>
+                                                                    </StackPanel>
+                                                                </DataTemplate>
+                                                            </ComboBox.ItemTemplate>
+                                                        </ComboBox>
+                                                        <ui:Button Content="+ Add to Loadout" Command="{Binding DeviceConfig.AddWeaponToActiveLoadoutCommand}"
+                                                                   ToolTip="Add any weapon category (Melee, Bow, Skills, Firearms) to this loadout."
+                                                                   Padding="10,4" Margin="0,0,0,4"/>
                                                     </WrapPanel>
 
                                                     <Expander Header="Loadout Shortcuts (Cycle + ★1 / ★2 / ★3)" IsExpanded="False" Margin="0,2,0,0">
@@ -8487,6 +8525,27 @@
                                                             </controls:SettingRow>
                                                         </StackPanel>
                                                     </Expander>
+
+                                                    <Expander Header="Overlay &amp; Toast Settings (Opacity, Fade, Per-Action Toggles)" IsExpanded="False" Margin="0,4,0,0">
+                                                        <StackPanel Margin="4,6,4,2">
+                                                            <controls:SettingRow Grow="True" MinHeight="34">
+                                                                <TextBlock Text="Overlay Opacity (%)" Style="{StaticResource DzSubLabel}"/>
+                                                                <Slider Minimum="30" Maximum="100" Value="{Binding DeviceConfig.ApexFluxOverlayOpacityPercent, Mode=TwoWay}" TickFrequency="5" IsSnapToTickEnabled="True" MinWidth="130" VerticalAlignment="Center"/>
+                                                                <TextBlock Text="{Binding DeviceConfig.ApexFluxOverlayOpacityPercent, StringFormat={}{0}%}" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="36"/>
+                                                            </controls:SettingRow>
+                                                            <controls:SettingRow Grow="True" MinHeight="34">
+                                                                <TextBlock Text="Toast Duration (s)" Style="{StaticResource DzSubLabel}"/>
+                                                                <Slider Minimum="0.5" Maximum="4.0" Value="{Binding DeviceConfig.ApexFluxOverlayDurationSeconds, Mode=TwoWay}" TickFrequency="0.2" IsSnapToTickEnabled="True" MinWidth="130" VerticalAlignment="Center"/>
+                                                                <TextBlock Text="{Binding DeviceConfig.ApexFluxOverlayDurationSeconds, StringFormat={}{0:F1}s}" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="36"/>
+                                                            </controls:SettingRow>
+                                                            <WrapPanel Margin="0,4,0,0">
+                                                                <CheckBox Content="Profile Cal Overlay" IsChecked="{Binding DeviceConfig.ApexFluxOverlayProfileCalEnabled, Mode=TwoWay}" Margin="0,0,12,4"/>
+                                                                <CheckBox Content="Weapon Cal Overlay" IsChecked="{Binding DeviceConfig.ApexFluxOverlayWeaponCalEnabled, Mode=TwoWay}" Margin="0,0,12,4"/>
+                                                                <CheckBox Content="Loadout Switch Toast" IsChecked="{Binding DeviceConfig.ApexFluxOverlayLoadoutSwitchEnabled, Mode=TwoWay}" Margin="0,0,12,4"/>
+                                                                <CheckBox Content="Weapon Swap Toast" IsChecked="{Binding DeviceConfig.ApexFluxOverlayWeaponSwapEnabled, Mode=TwoWay}" Margin="0,0,0,4"/>
+                                                            </WrapPanel>
+                                                        </StackPanel>
+                                                    </Expander>
                                                 </StackPanel>
                                             </Border>
 
@@ -8508,14 +8567,30 @@
 
                                             <WrapPanel Margin="0,2,0,4">
                                                 <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxNamedWeaponChoices}"
-                                                          DisplayMemberPath="DisplayName" SelectedValuePath="Id"
+                                                          SelectedValuePath="Id"
                                                           SelectedValue="{Binding DeviceConfig.ApexFluxSelectedNamedWeaponId, Mode=TwoWay}"
-                                                          MinWidth="175" Margin="0,0,6,4"/>
+                                                          MinWidth="185" Margin="0,0,6,4">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <Path Data="{Binding VectorIcon}" Fill="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                      Stretch="Uniform" Width="14" Height="14" Margin="0,0,6,0"
+                                                                      VerticalAlignment="Center" Visibility="{Binding HasVectorIconVisibility}"/>
+                                                                <Image Source="{Binding CustomImage}" Width="16" Height="16" Stretch="UniformToFill"
+                                                                       Margin="0,0,6,0" VerticalAlignment="Center" Visibility="{Binding HasCustomImageVisibility}"/>
+                                                                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
                                                 <TextBox Text="{Binding DeviceConfig.ApexFluxNamedWeaponRenameText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                         ToolTip="Weapon name (e.g. Nameless Sword, Mo Blade, Rope Dart)."
+                                                         IsEnabled="{Binding DeviceConfig.CanRenameSelectedApexFluxWeapon}"
+                                                         ToolTip="Weapon name (built-in Base profiles cannot be renamed)."
                                                          MinWidth="135" Margin="0,0,6,4"/>
-                                                <ui:Button Content="Rename" Command="{Binding DeviceConfig.RenameApexFluxWeaponCommand}" Padding="9,4" Margin="0,0,6,4"/>
-                                                <ui:Button Content="+ New" Command="{Binding DeviceConfig.CreateNewApexFluxWeaponCommand}" ToolTip="Create a new weapon inheriting defaults from the selected Base type." Padding="9,4" Margin="0,0,6,4"/>
+                                                <ui:Button Content="Rename" Command="{Binding DeviceConfig.RenameApexFluxWeaponCommand}" IsEnabled="{Binding DeviceConfig.CanRenameSelectedApexFluxWeapon}" Padding="9,4" Margin="0,0,6,4"/>
+                                                <ui:Button Content="+ Duplicate" Command="{Binding DeviceConfig.CreateNewApexFluxWeaponCommand}" ToolTip="Create a new weapon inheriting all calibrated data from the currently selected profile (Base or Custom)." Padding="9,4" Margin="0,0,6,4"/>
+                                                <ui:Button Content="Set Icon" Command="{Binding DeviceConfig.BrowseApexFluxWeaponImageCommand}" IsEnabled="{Binding DeviceConfig.CanRenameSelectedApexFluxWeapon}" ToolTip="Choose a custom image icon for this user weapon (shown in lists and in-game overlay)." Padding="9,4" Margin="0,0,6,4"/>
+                                                <ui:Button Content="Clear Icon" Command="{Binding DeviceConfig.ClearApexFluxWeaponImageCommand}" IsEnabled="{Binding DeviceConfig.CanRenameSelectedApexFluxWeapon}" Padding="8,4" Margin="0,0,6,4"/>
                                                 <ui:Button Content="Reset Base" Command="{Binding DeviceConfig.ResetSelectedApexFluxWeaponToBaseCommand}" ToolTip="Restore this weapon to its built-in Base type defaults." Padding="9,4" Margin="0,0,6,4"/>
                                                 <ui:Button Content="Delete" Command="{Binding DeviceConfig.DeleteApexFluxWeaponCommand}" IsEnabled="{Binding DeviceConfig.CanDeleteSelectedApexFluxWeapon}" ToolTip="Delete custom weapon (built-in Base profiles cannot be deleted)." Padding="9,4" Margin="0,0,0,4"/>
                                             </WrapPanel>

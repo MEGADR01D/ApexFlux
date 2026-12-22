@@ -400,8 +400,8 @@ namespace PadForge.Engine.ApexFlux
                         bool sustainedChargeAudio;
                         if (chargeIsCalibrated)
                         {
-                            float calBassThresh = MathF.Max(0.008f, MathF.Min(bassChargeThreshold, calibratedCharge.ChargeSustainedEnv * 0.45f));
-                            float calAirThresh = MathF.Max(0.010f, MathF.Min(airChargeThreshold, calibratedCharge.ChargeSustainedAirEnv * 0.45f));
+                            float calBassThresh = MathF.Max(0.006f, MathF.Min(bassChargeThreshold, calibratedCharge.ChargeSustainedEnv * 0.40f));
+                            float calAirThresh = MathF.Max(0.006f, MathF.Min(airChargeThreshold, calibratedCharge.ChargeSustainedAirEnv * 0.40f));
                             sustainedChargeAudio = calibratedCharge.UsesAirBand
                                 ? (dsp.ChargeAirFastEnv >= calAirThresh || dsp.FastEnvelope >= calBassThresh)
                                 : (dsp.FastEnvelope >= calBassThresh || (airActive && !isPureAirDecayTail));

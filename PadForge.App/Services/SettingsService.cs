@@ -3845,6 +3845,12 @@ namespace PadForge.Services
                         cfg.ApexFluxLoadoutFav2Hotkey = cfgData.ApexFluxLoadoutFav2Hotkey;
                     if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutFav3Hotkey))
                         cfg.ApexFluxLoadoutFav3Hotkey = cfgData.ApexFluxLoadoutFav3Hotkey;
+                    cfg.ApexFluxOverlayOpacityPercent = cfgData.ApexFluxOverlayOpacityPercent;
+                    cfg.ApexFluxOverlayDurationSeconds = cfgData.ApexFluxOverlayDurationSeconds;
+                    cfg.ApexFluxOverlayProfileCalEnabled = cfgData.ApexFluxOverlayProfileCalEnabled;
+                    cfg.ApexFluxOverlayWeaponCalEnabled = cfgData.ApexFluxOverlayWeaponCalEnabled;
+                    cfg.ApexFluxOverlayLoadoutSwitchEnabled = cfgData.ApexFluxOverlayLoadoutSwitchEnabled;
+                    cfg.ApexFluxOverlayWeaponSwapEnabled = cfgData.ApexFluxOverlayWeaponSwapEnabled;
                     cfg.ApexFluxCustomLibraryFolders = cfgData.ApexFluxCustomLibraryFolders ?? string.Empty;
                     cfg.ApexFluxTriggerEngineMode = cfgData.ApexFluxTriggerEngineMode;
                     cfg.ApexFluxTriggerScheme = cfgData.ApexFluxTriggerScheme;
@@ -5901,6 +5907,12 @@ namespace PadForge.Services
                 ApexFluxLoadoutFav1Hotkey = cfg.ApexFluxLoadoutFav1Hotkey,
                 ApexFluxLoadoutFav2Hotkey = cfg.ApexFluxLoadoutFav2Hotkey,
                 ApexFluxLoadoutFav3Hotkey = cfg.ApexFluxLoadoutFav3Hotkey,
+                ApexFluxOverlayOpacityPercent = cfg.ApexFluxOverlayOpacityPercent,
+                ApexFluxOverlayDurationSeconds = cfg.ApexFluxOverlayDurationSeconds,
+                ApexFluxOverlayProfileCalEnabled = cfg.ApexFluxOverlayProfileCalEnabled,
+                ApexFluxOverlayWeaponCalEnabled = cfg.ApexFluxOverlayWeaponCalEnabled,
+                ApexFluxOverlayLoadoutSwitchEnabled = cfg.ApexFluxOverlayLoadoutSwitchEnabled,
+                ApexFluxOverlayWeaponSwapEnabled = cfg.ApexFluxOverlayWeaponSwapEnabled,
                 ApexFluxCustomLibraryFolders = cfg.ApexFluxCustomLibraryFolders,
                 ApexFluxTriggerEngineMode = cfg.ApexFluxTriggerEngineMode,
                 ApexFluxTriggerScheme = cfg.ApexFluxTriggerScheme,

@@ -28,6 +28,8 @@ namespace PadForge.Common.Input.ApexFlux
             public bool SwapComboWasDown;
             public string[] SwapCombo2Tokens = Array.Empty<string>();
             public bool SwapCombo2WasDown;
+            public ApexFluxWeaponClass LastReportedWeaponClass = ApexFluxWeaponClass.Light;
+            public bool HasReportedWeaponClass;
 
             public void Dispose() => Pipeline.Dispose();
         }
@@ -103,7 +105,13 @@ namespace PadForge.Common.Input.ApexFlux
                 {
                     bool swapDown = ApexFluxControllerCombo.IsComboPressed(state, swapTokens);
                     if (swapDown && !rt.SwapComboWasDown && !inMenu)
+                    {
                         rt.Guard.NotifyWeaponSwap();
+                        rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
+                        rt.HasReportedWeaponClass = true;
+                        ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
+                            rt.CachedWeaponProfile, rt.LastReportedWeaponClass, "Swapped via Swap 1");
+                    }
                     rt.SwapComboWasDown = swapDown;
                 }
 
@@ -112,7 +120,13 @@ namespace PadForge.Common.Input.ApexFlux
                 {
                     bool swap2Down = ApexFluxControllerCombo.IsComboPressed(state, swap2Tokens);
                     if (swap2Down && !rt.SwapCombo2WasDown && !inMenu)
+                    {
                         rt.Guard.NotifyWeaponSwap();
+                        rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
+                        rt.HasReportedWeaponClass = true;
+                        ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
+                            rt.CachedWeaponProfile, rt.LastReportedWeaponClass, "Swapped via Swap 2");
+                    }
                     rt.SwapCombo2WasDown = swap2Down;
                 }
             }
@@ -223,6 +237,20 @@ namespace PadForge.Common.Input.ApexFlux
 
             leftTrigger = output.LeftTriggerToEmit;
             rightTrigger = output.RightTriggerToEmit;
+
+            // Detect 3-swing audio self-correction weapon switches and reflect them in UI/overlay!
+            var curClass = rt.Guard.CurrentWeaponClass;
+            if (!rt.HasReportedWeaponClass)
+            {
+                rt.HasReportedWeaponClass = true;
+                rt.LastReportedWeaponClass = curClass;
+            }
+            else if (curClass != rt.LastReportedWeaponClass)
+            {
+                rt.LastReportedWeaponClass = curClass;
+                ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
+                    rt.CachedWeaponProfile, curClass, "Verified by Audio");
+            }
         }
 
         /// <summary>
