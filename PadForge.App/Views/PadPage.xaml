@@ -8515,8 +8515,9 @@
                                                          ToolTip="Weapon name (e.g. Nameless Sword, Mo Blade, Rope Dart)."
                                                          MinWidth="135" Margin="0,0,6,4"/>
                                                 <ui:Button Content="Rename" Command="{Binding DeviceConfig.RenameApexFluxWeaponCommand}" Padding="9,4" Margin="0,0,6,4"/>
-                                                <ui:Button Content="+ New" Command="{Binding DeviceConfig.CreateNewApexFluxWeaponCommand}" Padding="9,4" Margin="0,0,6,4"/>
-                                                <ui:Button Content="Delete" Command="{Binding DeviceConfig.DeleteApexFluxWeaponCommand}" Padding="9,4" Margin="0,0,0,4"/>
+                                                <ui:Button Content="+ New" Command="{Binding DeviceConfig.CreateNewApexFluxWeaponCommand}" ToolTip="Create a new weapon inheriting defaults from the selected Base type." Padding="9,4" Margin="0,0,6,4"/>
+                                                <ui:Button Content="Reset Base" Command="{Binding DeviceConfig.ResetSelectedApexFluxWeaponToBaseCommand}" ToolTip="Restore this weapon to its built-in Base type defaults." Padding="9,4" Margin="0,0,6,4"/>
+                                                <ui:Button Content="Delete" Command="{Binding DeviceConfig.DeleteApexFluxWeaponCommand}" IsEnabled="{Binding DeviceConfig.CanDeleteSelectedApexFluxWeapon}" ToolTip="Delete custom weapon (built-in Base profiles cannot be deleted)." Padding="9,4" Margin="0,0,0,4"/>
                                             </WrapPanel>
 
                                             <controls:SettingRow Grow="True" MinHeight="36">

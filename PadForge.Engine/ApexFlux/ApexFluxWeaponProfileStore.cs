@@ -169,6 +169,8 @@ namespace PadForge.Engine.ApexFlux
         public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
         public string Name { get; set; } = string.Empty;
         public ApexFluxWeaponClass Category { get; set; } = ApexFluxWeaponClass.Light;
+        public bool IsBuiltInBase { get; set; }
+        public string BaseTemplateId { get; set; } = string.Empty;
         public ApexFluxWeaponClassProfile Data { get; set; } = new();
 
         public ApexFluxNamedWeaponProfile Clone() => new()
@@ -176,6 +178,8 @@ namespace PadForge.Engine.ApexFlux
             Id = Id,
             Name = Name ?? string.Empty,
             Category = Category,
+            IsBuiltInBase = IsBuiltInBase,
+            BaseTemplateId = BaseTemplateId ?? string.Empty,
             Data = Data?.Clone() ?? new() { WeaponClass = Category },
         };
     }
@@ -262,23 +266,161 @@ namespace PadForge.Engine.ApexFlux
             _ => "Firearm",
         };
 
+        public static List<ApexFluxNamedWeaponProfile> CreateBuiltInBaseWeapons() => new()
+        {
+            // Melee bases (LCA/HCA stay Auto so game-specific movesets are never forced)
+            MakeBase("base-lw", "Light Weapon (Base)", ApexFluxWeaponClass.Light, sub: 0.25f, air: 0.45f, durMs: 250f,
+                lcaMode: ApexFluxChargeMoveMode.Auto, hcaMode: ApexFluxChargeMoveMode.Auto),
+            MakeBase("base-mw", "Medium Weapon (Base)", ApexFluxWeaponClass.Medium, sub: 0.42f, air: 0.35f, durMs: 380f,
+                lcaMode: ApexFluxChargeMoveMode.Auto, hcaMode: ApexFluxChargeMoveMode.Auto),
+            MakeBase("base-hw", "Heavy Weapon (Base)", ApexFluxWeaponClass.Heavy, sub: 0.60f, air: 0.22f, durMs: 550f,
+                lcaMode: ApexFluxChargeMoveMode.Auto, hcaMode: ApexFluxChargeMoveMode.Auto),
+
+            // Ranged bases
+            MakeBase("base-bow", "Bow (Base)", ApexFluxWeaponClass.BowCrossbow, sub: 0.30f, air: 0.55f, durMs: 400f,
+                lcaMode: ApexFluxChargeMoveMode.Auto, hcaMode: ApexFluxChargeMoveMode.Calibrated,
+                hcaRelease: ApexFluxChargeReleaseType.HoldToRelease, hcaAir: true, hcaDurMs: 2500f),
+            MakeBase("base-crossbow", "Crossbow (Base)", ApexFluxWeaponClass.BowCrossbow, sub: 0.38f, air: 0.30f, durMs: 180f,
+                lcaMode: ApexFluxChargeMoveMode.None, hcaMode: ApexFluxChargeMoveMode.None),
+
+            // Special base
+            MakeBase("base-skills", "Magic / Skills (Base)", ApexFluxWeaponClass.MagicSkills, sub: 0.36f, air: 0.58f, durMs: 450f,
+                lcaMode: ApexFluxChargeMoveMode.Calibrated, hcaMode: ApexFluxChargeMoveMode.Calibrated,
+                lcaRelease: ApexFluxChargeReleaseType.HoldToRelease, lcaAir: true, lcaDurMs: 2200f,
+                hcaRelease: ApexFluxChargeReleaseType.HoldToRelease, hcaAir: true, hcaDurMs: 2500f),
+
+            // Firearms bases
+            MakeBase("base-pistol", "Pistol (Base)", ApexFluxWeaponClass.Firearms, sub: 0.35f, air: 0.28f, durMs: 120f,
+                lcaMode: ApexFluxChargeMoveMode.None, hcaMode: ApexFluxChargeMoveMode.None),
+            MakeBase("base-shotgun", "Shotgun (Base)", ApexFluxWeaponClass.Firearms, sub: 0.68f, air: 0.20f, durMs: 280f,
+                lcaMode: ApexFluxChargeMoveMode.None, hcaMode: ApexFluxChargeMoveMode.None),
+            MakeBase("base-smg", "SMG (Base)", ApexFluxWeaponClass.Firearms, sub: 0.30f, air: 0.35f, durMs: 90f,
+                lcaMode: ApexFluxChargeMoveMode.None, hcaMode: ApexFluxChargeMoveMode.Calibrated,
+                hcaRelease: ApexFluxChargeReleaseType.HoldToRelease, hcaAir: false, hcaDurMs: 2000f),
+            MakeBase("base-rifle", "Auto-Rifle (Base)", ApexFluxWeaponClass.Firearms, sub: 0.48f, air: 0.28f, durMs: 140f,
+                lcaMode: ApexFluxChargeMoveMode.None, hcaMode: ApexFluxChargeMoveMode.Calibrated,
+                hcaRelease: ApexFluxChargeReleaseType.HoldToRelease, hcaAir: false, hcaDurMs: 2500f),
+        };
+
+        public static ApexFluxNamedWeaponProfile FindBuiltInTemplate(string templateId, ApexFluxWeaponClass fallbackCategory)
+        {
+            var all = CreateBuiltInBaseWeapons();
+            if (!string.IsNullOrWhiteSpace(templateId))
+            {
+                var exact = all.FirstOrDefault(b => string.Equals(b.Id, templateId, StringComparison.OrdinalIgnoreCase));
+                if (exact != null) return exact;
+            }
+            return all.FirstOrDefault(b => b.Category == fallbackCategory) ?? all[0];
+        }
+
+        private static ApexFluxNamedWeaponProfile MakeBase(
+            string id,
+            string name,
+            ApexFluxWeaponClass cls,
+            float sub,
+            float air,
+            float durMs,
+            ApexFluxChargeMoveMode lcaMode,
+            ApexFluxChargeMoveMode hcaMode,
+            ApexFluxChargeReleaseType lcaRelease = ApexFluxChargeReleaseType.Unknown,
+            bool lcaAir = false,
+            float lcaDurMs = 0f,
+            ApexFluxChargeReleaseType hcaRelease = ApexFluxChargeReleaseType.Unknown,
+            bool hcaAir = false,
+            float hcaDurMs = 0f)
+        {
+            return new ApexFluxNamedWeaponProfile
+            {
+                Id = id,
+                Name = name,
+                Category = cls,
+                IsBuiltInBase = true,
+                BaseTemplateId = id,
+                Data = new ApexFluxWeaponClassProfile
+                {
+                    WeaponClass = cls,
+                    LightAttack = new ApexFluxMoveSignature
+                    {
+                        IsCalibrated = true,
+                        SubBassShare = sub,
+                        AirBandRatio = air,
+                        PeakFastEnv = 0.05f,
+                        PeakAirEnv = 0.03f,
+                        DurationMs = durMs,
+                        SampleCount = 1,
+                        PassCount = 0,
+                    },
+                    HeavyAttack = new ApexFluxMoveSignature
+                    {
+                        IsCalibrated = true,
+                        SubBassShare = Math.Clamp(sub + 0.04f, 0.15f, 0.85f),
+                        AirBandRatio = air,
+                        PeakFastEnv = 0.065f,
+                        PeakAirEnv = 0.035f,
+                        DurationMs = durMs * 1.15f,
+                        SampleCount = 1,
+                        PassCount = 0,
+                    },
+                    LightCharged = new ApexFluxChargedMoveSignature
+                    {
+                        Mode = lcaMode,
+                        ReleaseType = lcaRelease,
+                        UsesAirBand = lcaAir,
+                        TypicalDurationMs = lcaDurMs,
+                        ChargeSustainedEnv = 0.020f,
+                        ChargeSustainedAirEnv = lcaAir ? 0.035f : 0.012f,
+                        ExecutionPeakEnv = 0.08f,
+                    },
+                    HeavyCharged = new ApexFluxChargedMoveSignature
+                    {
+                        Mode = hcaMode,
+                        ReleaseType = hcaRelease,
+                        UsesAirBand = hcaAir,
+                        TypicalDurationMs = hcaDurMs,
+                        ChargeSustainedEnv = 0.022f,
+                        ChargeSustainedAirEnv = hcaAir ? 0.038f : 0.014f,
+                        ExecutionPeakEnv = 0.09f,
+                    },
+                },
+            };
+        }
+
         /// <summary>
-        /// Ensures at least one named weapon exists for any migrated data and a default loadout exists,
-        /// keeping legacy <see cref="Light"/>/<see cref="Medium"/>/<see cref="Heavy"/> slots synchronized.
+        /// Ensures all non-deletable built-in base weapon profiles exist (preserving any existing
+        /// calibrated user data) and a default loadout exists, keeping runtime slots synchronized.
         /// </summary>
         public void EnsureLibraryInitialized()
         {
             NamedWeapons ??= new();
             Loadouts ??= new();
 
-            if (NamedWeapons.Count == 0)
+            bool hadLegacyOnly = NamedWeapons.Count == 0;
+            foreach (var baseDef in CreateBuiltInBaseWeapons())
             {
-                var lw = new ApexFluxNamedWeaponProfile { Id = "default-lw", Name = "Light Weapon", Category = ApexFluxWeaponClass.Light, Data = GetWeapon(ApexFluxWeaponClass.Light).Clone() };
-                var mw = new ApexFluxNamedWeaponProfile { Id = "default-mw", Name = "Medium Weapon", Category = ApexFluxWeaponClass.Medium, Data = GetWeapon(ApexFluxWeaponClass.Medium).Clone() };
-                var hw = new ApexFluxNamedWeaponProfile { Id = "default-hw", Name = "Heavy Weapon", Category = ApexFluxWeaponClass.Heavy, Data = GetWeapon(ApexFluxWeaponClass.Heavy).Clone() };
-                NamedWeapons.Add(lw);
-                NamedWeapons.Add(mw);
-                NamedWeapons.Add(hw);
+                string legacyId = baseDef.Id switch
+                {
+                    "base-lw" => "default-lw",
+                    "base-mw" => "default-mw",
+                    "base-hw" => "default-hw",
+                    _ => null,
+                };
+
+                var existing = NamedWeapons.FirstOrDefault(w =>
+                    string.Equals(w.Id, baseDef.Id, StringComparison.OrdinalIgnoreCase)
+                    || (legacyId != null && string.Equals(w.Id, legacyId, StringComparison.OrdinalIgnoreCase)));
+
+                if (existing != null)
+                {
+                    existing.IsBuiltInBase = true;
+                    if (string.IsNullOrWhiteSpace(existing.BaseTemplateId))
+                        existing.BaseTemplateId = baseDef.Id;
+                }
+                else
+                {
+                    if (hadLegacyOnly && GetWeapon(baseDef.Category).HasAnyData)
+                        baseDef.Data = GetWeapon(baseDef.Category).Clone();
+                    NamedWeapons.Add(baseDef);
+                }
             }
 
             if (Loadouts.Count == 0)
