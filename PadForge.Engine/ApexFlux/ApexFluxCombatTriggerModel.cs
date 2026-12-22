@@ -81,7 +81,8 @@ namespace PadForge.Engine.ApexFlux
         private ApexFluxWeaponClass _matchedClass = ApexFluxWeaponClass.Light;
         private int _pendingSwitchVotes;
         private ApexFluxWeaponClass _pendingClass = ApexFluxWeaponClass.Light;
-        private int _swapVerifySwingsRemaining;
+        private int _swapVerifySwingsObserved;
+        private int _swapVerifyMaxSwings;
         private readonly float[] _swapSimilarityAccum = new float[6];
         private long _lastSwingObserveMs;
         private bool _lockedUntilNextSwap;
@@ -107,13 +108,14 @@ namespace PadForge.Engine.ApexFlux
         {
             _weaponProfile = profile;
             _hasConfiguredSwapRules = profile?.SwapRules != null && profile.SwapRules.Exists(r => !string.IsNullOrWhiteSpace(r.Combo));
-            if (_hasConfiguredSwapRules && _swapVerifySwingsRemaining == 0)
+            if (_hasConfiguredSwapRules && _swapVerifyMaxSwings == 0)
                 _lockedUntilNextSwap = true;
         }
 
         /// <summary>
         /// Cycles to the next weapon strictly in the active Loadout's ordered list,
-        /// and arms a 3-swing verification window (after which the weapon locks until the next swap).
+        /// and arms confidence-based post-swap verification (min 3 swings, continues silently
+        /// up to 8 swings until the winner leads runner-up by >= 1.30x, then locks until next swap).
         /// </summary>
         public void NotifyWeaponSwap()
         {
@@ -121,7 +123,8 @@ namespace PadForge.Engine.ApexFlux
             _preTemporaryClass = null;
             _preToggleClass = null;
             _lockedUntilNextSwap = false;
-            _swapVerifySwingsRemaining = 3;
+            _swapVerifySwingsObserved = 0;
+            _swapVerifyMaxSwings = 8;
             Array.Clear(_swapSimilarityAccum, 0, _swapSimilarityAccum.Length);
 
             if (_weaponProfile != null && _weaponProfile.HasAnyCalibratedWeapon)
@@ -180,7 +183,8 @@ namespace PadForge.Engine.ApexFlux
                 _preTemporaryClass = _matchedClass;
             _matchedClass = target;
             _weight = ClassToDefaultWeight(target);
-            _swapVerifySwingsRemaining = 0;
+            _swapVerifySwingsObserved = 0;
+            _swapVerifyMaxSwings = 0;
             _lockedUntilNextSwap = true;
         }
 
@@ -198,7 +202,8 @@ namespace PadForge.Engine.ApexFlux
         public void ToggleTargetWeapon(ApexFluxWeaponClass target)
         {
             _preTemporaryClass = null;
-            _swapVerifySwingsRemaining = 0;
+            _swapVerifySwingsObserved = 0;
+            _swapVerifyMaxSwings = 0;
             if (_matchedClass == target && _preToggleClass.HasValue)
             {
                 _matchedClass = _preToggleClass.Value;
@@ -243,7 +248,8 @@ namespace PadForge.Engine.ApexFlux
             _weight = 0.35f;
             _matchedClass = ApexFluxWeaponClass.Light;
             _pendingSwitchVotes = 0;
-            _swapVerifySwingsRemaining = 0;
+            _swapVerifySwingsObserved = 0;
+            _swapVerifyMaxSwings = 0;
             _lockedUntilNextSwap = false;
             _preTemporaryClass = null;
             _preToggleClass = null;
@@ -302,7 +308,7 @@ namespace PadForge.Engine.ApexFlux
 
                 if (anchors >= 2)
                 {
-                    if (_swapVerifySwingsRemaining > 0)
+                    if (_swapVerifyMaxSwings > 0)
                     {
                         if (isNewSwing)
                         {
@@ -310,34 +316,46 @@ namespace PadForge.Engine.ApexFlux
                             for (int i = 0; i < 6; i++)
                                 _swapSimilarityAccum[i] += frameSims[i];
 
-                            _swapVerifySwingsRemaining--;
+                            _swapVerifySwingsObserved++;
 
-                            // Pick highest cumulative similarity score across the 1..3 verification swings
-                            // (1st swing optimistic verify + 2 follow-up swings double/triple-check!).
+                            // Find top-1 and top-2 cumulative similarity scores across all calibrated loadout weapons.
                             ApexFluxWeaponClass cumBest = _matchedClass;
                             float cumBestScore = -1f;
+                            float cumRunnerUpScore = 0f;
                             float cumCurrentScore = _swapSimilarityAccum[(int)_matchedClass];
                             for (int i = 0; i < 6; i++)
                             {
-                                if (_swapSimilarityAccum[i] > cumBestScore)
+                                float s = _swapSimilarityAccum[i];
+                                if (s > cumBestScore)
                                 {
-                                    cumBestScore = _swapSimilarityAccum[i];
+                                    cumRunnerUpScore = MathF.Max(cumRunnerUpScore, cumBestScore);
+                                    cumBestScore = s;
                                     cumBest = (ApexFluxWeaponClass)i;
+                                }
+                                else if (s > cumRunnerUpScore)
+                                {
+                                    cumRunnerUpScore = s;
                                 }
                             }
 
-                            // On swing #1, require a clear 1.35x margin to override the optimistic swap;
-                            // on swings #2 and #3 (double/triple-check), trust the cumulative winner directly!
+                            // Swing #1: require a clear 1.35x margin to override the optimistic swap;
+                            // Swings #2+: trust the cumulative winner directly (self-corrects noisy swing #1).
                             if (cumBest != _matchedClass
-                                && (_swapVerifySwingsRemaining < 2 || cumBestScore >= cumCurrentScore * 1.35f))
+                                && (_swapVerifySwingsObserved >= 2 || cumBestScore >= cumCurrentScore * 1.35f))
                             {
                                 _matchedClass = cumBest;
                             }
 
-                            // Once 3-swing post-swap verification completes and the user has swap rules configured,
-                            // lock the active weapon until the next swap press so loud attacks/background noise cannot flip it!
-                            if (_swapVerifySwingsRemaining == 0 && _hasConfiguredSwapRules)
-                                _lockedUntilNextSwap = true;
+                            // Lock once we have >= 3 swings AND high confidence (>= 1.30x over runner-up),
+                            // or once max 8 verification swings have elapsed.
+                            bool highConfidence = _swapVerifySwingsObserved >= 3
+                                && (cumRunnerUpScore <= 0f || cumBestScore >= cumRunnerUpScore * 1.30f);
+                            if (highConfidence || _swapVerifySwingsObserved >= _swapVerifyMaxSwings)
+                            {
+                                _swapVerifyMaxSwings = 0;
+                                if (_hasConfiguredSwapRules)
+                                    _lockedUntilNextSwap = true;
+                            }
                         }
                     }
                     else if (isNewSwing && !_lockedUntilNextSwap)

@@ -487,6 +487,13 @@ namespace PadForge.Tests
             var parsed = ApexFluxControllerCombo.ParseTokens(combo);
             Assert.True(ApexFluxControllerCombo.IsComboPressed(s2, parsed));
             Assert.False(ApexFluxControllerCombo.IsComboPressed(s1, parsed));
+
+            // Exact chord match: pressing D-Pad Down while holding R2 must NOT match D-Pad Down!
+            var dpadDownOnly = new CustomInputState { Buttons = new bool[32], Povs = new[] { 18000 }, Axis = new int[6] };
+            var dpadDownPlusR2 = new CustomInputState { Buttons = new bool[32], Povs = new[] { 18000 }, Axis = new[] { 32768, 32768, 0, 32768, 32768, 60000 } };
+            var parsedDown = ApexFluxControllerCombo.ParseTokens("D-Pad Down");
+            Assert.True(ApexFluxControllerCombo.IsComboPressed(dpadDownOnly, parsedDown));
+            Assert.False(ApexFluxControllerCombo.IsComboPressed(dpadDownPlusR2, parsedDown));
         }
 
         [Fact]

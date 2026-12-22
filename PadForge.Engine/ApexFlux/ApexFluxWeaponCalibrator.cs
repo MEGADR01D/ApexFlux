@@ -226,6 +226,11 @@ namespace PadForge.Engine.ApexFlux
                 {
                     if (deepNow && !_triggerPulled)
                     {
+                        // If user started the next charge quickly before the 420 ms post-release window ended,
+                        // flush & save the previous charge first so rapid consecutive LCAs are never dropped!
+                        if (_inPostReleaseWindow && _chargeHoldQualified)
+                            TryFinalizePendingChargeLocked(nowMs, force: true);
+
                         _triggerPulled = true;
                         _pullStartMs = nowMs;
                         _inPostReleaseWindow = false;
@@ -243,7 +248,7 @@ namespace PadForge.Engine.ApexFlux
                     {
                         _triggerPulled = false;
                         _chargeHoldDurationMs = Math.Max(0, nowMs - _pullStartMs);
-                        if (_chargeHoldDurationMs >= 450)
+                        if (_chargeHoldDurationMs >= 320)
                         {
                             _chargeHoldQualified = true;
                             _pullReleaseMs = nowMs;
@@ -340,7 +345,7 @@ namespace PadForge.Engine.ApexFlux
                 {
                     _chargeLastPreReleaseEnv = frame.FastEnvelope;
                     long holdMs = nowMs - _pullStartMs;
-                    if (holdMs >= 250)
+                    if (holdMs >= 160)
                     {
                         _chargeSustainedBassSum += frame.FastEnvelope;
                         _chargeSustainedAirSum += frame.ChargeAirFastEnv;
@@ -352,12 +357,12 @@ namespace PadForge.Engine.ApexFlux
                             _chargePeakDuringHoldMs = holdMs;
                             _chargeSilenceBeforeReleaseMs = 0;
                         }
-                        else if (_chargePeakDuringHold >= 0.045f
-                            && holdMs - _chargePeakDuringHoldMs >= 250
-                            && frame.FastEnvelope < _chargePeakDuringHold * 0.42f)
+                        else if (_chargePeakDuringHold >= 0.035f
+                            && holdMs - _chargePeakDuringHoldMs >= 160
+                            && frame.FastEnvelope < _chargePeakDuringHold * 0.50f)
                         {
                             _chargeSilenceBeforeReleaseMs += dtMs;
-                            if (_chargeSilenceBeforeReleaseMs >= 300)
+                            if (_chargeSilenceBeforeReleaseMs >= 160)
                                 _chargeDecayedBeforeRelease = true;
                         }
                     }
@@ -367,7 +372,7 @@ namespace PadForge.Engine.ApexFlux
                     if (frame.FastEnvelope > _chargePeakPostRelease)
                         _chargePeakPostRelease = frame.FastEnvelope;
 
-                    if (nowMs - _pullReleaseMs >= 500)
+                    if (nowMs - _pullReleaseMs >= 420)
                     {
                         TryFinalizePendingChargeLocked(nowMs, force: true);
                     }
@@ -537,13 +542,14 @@ namespace PadForge.Engine.ApexFlux
 
             // Tight +-220 ms fixed-duration epsilon + hold-duration variance + real rising post-release burst check:
             // - Bows / Crossbows always default to HoldToRelease.
-            // - A real post-release attack burst must be clearly louder than pre-release (>= 0.030 & >= 1.6x pre-release)
-            //   so a tiny reverb tail after an auto-executed LCA never misclassifies it as HoldToRelease!
+            // - A real Case 2 post-release attack burst rises clearly after release (>= 0.030 & >= 1.6x pre-release).
+            // - If holds did NOT vary wildly (< 450 ms spread) AND peak timing stayed fixed within +-220 ms
+            //   with zero post-release bursts, classify as AutoExecute (even if the user released promptly after
+            //   the auto-exec finished without holding 500 ms of extra silence!).
             int postReleaseBurstCount = _chargedSamples.Count(s =>
                 s.peakPostRelease >= 0.030f
                 && s.peakPostRelease >= s.preReleaseEnv * 1.6f
                 && s.peakPostRelease >= s.peakDuringHold * 0.35f);
-            int decayedPreReleaseCount = _chargedSamples.Count(s => s.decayedBeforeRelease);
 
             ApexFluxChargeReleaseType releaseType;
             if (_weaponClass == ApexFluxWeaponClass.BowCrossbow)
@@ -563,19 +569,17 @@ namespace PadForge.Engine.ApexFlux
                 bool varyingHoldDurations = holdSpanMs >= 450;
                 bool fixedTiming = peakSpanMs <= 440; // +-220 ms epsilon
                 bool noPostReleaseBursts = postReleaseBurstCount == 0;
-                bool mostlyDecayedWhileHeld = decayedPreReleaseCount * 2 >= _chargedSamples.Count;
-                bool allHeldPastPeakAndSilent = _chargedSamples.All(s => s.decayedBeforeRelease && s.holdDurMs >= s.peakDuringHoldMs + 350);
+                bool allHeldPastPeakAndSilent = _chargedSamples.All(s => s.decayedBeforeRelease && s.holdDurMs >= s.peakDuringHoldMs + 250);
 
-                releaseType = (fixedTiming && noPostReleaseBursts && mostlyDecayedWhileHeld && (!varyingHoldDurations || allHeldPastPeakAndSilent))
+                releaseType = (fixedTiming && noPostReleaseBursts && (!varyingHoldDurations || allHeldPastPeakAndSilent))
                     ? ApexFluxChargeReleaseType.AutoExecute
                     : ApexFluxChargeReleaseType.HoldToRelease;
             }
             else
             {
                 var s = _chargedSamples[0];
-                bool clearAutoExec = s.decayedBeforeRelease
-                    && s.peakPostRelease < 0.030f
-                    && s.peakDuringHold > s.peakPostRelease * 1.6f;
+                bool clearAutoExec = s.peakPostRelease < 0.030f
+                    && (s.decayedBeforeRelease || (s.peakDuringHold >= 0.035f && s.peakDuringHold > s.peakPostRelease * 2.0f));
                 releaseType = clearAutoExec
                     ? ApexFluxChargeReleaseType.AutoExecute
                     : ApexFluxChargeReleaseType.HoldToRelease;

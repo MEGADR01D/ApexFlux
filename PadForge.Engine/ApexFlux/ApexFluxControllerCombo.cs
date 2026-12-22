@@ -89,14 +89,17 @@ namespace PadForge.Engine.ApexFlux
             return string.Join(" + ", limited);
         }
 
-        /// <summary>Returns true if every token in <paramref name="requiredTokens"/> is currently pressed.</summary>
+        /// <summary>
+        /// Returns true ONLY when the exact chord in <paramref name="requiredTokens"/> is pressed
+        /// and no extra conflicting buttons/triggers are held (e.g. D-Pad Down while holding R2 will NOT match D-Pad Down).
+        /// </summary>
         public static bool IsComboPressed(CustomInputState state, string[] requiredTokens)
         {
             if (state == null || requiredTokens == null || requiredTokens.Length == 0)
                 return false;
 
             var pressed = GetPressedTokens(state);
-            if (pressed.Count < requiredTokens.Length) return false;
+            if (pressed.Count != requiredTokens.Length) return false;
 
             for (int i = 0; i < requiredTokens.Length; i++)
             {

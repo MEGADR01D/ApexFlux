@@ -2124,6 +2124,7 @@ namespace PadForge.ViewModels
             $"Active Now: {PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.LiveWeaponName}";
 
         private bool _updatingWeaponUi;
+        private readonly System.Collections.Generic.Dictionary<PadForge.Engine.ApexFlux.ApexFluxWeaponClass, string> _lastSelectedWeaponByCategory = new();
 
         private PadForge.Engine.ApexFlux.ApexFluxWeaponClass _apexFluxSelectedWeaponClass =
             PadForge.Engine.ApexFlux.ApexFluxWeaponClass.Light;
@@ -2134,7 +2135,10 @@ namespace PadForge.ViewModels
             {
                 if (SetProperty(ref _apexFluxSelectedWeaponClass, value))
                 {
-                    _apexFluxSelectedNamedWeaponId = string.Empty;
+                    if (_lastSelectedWeaponByCategory.TryGetValue(value, out string remembered) && !string.IsNullOrWhiteSpace(remembered))
+                        _apexFluxSelectedNamedWeaponId = remembered;
+                    else
+                        _apexFluxSelectedNamedWeaponId = string.Empty;
                     RefreshWeaponProfileUi();
                 }
             }
@@ -2156,8 +2160,11 @@ namespace PadForge.ViewModels
             get => _apexFluxSelectedNamedWeaponId;
             set
             {
-                if (SetProperty(ref _apexFluxSelectedNamedWeaponId, value ?? string.Empty) && !_updatingWeaponUi)
+                if (_updatingWeaponUi) return;
+                if (string.IsNullOrWhiteSpace(value)) return;
+                if (SetProperty(ref _apexFluxSelectedNamedWeaponId, value))
                 {
+                    _lastSelectedWeaponByCategory[_apexFluxSelectedWeaponClass] = value;
                     var w = GetActiveWeaponProfile().FindNamedWeapon(_apexFluxSelectedNamedWeaponId);
                     if (w != null) ApexFluxNamedWeaponRenameText = w.Name;
                     NotifyMoveStatuses();
@@ -2510,27 +2517,58 @@ namespace PadForge.ViewModels
                 var p = GetActiveWeaponProfile();
 
                 // Populate Named Weapons in currently selected category (Built-in Bases ALWAYS at top!)
+                // Preserve selection so Rename / Record / Clear / None / Auto NEVER snap back to Base!
                 var inCat = System.Linq.Enumerable.ToList(
                     System.Linq.Enumerable.OrderBy(
                         System.Linq.Enumerable.Where(p.NamedWeapons, w => w.Category == _apexFluxSelectedWeaponClass),
                         w => w.IsBuiltInBase ? 0 : 1));
 
-                _apexFluxNamedWeaponChoices.Clear();
-                foreach (var w in inCat)
+                string keepId = _apexFluxSelectedNamedWeaponId;
+                if (string.IsNullOrWhiteSpace(keepId) || !System.Linq.Enumerable.Any(inCat, w => string.Equals(w.Id, keepId, StringComparison.OrdinalIgnoreCase)))
                 {
-                    var img = PadForge.Common.Input.ApexFlux.ApexFluxWeaponIcons.TryLoadCustomImage(w.CustomIconPath);
-                    var vec = img == null ? PadForge.Common.Input.ApexFlux.ApexFluxWeaponIcons.GetVectorIcon(w.BuiltInIconKey, w.Category) : null;
-                    _apexFluxNamedWeaponChoices.Add(new ApexFluxIdLabelItem
-                    {
-                        Id = w.Id,
-                        DisplayName = w.Name,
-                        VectorIcon = vec,
-                        CustomImage = img,
-                    });
+                    // Prefer the active loadout's weapon for this category, else first user weapon, else Base.
+                    var activeLoadout = p.GetActiveLoadout();
+                    activeLoadout.EnsureWeaponIdsMigrated();
+                    var inLoadout = System.Linq.Enumerable.FirstOrDefault(inCat, w =>
+                        System.Linq.Enumerable.Contains(activeLoadout.WeaponIds, w.Id, StringComparer.OrdinalIgnoreCase));
+                    var firstUser = System.Linq.Enumerable.FirstOrDefault(inCat, w => !w.IsBuiltInBase);
+                    keepId = (inLoadout ?? firstUser ?? (inCat.Count > 0 ? inCat[0] : null))?.Id ?? string.Empty;
                 }
 
-                if (!System.Linq.Enumerable.Any(inCat, w => string.Equals(w.Id, _apexFluxSelectedNamedWeaponId, StringComparison.OrdinalIgnoreCase)))
-                    _apexFluxSelectedNamedWeaponId = inCat.Count > 0 ? inCat[0].Id : string.Empty;
+                // Only rebuild ObservableCollection when IDs or DisplayNames actually changed
+                bool listChanged = _apexFluxNamedWeaponChoices.Count != inCat.Count;
+                if (!listChanged)
+                {
+                    for (int i = 0; i < inCat.Count; i++)
+                    {
+                        if (!string.Equals(_apexFluxNamedWeaponChoices[i].Id, inCat[i].Id, StringComparison.OrdinalIgnoreCase)
+                            || !string.Equals(_apexFluxNamedWeaponChoices[i].DisplayName, inCat[i].Name, StringComparison.Ordinal))
+                        {
+                            listChanged = true;
+                            break;
+                        }
+                    }
+                }
+                if (listChanged)
+                {
+                    _apexFluxNamedWeaponChoices.Clear();
+                    foreach (var w in inCat)
+                    {
+                        var img = PadForge.Common.Input.ApexFlux.ApexFluxWeaponIcons.TryLoadCustomImage(w.CustomIconPath);
+                        var vec = img == null ? PadForge.Common.Input.ApexFlux.ApexFluxWeaponIcons.GetVectorIcon(w.BuiltInIconKey, w.Category) : null;
+                        _apexFluxNamedWeaponChoices.Add(new ApexFluxIdLabelItem
+                        {
+                            Id = w.Id,
+                            DisplayName = w.Name,
+                            VectorIcon = vec,
+                            CustomImage = img,
+                        });
+                    }
+                }
+
+                _apexFluxSelectedNamedWeaponId = keepId;
+                if (!string.IsNullOrWhiteSpace(keepId))
+                    _lastSelectedWeaponByCategory[_apexFluxSelectedWeaponClass] = keepId;
 
                 var selW = p.FindNamedWeapon(_apexFluxSelectedNamedWeaponId);
                 _apexFluxNamedWeaponRenameText = selW?.Name ?? string.Empty;
