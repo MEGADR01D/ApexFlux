@@ -85,7 +85,7 @@ namespace PadForge.Common.Input.ScreenColor
         /// ACCESSDENIED_DESKTOP_RETRY_INTERVAL): a lock screen or a UAC prompt
         /// can end at any moment, and the light stays on its last color until
         /// the next try.</summary>
-        internal const int WaitRetryMaxMs = 1000;
+        internal const int WaitRetryMaxMs = 2000;
 
         /// <summary>How often a capture that fell back to the primary display
         /// looks for the display it was asked for.</summary>
