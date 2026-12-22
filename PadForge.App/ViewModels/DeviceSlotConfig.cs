@@ -1753,7 +1753,7 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _apexFluxRestorePath, value ?? string.Empty);
         }
 
-        private string _apexFluxDebugReleaseSyncStatus = "Back up & restore PadForge.xml + all ApexFlux weapon profiles, loadouts, calibrations & custom presets.";
+        private string _apexFluxDebugReleaseSyncStatus = "Back up & restore ApexFlux.xml + all ApexFlux weapon profiles, loadouts, calibrations & custom presets.";
         public string ApexFluxDebugReleaseSyncStatus
         {
             get => _apexFluxDebugReleaseSyncStatus;
@@ -1915,6 +1915,12 @@ namespace PadForge.ViewModels
 
             string xmlInSource = explicitXmlFile
                 ?? System.IO.Path.Combine(sourceDir, PadForge.Services.SettingsService.PrimaryFileName);
+            if (!System.IO.File.Exists(xmlInSource) && explicitXmlFile == null)
+            {
+                string legacyXmlInSource = System.IO.Path.Combine(sourceDir, PadForge.Services.SettingsService.LegacyPadForgeFileName);
+                if (System.IO.File.Exists(legacyXmlInSource))
+                    xmlInSource = legacyXmlInSource;
+            }
             bool hasXml = System.IO.File.Exists(xmlInSource);
             string[] jsonFiles = System.IO.Directory.Exists(sourceDir)
                 ? System.IO.Directory.GetFiles(sourceDir, "apexflux_*.json")
@@ -1922,7 +1928,7 @@ namespace PadForge.ViewModels
 
             if (!hasXml && jsonFiles.Length == 0)
             {
-                ApexFluxDebugReleaseSyncStatus = "No PadForge.xml or apexflux_*.json files found in that folder.";
+                ApexFluxDebugReleaseSyncStatus = "No ApexFlux.xml, PadForge.xml, or apexflux_*.json files found in that folder.";
                 return;
             }
 
@@ -1954,7 +1960,8 @@ namespace PadForge.ViewModels
                 if (hasXml)
                 {
                     string targetXml = svc?.SettingsFilePath;
-                    if (string.IsNullOrWhiteSpace(targetXml))
+                    if (string.IsNullOrWhiteSpace(targetXml)
+                        || string.Equals(System.IO.Path.GetFileName(targetXml), PadForge.Services.SettingsService.LegacyPadForgeFileName, StringComparison.OrdinalIgnoreCase))
                         targetXml = System.IO.Path.Combine(AppContext.BaseDirectory, PadForge.Services.SettingsService.PrimaryFileName);
                     string tmp = targetXml + ".tmp";
                     System.IO.File.Copy(xmlInSource, tmp, overwrite: true);
@@ -1964,7 +1971,8 @@ namespace PadForge.ViewModels
 
                 RefreshApexFluxPresetChoices();
                 RefreshWeaponProfileUi();
-                ApexFluxDebugReleaseSyncStatus = $"Restored {(hasXml ? "PadForge.xml" : "")}{(hasXml && restoredJson > 0 ? " + " : "")}{(restoredJson > 0 ? $"{restoredJson} ApexFlux file(s)" : "")} ({DateTime.Now:HH:mm:ss}).";
+                string restoredXmlName = System.IO.Path.GetFileName(xmlInSource) ?? PadForge.Services.SettingsService.PrimaryFileName;
+                ApexFluxDebugReleaseSyncStatus = $"Restored {(hasXml ? restoredXmlName : "")}{(hasXml && restoredJson > 0 ? " + " : "")}{(restoredJson > 0 ? $"{restoredJson} ApexFlux file(s)" : "")} ({DateTime.Now:HH:mm:ss}).";
             }
             catch (Exception ex)
             {
@@ -1973,12 +1981,21 @@ namespace PadForge.ViewModels
         });
         private RelayCommand _restoreApexFluxSettingsCmd;
 
-        private static string ResolveSiblingReleaseXmlPath()
+        private static string ResolveSiblingReleaseXmlPath(bool preferExistingLegacy = false)
         {
             string baseDir = AppContext.BaseDirectory ?? string.Empty;
             string sibling = baseDir.Replace(@"\bin\Debug\", @"\bin\Release\", StringComparison.OrdinalIgnoreCase);
             if (!string.Equals(sibling, baseDir, StringComparison.OrdinalIgnoreCase) && System.IO.Directory.Exists(sibling))
-                return System.IO.Path.Combine(sibling, PadForge.Services.SettingsService.PrimaryFileName);
+            {
+                string primary = System.IO.Path.Combine(sibling, PadForge.Services.SettingsService.PrimaryFileName);
+                if (preferExistingLegacy && !System.IO.File.Exists(primary))
+                {
+                    string legacy = System.IO.Path.Combine(sibling, PadForge.Services.SettingsService.LegacyPadForgeFileName);
+                    if (System.IO.File.Exists(legacy))
+                        return legacy;
+                }
+                return primary;
+            }
             return null;
         }
 
@@ -1992,7 +2009,13 @@ namespace PadForge.ViewModels
                 debugXml = System.IO.Path.Combine(AppContext.BaseDirectory, PadForge.Services.SettingsService.PrimaryFileName);
             if (!System.IO.File.Exists(debugXml))
             {
-                ApexFluxDebugReleaseSyncStatus = "Debug PadForge.xml not found yet.";
+                string legacyDebug = System.IO.Path.Combine(AppContext.BaseDirectory, PadForge.Services.SettingsService.LegacyPadForgeFileName);
+                if (System.IO.File.Exists(legacyDebug))
+                    debugXml = legacyDebug;
+            }
+            if (!System.IO.File.Exists(debugXml))
+            {
+                ApexFluxDebugReleaseSyncStatus = "Debug ApexFlux.xml not found yet.";
                 return;
             }
 
@@ -2001,9 +2024,9 @@ namespace PadForge.ViewModels
             {
                 var dlg = new Microsoft.Win32.SaveFileDialog
                 {
-                    Title = "Select Release PadForge.xml Destination",
+                    Title = "Select Release ApexFlux.xml Destination",
                     FileName = PadForge.Services.SettingsService.PrimaryFileName,
-                    Filter = "PadForge Settings (PadForge.xml)|PadForge.xml|XML files (*.xml)|*.xml",
+                    Filter = "ApexFlux Settings (ApexFlux.xml;PadForge.xml)|ApexFlux.xml;PadForge.xml|XML files (*.xml)|*.xml",
                 };
                 if (dlg.ShowDialog() != true || string.IsNullOrWhiteSpace(dlg.FileName)) return;
                 releaseXml = dlg.FileName;
@@ -2016,7 +2039,7 @@ namespace PadForge.ViewModels
                 string tmp = releaseXml + ".tmp";
                 System.IO.File.Copy(debugXml, tmp, overwrite: true);
                 System.IO.File.Move(tmp, releaseXml, overwrite: true);
-                ApexFluxDebugReleaseSyncStatus = $"Exported PadForge.xml → Release ({DateTime.Now:HH:mm:ss}).";
+                ApexFluxDebugReleaseSyncStatus = $"Exported ApexFlux.xml → Release ({DateTime.Now:HH:mm:ss}).";
             }
             catch (Exception ex)
             {
@@ -2027,13 +2050,13 @@ namespace PadForge.ViewModels
 
         public RelayCommand ImportReleaseToDebugCommand => _importReleaseToDebugCmd ??= new RelayCommand(() =>
         {
-            string releaseXml = ResolveSiblingReleaseXmlPath();
+            string releaseXml = ResolveSiblingReleaseXmlPath(preferExistingLegacy: true);
             if (string.IsNullOrWhiteSpace(releaseXml) || !System.IO.File.Exists(releaseXml))
             {
                 var dlg = new Microsoft.Win32.OpenFileDialog
                 {
-                    Title = "Select Release PadForge.xml to Import",
-                    Filter = "PadForge Settings (PadForge.xml)|PadForge.xml|XML files (*.xml)|*.xml",
+                    Title = "Select Release ApexFlux.xml (or PadForge.xml) to Import",
+                    Filter = "ApexFlux Settings (ApexFlux.xml;PadForge.xml)|ApexFlux.xml;PadForge.xml|XML files (*.xml)|*.xml",
                     CheckFileExists = true,
                 };
                 if (dlg.ShowDialog() != true || string.IsNullOrWhiteSpace(dlg.FileName)) return;
@@ -2042,7 +2065,8 @@ namespace PadForge.ViewModels
 
             var svc = PadForge.Services.SettingsService.ActiveInstance;
             string debugXml = svc?.SettingsFilePath;
-            if (string.IsNullOrWhiteSpace(debugXml))
+            if (string.IsNullOrWhiteSpace(debugXml)
+                || string.Equals(System.IO.Path.GetFileName(debugXml), PadForge.Services.SettingsService.LegacyPadForgeFileName, StringComparison.OrdinalIgnoreCase))
                 debugXml = System.IO.Path.Combine(AppContext.BaseDirectory, PadForge.Services.SettingsService.PrimaryFileName);
 
             try
@@ -2053,7 +2077,7 @@ namespace PadForge.ViewModels
                 System.IO.File.Copy(releaseXml, tmp, overwrite: true);
                 System.IO.File.Move(tmp, debugXml, overwrite: true);
                 svc?.LoadFromFile(debugXml);
-                ApexFluxDebugReleaseSyncStatus = $"Imported PadForge.xml ← Release ({DateTime.Now:HH:mm:ss}).";
+                ApexFluxDebugReleaseSyncStatus = $"Imported {System.IO.Path.GetFileName(releaseXml)} ← Release ({DateTime.Now:HH:mm:ss}).";
             }
             catch (Exception ex)
             {

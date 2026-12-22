@@ -116,7 +116,7 @@ public class Strings : INotifyPropertyChanged
     }
 
     private static readonly System.Text.RegularExpressions.Regex _padForgeBrandRegex =
-        new(@"\bPadForge\b(?!\.(?:xml|org|exe|dll|json|log)\b|\s+Contributors\b)",
+        new(@"\bPadForge\b(?!\.(?:org|exe|dll|json|log)\b|\s+Contributors\b)",
             System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     public static string Get(string key) =>

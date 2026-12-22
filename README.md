@@ -35,7 +35,7 @@ ApexFlux does not hook game memory, inject DLLs, or write to the controller's on
 - Includes 5 genre starters (Balanced, Action RPG / Melee, FPS / Shooter, 2D Platformer / Metroidvania, Racing / Sim), 8 game presets (Where Winds Meet, Cyberpunk 2077, Monster Hunter Wilds, Hollow Knight: Silksong, Phantom Blade Zero, Crimson Desert, 007 First Light, Onimusha: Way of the Sword), plus full user-editable custom profiles.
 - Scans Steam (Registry + `libraryfolders.vdf`), Epic Games Store (`Manifests/*.item`), and custom folders you add (GOG, Xbox, standalone) on startup, displayed in an expandable store/folder list.
 - Press `Ctrl+Shift+F10` (customisable) in-game for **Game Profile Calibration** (sensitivity and grip gain), or `Ctrl+Shift+F12` for **Weapon Calibration**. Shows a click-through topmost corner overlay (with configurable opacity, fade duration, and per-action toggles) and rumble confirmation in fullscreen games.
-- **Settings Backup & Restore:** `Backup Now` and `Restore / Import` snapshot `PadForge.xml` alongside all `%LOCALAPPDATA%\PadForge\apexflux_*.json` weapon, loadout, swap-rule, calibration, and custom profile files into timestamped folders. Includes a per-game Space Station Yield toggle.
+- **Settings Backup & Restore:** `Backup Now` and `Restore / Import` snapshot `ApexFlux.xml` (automatically migrating from older `PadForge.xml` files) alongside all `%LOCALAPPDATA%\PadForge\apexflux_*.json` weapon, loadout, swap-rule, calibration, and custom profile files into timestamped folders. Includes a per-game Space Station Yield toggle.
 
 ## Installation and setup
 

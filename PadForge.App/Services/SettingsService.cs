@@ -31,12 +31,18 @@ namespace PadForge.Services
         private static readonly System.Xml.Serialization.XmlSerializer s_settingsSerializer =
             new(typeof(SettingsFileData));
 
+        private static readonly System.Xml.Serialization.XmlSerializer s_legacyPadForgeSerializer =
+            new(typeof(SettingsFileData), new System.Xml.Serialization.XmlRootAttribute("PadForgeSettings"));
+
         // ─────────────────────────────────────────────
         //  Constants
         // ─────────────────────────────────────────────
 
         /// <summary>Primary settings file name.</summary>
-        public const string PrimaryFileName = "PadForge.xml";
+        public const string PrimaryFileName = "ApexFlux.xml";
+
+        /// <summary>Legacy upstream settings file name read as fallback for seamless migration.</summary>
+        public const string LegacyPadForgeFileName = "PadForge.xml";
 
         /// <summary>Fallback settings file name.</summary>
         public const string FallbackFileName = "Settings.xml";
@@ -269,10 +275,15 @@ namespace PadForge.Services
                 return Path.GetFullPath(bench);
             string appDir = AppDomain.CurrentDomain.BaseDirectory;
 
-            // Check primary file.
+            // Check primary file (ApexFlux.xml).
             string primaryPath = Path.Combine(appDir, PrimaryFileName);
             if (File.Exists(primaryPath))
                 return primaryPath;
+
+            // Check legacy PadForge.xml fallback for seamless migration.
+            string legacyPath = Path.Combine(appDir, LegacyPadForgeFileName);
+            if (File.Exists(legacyPath))
+                return legacyPath;
 
             // Check fallback file.
             string fallbackPath = Path.Combine(appDir, FallbackFileName);
@@ -304,11 +315,32 @@ namespace PadForge.Services
 
                 using (var stream = File.OpenRead(filePath))
                 {
-                    data = (SettingsFileData)serializer.Deserialize(stream);
+                    try
+                    {
+                        data = (SettingsFileData)serializer.Deserialize(stream);
+                    }
+                    catch (InvalidOperationException) when (stream.CanSeek)
+                    {
+                        stream.Position = 0;
+                        data = (SettingsFileData)s_legacyPadForgeSerializer.Deserialize(stream);
+                    }
                 }
 
                 if (data == null)
                     return;
+
+                // Seamless migration: when loaded from legacy PadForge.xml and ApexFlux.xml
+                // does not exist yet in that directory, direct future saves to ApexFlux.xml.
+                if (string.Equals(Path.GetFileName(filePath), LegacyPadForgeFileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    string dir = Path.GetDirectoryName(filePath);
+                    if (!string.IsNullOrEmpty(dir))
+                    {
+                        string migratedPath = Path.Combine(dir, PrimaryFileName);
+                        if (!File.Exists(migratedPath))
+                            _settingsFilePath = migratedPath;
+                    }
+                }
 
                 // Schema migration: files saved before the v4.x rename spell
                 // the per-(slot, device) config arrays PlayStationConfigs /
@@ -7673,9 +7705,9 @@ namespace PadForge.Services
     }
 
     /// <summary>
-    /// Root element for the PadForge settings XML file.
+    /// Root element for the ApexFlux settings XML file.
     /// </summary>
-    [XmlRoot("PadForgeSettings")]
+    [XmlRoot("ApexFluxSettings")]
     public class SettingsFileData
     {
         [XmlArray("Devices")]

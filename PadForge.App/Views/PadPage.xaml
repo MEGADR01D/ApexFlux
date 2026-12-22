@@ -10959,47 +10959,6 @@
                                                           Content="{Binding Pad_Lighting_ScreenSpread, Source={x:Static strings:Strings.Instance}}"/>
                                                 <reset:SettingResetButton Command="{Binding DeviceConfig.ResetScreenColorSpreadCommand}" SettingLabel="{Binding Pad_Lighting_ScreenSpread, Source={x:Static strings:Strings.Instance}}" AutomationProperties.AutomationId="Reset_DeviceSlotConfig_ScreenColorSpread_8402"/>
                                             </controls:SettingRow>
-
-                                            <!-- Apex 5 12-Zone Custom Screen Mirroring + LED Identification -->
-                                            <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
-                                                <TextBlock Text="Apex 5 Custom 12-Zone Screen Mirroring" Style="{StaticResource EndsLabel}"/>
-                                                <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
-                                                          IsChecked="{Binding DeviceConfig.Apex5Custom12ZoneEnabled, Mode=TwoWay}"/>
-                                            </controls:SettingRow>
-                                            <StackPanel Visibility="{Binding DeviceConfig.Apex5Custom12ZoneEnabled, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,4,0,6">
-                                                <TextBlock Text="Identify Physical Zone (1-12, left to right) — clicks blink that LED white for 0.7s:"
-                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,0,0,6"/>
-                                                <WrapPanel Margin="0,0,0,8">
-                                                    <ui:Button Content="1" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="1" Margin="0,0,4,4" Padding="8,4" ToolTip="Top-left banner (left half, raw LED 1)"/>
-                                                    <ui:Button Content="2" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="0" Margin="0,0,4,4" Padding="8,4" ToolTip="Top-left banner (right half, raw LED 0)"/>
-                                                    <ui:Button Content="3" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="2" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="4" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="3" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="5" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="4" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="6" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="5" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="7" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="6" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="8" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="7" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="9" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="8" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="10" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="9" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="11" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="10" Margin="0,0,4,4" Padding="8,4"/>
-                                                    <ui:Button Content="12" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="11" Margin="0,0,4,4" Padding="8,4"/>
-                                                </WrapPanel>
-                                                <controls:SettingRow Grow="True" MinHeight="44">
-                                                    <TextBlock Text="12-Zone Rects &amp; LED Map" Style="{StaticResource DzSubLabel}"/>
-                                                    <TextBox Text="{Binding DeviceConfig.Apex5Custom12ZoneLayout, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                             ToolTip="12 semicolon-separated entries: x,y,w,h:ledIndex (normalised 0.0-1.0, LED 0-11)"
-                                                             MinWidth="220"/>
-                                                    <ui:Button Command="{Binding DeviceConfig.ResetApex5Custom12ZoneLayoutCommand}" Style="{StaticResource ResetButton}" ToolTip="Reset 12-zone layout to default"/>
-                                                </controls:SettingRow>
-                                                <controls:SettingRow Grow="True" MinHeight="44">
-                                                    <TextBlock Text="Dock Wake Fast Retries (every 5s)" Style="{StaticResource DzSubLabel}"/>
-                                                    <Slider Minimum="0" Maximum="60" TickFrequency="2" IsSnapToTickEnabled="True"
-                                                            Value="{Binding DeviceConfig.Apex5DockFastRetries, Mode=TwoWay}" VerticalAlignment="Center"/>
-                                                    <TextBlock Text="{Binding DeviceConfig.Apex5DockFastRetries}" VerticalAlignment="Center" MinWidth="28" TextAlignment="Right" Margin="8,0,4,0"/>
-                                                    <ui:Button Command="{Binding DeviceConfig.ResetApex5DockFastRetriesCommand}" Style="{StaticResource ResetButton}" ToolTip="Reset fast retries to default (12)"/>
-                                                </controls:SettingRow>
-                                                <TextBlock Text="Tip: Set brightness &amp; vibration to 100% once in Space Station onboard memory, then adjust them anytime using PadForge's Brightness and Overall Gain sliders."
-                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,4"/>
-                                            </StackPanel>
                                         </StackPanel>
 
                                         <!-- Smooth toggle (ColorCycle): blend or hop between palette colors -->
@@ -18234,7 +18193,57 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Row 4: Two-Column Grid (Installed Game Libraries | Settings Backup & Restore) -->
+                        <!-- Card 4: Apex 5 Lighting (12-Zone Screen Mirroring) -->
+                        <Border Style="{StaticResource CardBorder}" Margin="0,14,0,0"
+                                IsEnabled="{Binding DeviceConfig.PeripheralLightingEnabled}">
+                            <StackPanel>
+                                <TextBlock Text="Apex 5 Lighting (12-Zone Screen Mirroring)" Style="{StaticResource SectionTitle}" Margin="0,0,0,6"/>
+                                <TextBlock Text="Controls Apex 5-specific 12-zone RGB mirroring, LED testing, and dock wake retries. Use the Lights &amp; Sound tab for standard RGB modes, brightness, and palettes."
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                                <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="40">
+                                    <TextBlock Text="Apex 5 Custom 12-Zone Screen Mirroring" Style="{StaticResource EndsLabel}"/>
+                                    <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                              IsChecked="{Binding DeviceConfig.Apex5Custom12ZoneEnabled, Mode=TwoWay}"/>
+                                </controls:SettingRow>
+                                <StackPanel Visibility="{Binding DeviceConfig.Apex5Custom12ZoneEnabled, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,4,0,2">
+                                    <TextBlock Text="Identify Physical Zone (1-12, left to right) - clicks blink that LED white for 0.7s:"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,0,0,6"/>
+                                    <WrapPanel Margin="0,0,0,8">
+                                        <ui:Button Content="1" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="1" Margin="0,0,4,4" Padding="8,4" ToolTip="Top-left banner (left half, raw LED 1)"/>
+                                        <ui:Button Content="2" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="0" Margin="0,0,4,4" Padding="8,4" ToolTip="Top-left banner (right half, raw LED 0)"/>
+                                        <ui:Button Content="3" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="2" Margin="0,0,4,4" Padding="8,4"/>
+                                        <ui:Button Content="4" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="3" Margin="0,0,4,4" Padding="8,4"/>
+                                        <ui:Button Content="5" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="4" Margin="0,0,4,4" Padding="8,4"/>
+                                        <ui:Button Content="6" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="5" Margin="0,0,4,4" Padding="8,4"/>
+                                        <ui:Button Content="7" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="6" Margin="0,0,4,4" Padding="8,4"/>
+                                        <ui:Button Content="8" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="7" Margin="0,0,4,4" Padding="8,4"/>
+                                        <ui:Button Content="9" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="8" Margin="0,0,4,4" Padding="8,4"/>
+                                        <ui:Button Content="10" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="9" Margin="0,0,4,4" Padding="8,4"/>
+                                        <ui:Button Content="11" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="10" Margin="0,0,4,4" Padding="8,4"/>
+                                        <ui:Button Content="12" Command="{Binding DeviceConfig.IdentifyApex5LedCommand}" CommandParameter="11" Margin="0,0,4,4" Padding="8,4"/>
+                                    </WrapPanel>
+                                    <controls:SettingRow Grow="True" MinHeight="40">
+                                        <TextBlock Text="12-Zone Rects &amp; LED Map" Style="{StaticResource DzSubLabel}"/>
+                                        <TextBox Text="{Binding DeviceConfig.Apex5Custom12ZoneLayout, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 ToolTip="12 semicolon-separated entries: x,y,w,h:ledIndex (normalised 0.0-1.0, LED 0-11)"
+                                                 MinWidth="260"/>
+                                        <ui:Button Command="{Binding DeviceConfig.ResetApex5Custom12ZoneLayoutCommand}" Style="{StaticResource ResetButton}" ToolTip="Reset 12-zone layout to default"/>
+                                    </controls:SettingRow>
+                                    <controls:SettingRow Grow="True" MinHeight="40">
+                                        <TextBlock Text="Dock Wake Fast Retries (every 5s)" Style="{StaticResource DzSubLabel}"/>
+                                        <Slider Minimum="0" Maximum="60" TickFrequency="2" IsSnapToTickEnabled="True"
+                                                Value="{Binding DeviceConfig.Apex5DockFastRetries, Mode=TwoWay}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding DeviceConfig.Apex5DockFastRetries}" VerticalAlignment="Center" MinWidth="28" TextAlignment="Right" Margin="8,0,4,0"/>
+                                        <ui:Button Command="{Binding DeviceConfig.ResetApex5DockFastRetriesCommand}" Style="{StaticResource ResetButton}" ToolTip="Reset fast retries to default (12)"/>
+                                    </controls:SettingRow>
+                                    <TextBlock Text="Tip: Set brightness &amp; vibration to 100% once in Space Station onboard memory, then adjust them anytime using ApexFlux's Brightness and Overall Gain sliders."
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,2"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Row 4: Two-Column Grid (Installed Game Libraries | Settings Backup & Diagnostics) -->
                         <controls:TileGridPanel MinItemWidth="460" Gap="16" RowGap="16" Balance="True" Margin="0,14,0,0">
 
                             <!-- Left Card: Installed Game Libraries -->
@@ -18290,18 +18299,18 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- Right Card: Settings Backup & Restore -->
+                            <!-- Right Card: Settings Backup & Diagnostics -->
                             <Border Style="{StaticResource CardBorder}">
                                 <StackPanel>
-                                    <TextBlock Text="Settings Backup &amp; Restore" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                                    <TextBlock Text="Settings Backup &amp; Diagnostics" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
 
-                                    <TextBlock Text="Back up &amp; restore PadForge.xml + all ApexFlux weapon profiles, loadouts, calibrations &amp; custom presets."
+                                    <TextBlock Text="Back up &amp; restore ApexFlux.xml (auto-migrates older PadForge.xml) + all ApexFlux weapon profiles, loadouts, calibrations &amp; custom presets."
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
 
                                     <WrapPanel Margin="0,0,0,6">
                                         <ui:Button Content="Backup Now"
                                                    Command="{Binding DeviceConfig.BackupApexFluxSettingsCommand}"
-                                                   ToolTip="Saves a timestamped backup of PadForge.xml + all ApexFlux weapon profiles, loadouts, calibrations &amp; presets to %LOCALAPPDATA%\PadForge\Backups."
+                                                   ToolTip="Saves a timestamped backup of ApexFlux.xml + all ApexFlux weapon profiles, loadouts, calibrations &amp; presets to %LOCALAPPDATA%\PadForge\Backups."
                                                    Padding="10,4" Margin="0,0,8,6"/>
                                         <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxBackups}"
                                                   DisplayMemberPath="DisplayName"
@@ -18313,19 +18322,27 @@
                                     <WrapPanel Margin="0,0,0,6">
                                         <TextBox Text="{Binding DeviceConfig.ApexFluxRestorePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                  MinWidth="230" MaxWidth="340" Margin="0,0,6,4" VerticalAlignment="Center"
-                                                 ToolTip="Folder path containing PadForge.xml and/or apexflux_*.json files to restore."/>
+                                                 ToolTip="Folder path containing ApexFlux.xml (or older PadForge.xml) and/or apexflux_*.json files to restore."/>
                                         <ui:Button Command="{Binding DeviceConfig.BrowseApexFluxRestoreFolderCommand}"
                                                    Icon="{ui:SymbolIcon FolderOpen20}"
                                                    ToolTip="Browse for a backup or settings folder"
                                                    Padding="8,4" Margin="0,0,8,4"/>
                                         <ui:Button Content="Restore / Import"
                                                    Command="{Binding DeviceConfig.RestoreApexFluxSettingsCommand}"
-                                                   ToolTip="Restores PadForge.xml and any ApexFlux JSON files from the selected folder (auto-backs up current settings first)."
+                                                   ToolTip="Restores ApexFlux.xml (or legacy PadForge.xml) and any ApexFlux JSON files from the selected folder (auto-backs up current settings first)."
                                                    Padding="10,4" Margin="0,0,0,4"/>
                                     </WrapPanel>
 
                                     <TextBlock Text="{Binding DeviceConfig.ApexFluxDebugReleaseSyncStatus}"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap"/>
+
+                                    <Separator Margin="0,10,0,8" Opacity="0.25"/>
+                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="38">
+                                        <TextBlock Text="Diagnostic CSV Telemetry Log" Style="{StaticResource EndsLabel}"
+                                                   ToolTip="Off by default in Release. Turn on briefly to capture a CSV log for troubleshooting trigger or calibration behavior."/>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.ApexFluxTelemetryLogEnabled, Mode=TwoWay}"/>
+                                    </controls:SettingRow>
                                 </StackPanel>
                             </Border>
 
@@ -18337,29 +18354,14 @@
                             <StackPanel>
                                 <TextBlock Text="Developer &amp; Testing Tools (Debug Only)" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
 
-                                <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="40">
-                                    <TextBlock Text="Diagnostic CSV Telemetry Log" Style="{StaticResource EndsLabel}"/>
-                                    <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
-                                              IsChecked="{Binding DeviceConfig.ApexFluxTelemetryLogEnabled, Mode=TwoWay}"/>
-                                </controls:SettingRow>
-
-                                <controls:SettingRow Grow="True" MinHeight="40">
-                                    <TextBlock Text="Trigger Engine (Debug A/B)" Style="{StaticResource DzSubLabel}"
-                                               ToolTip="Debug comparison toggle: Classic (No-Latch) vs. Combat-Aware Option A (Smooth Ramp) vs. Option B (Crisp Heavy Break)."/>
-                                    <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxTriggerEngineModeChoices}"
-                                              DisplayMemberPath="DisplayName" SelectedValuePath="Value"
-                                              SelectedValue="{Binding DeviceConfig.ApexFluxTriggerEngineMode, Mode=TwoWay}"
-                                              MinWidth="260" VerticalAlignment="Center"/>
-                                </controls:SettingRow>
-
-                                <WrapPanel Margin="0,8,0,0">
+                                <WrapPanel Margin="0,2,0,0">
                                     <ui:Button Content="Export Settings → Release"
                                                Command="{Binding DeviceConfig.ExportDebugToReleaseCommand}"
-                                               ToolTip="Saves current Debug PadForge.xml (controllers, lighting, macros, &amp; all ApexFlux settings) and copies it to Release (auto-backs up first)."
+                                               ToolTip="Saves current Debug ApexFlux.xml (controllers, lighting, macros, &amp; all ApexFlux settings) and copies it to Release (auto-backs up first)."
                                                Padding="10,4" Margin="0,0,8,4"/>
                                     <ui:Button Content="Import Settings ← Release"
                                                Command="{Binding DeviceConfig.ImportReleaseToDebugCommand}"
-                                               ToolTip="Copies Release PadForge.xml into Debug (auto-backs up first) and reloads settings immediately."
+                                               ToolTip="Copies Release ApexFlux.xml (or legacy PadForge.xml) into Debug (auto-backs up first) and reloads settings immediately."
                                                Padding="10,4" Margin="0,0,0,4"/>
                                 </WrapPanel>
                             </StackPanel>
