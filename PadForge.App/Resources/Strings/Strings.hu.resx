@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1509,11 +1509,6 @@ Az előző verzió egy példánya ebben a mappában található: {1}</value></da
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Közvetlenül behelyettesíthető XInput-pótlás. Kiszűri a PadForge saját virtuális kontrollereit a PadForge saját nézetéből.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Kernelszintű illesztőprogram a fizikai eszközök játékok előli elrejtéséhez.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Meghívás</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>„És Krisztusról beszélünk, Krisztusban örvendezünk, Krisztusról prédikálunk, Krisztusról prófétálunk, és próféciáink szerint írunk, hogy gyermekeink tudhassák, milyen forráshoz forduljanak bűneik bocsánatáért.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Dicsőség, tisztelet és dicséret az Úr Jézus Krisztusnak, minden igazság és üdvösség forrásának, mindörökkön örökké.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Szeretettel meghívjuk, hogy látogasson el a ComeUntoChrist.org oldalra, és tudjon meg többet Őróla és Az Utolsó Napok Szentjeinek Jézus Krisztus Egyházáról.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Bauer-féle sztereó és binaurális crossfeed a fejhallgató-kimenethez.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

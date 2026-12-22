@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -727,10 +727,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Ezwaka esika ya XInput kozanga mbongwana mosusu. Ebombaka ba manette virtuelle ya PadForge moko na bomoni na yango moko.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Pilote ya kernel mpo na kobomba ba appareil ya solo na masano.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Libyangi</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>“Mpe tozali kolobela Klisto, tozali kosepela na Klisto, tozali koteya Klisto, tozali kosakola Klisto, mpe tozali kokoma engebene na masakoli na biso, ete bana na biso bakoka koyeba epayi wapi bakoki kotala pona bolimbisi ya masumu na bango.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Nkembo, lokumu mpe masanzoli epai ya Nkolo Yesu Klisto, liziba ya solo nyonso mpe ya lobiko, libela na libela.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
   <data name="About_ConcentusDesc" xml:space="preserve"><value>Encodeur Opus na C# mobimba oyo etambwisaka son ya haut-parleur ya DualSense na Bluetooth. Ya Logan Stromberg.</value></data>

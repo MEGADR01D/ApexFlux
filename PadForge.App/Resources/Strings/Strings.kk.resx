@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1408,11 +1408,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>XInput орнына тікелей қойылатын балама. PadForge өз виртуалды контроллерлерін өзі көрмейтіндей сүзеді.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Физикалық құрылғыларды ойындардан жасыруға арналған ядро драйвері.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Шақыру</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>«Міне біз Мәсіх туралы айтамыз, Мәсіхке қуанамыз, Мәсіхті уағыздаймыз, Мәсіх туралы пайғамбарлық етеміз және пайғамбарлықтарымызға сәйкес жазамыз; осылайша балаларымыз күнәларының кешірілуі үшін қай қайнар‑көзден іздеу керектігін білуі үшін.»</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2‑ші Нефи 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Барлық ақиқат пен құтқарылудың қайнары Иеміз Иса Мәсіхке мәңгі-бақи даңқ, құрмет және мадақ болсын.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Сізді ComeUntoChrist.org сайтына кіріп, Ол туралы және Соңғы күндердегі әулиелердің Иса Мәсіх Шіркеуі туралы көбірек білуге шын жүректен шақырамыз.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Құлаққап шығысына арналған Bauer стерео-бинаурал кроссфиді.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

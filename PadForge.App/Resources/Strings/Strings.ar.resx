@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1408,11 +1408,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>بديل مباشر عن XInput. يستبعد وحدات التحكم الظاهرية التي ينشئها PadForge من قراءته هو نفسه.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>برنامج تشغيل على مستوى النواة لإخفاء الأجهزة الفعلية عن الألعاب.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>دعوة</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>«وَعَنِ الْمَسيحِ نَتَكَلَّمُ وَبِالْمَسيحِ نَبْتَهِجُ وَعَنِ الْمَسيحِ نَكْرِزُ وَعَنِ الْمَسيحِ نَتَنَبَّأُ، وَنَكْتُبُ حَسَبَ النُّبوءاتِ كَيْ يَعْرِفَ أَبْناؤُنا مِنْ أَيْنَ يَطْلُبونَ مَغْفِرَةَ خَطاياهُمْ.»</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 نافي 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>المجد والكرامة والتسبيح للرب يسوع المسيح، مصدر كل حق وخلاص، إلى أبد الآبدين.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>ندعوك بكل ترحاب إلى زيارة ComeUntoChrist.org ومعرفة المزيد عنه وعن كنيسة يسوع المسيح لقديسي الأيام الأخيرة.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>تغذية متقاطعة بطريقة Bauer لتحويل الستيريو إلى صوت ثنائي الأذن لإخراج سماعات الرأس.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

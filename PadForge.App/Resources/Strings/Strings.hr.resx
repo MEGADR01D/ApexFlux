@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1408,11 +1408,6 @@ Kopija prethodne verzije nalazi se u ovoj mapi: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Izravna zamjena za XInput. Uklanja vlastite virtualne kontrolere programa PadForge iz onoga što PadForge vidi.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Upravljački program jezgre za skrivanje fizičkih uređaja od igara.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Poziv</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>„I razgovaramo o Kristu, radujemo se u Kristu, propovijedamo o Kristu, prorokujemo o Kristu, i pišemo u skladu s proroštvima našim, da bi djeca naša znala prema kojem se izvoru mogu osvrnuti za otpust grijeha svojih.“</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Slava, čast i hvala Gospodinu Isusu Kristu, izvoru sve istine i spasenja, u vijeke vjekova.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Srdačno vas pozivamo da posjetite ComeUntoChrist.org i saznate više o Njemu i o Crkvi Isusa Krista svetaca posljednjih dana.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Bauerovo unakrsno miješanje (crossfeed) stereofonskog zvuka u binauralni za izlaz na slušalice.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

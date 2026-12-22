@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -841,11 +841,6 @@ Kopi ya verisiyo ibanza iri muri ubu bubiko: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Isimbura XInput mu buryo butaziguye. Ikuraho kontorola z'ikoranabuhanga za PadForge ubwayo mu byo ireba.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Driver ya kernel ihisha ibikoresho bifatika imikino.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Ubutumire</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>«Kandi tuvuga kuri Kristo, tunezerwa muri Kristo, twigisha ibya Kristo, duhanura ibya Kristo, kandi twandika dukurikije ubuhanuzi bwacu, kugira ngo abana bacu bashobore kumenya isoko bakwiriye gushakiramo ukubabarirwa kw’ibyaha byabo.»</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Icyubahiro, ikuzo n'ishimwe bibe iby'Umwami Yesu Kristo, isoko y'ukuri kose n'agakiza, iteka ryose.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Uratumiwe gusura ComeUntoChrist.org kugira ngo umenye byinshi kuri We no ku Itorero rya Yesu Kristo ry'Abera b'Iminsi ya Nyuma.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
   <data name="About_ConcentusDesc" xml:space="preserve"><value>Encoder ya Opus yanditse muri C# gusa, ikoresha amajwi ya speaker ya DualSense binyuze kuri Bluetooth. Yakozwe na Logan Stromberg.</value></data>

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -718,9 +718,6 @@
   <data name="About_OpenXInput" xml:space="preserve"><value>OpenXInput</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Awakọ̀ kernel fún fífi àwọn ẹ̀rọ gidi pamọ́ fún àwọn eré.</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>“A sì nsọ̀rọ̀ nípa Krístì, a nyọ̀ nínú Krístì, a nwãsù nípa Krístì, a nsọ-tẹ́lẹ̀ nípa Krístì, a sì nkọ̀wé gẹ́gẹ́bí àwọn ìsọtẹ́lẹ̀ wa, kí àwọn ọmọ wa lè mọ́ orísun èwo ni àwọn lè wò fún ìdáríjì ẹ̀sẹ̀ wọn.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nífáì 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Ògo, ọlá, àti ìyìn fún Olúwa Jésù Krístì, orísun gbogbo òtítọ́ àti ìgbàlà, láé àti láéláé.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
   <data name="About_SAxense" xml:space="preserve"><value>SAxense</value></data>

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1407,11 +1407,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>የXInput ቀጥተኛ ምትክ። የPadForge የራሱን ምናባዊ መቆጣጠሪያዎች ከራሱ እይታ ያጣራል።</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>አካላዊ መሣሪያዎችን ከጨዋታዎች ለመደበቅ የከርነል አሽከርካሪ።</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>ግብዣ</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>«እናም ልጆቻችን ለኃጢአታቸው ስርየት የትኛውን ምንጭ መመልከት እንዳለባቸው ያውቁ ዘንድ፣ ስለክርስቶስ እንናገራለን፣ በክርስቶስ እንደሰታለን፣ ስለክርስቶስ እንሰብካለን፣ ስለክርስቶስ ትንቢት እንናገራለን፣ እናም በትንቢታችን መሰረት እንፅፋለን።»</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 ኔፊ 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>ክብር፣ ምስጋና እና ውዳሴ የእውነትና የድኅነት ሁሉ ምንጭ ለሆነው ለጌታ ኢየሱስ ክርስቶስ ለዘላለም ዓለም ይሁን።</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>ComeUntoChrist.orgን እንዲጎበኙ እና ስለ እርሱ እና ስለ የኋለኛው ቀን ቅዱሳን የኢየሱስ ክርስቶስ ቤተክርስቲያን የበለጠ እንዲማሩ ከልብ ተጋብዘዋል።</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>ለጆሮ ማዳመጫ ውጽዓት የBauer ስቴሪዮ-ወደ-ባይኖራል ክሮስፊድ።</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

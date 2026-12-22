@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1408,11 +1408,6 @@ Një kopje e versionit të mëparshëm ndodhet në këtë dosje: {1}</value></da
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Zëvendësues XInput me instalim të drejtpërdrejtë. Filtron kontrolluesit virtualë të vetë PadForge nga pamja e tij.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Drajver kernel për fshehjen e pajisjeve fizike nga lojërat.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Një ftesë</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>«Dhe, ne flasim për Krishtin, ne gëzohemi në Krishtin, ne predikojmë për Krishtin, ne profetizojmë mbi Krishtin dhe shkruajmë sipas profecive tona, që fëmijët tanë të mund të dinë se cilit burim t’i drejtohen për heqjen e mëkateve të tyre.»</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Lavdi, nder dhe lëvdim Zotit Jezu Krisht, burimit të çdo të vërtete dhe shpëtimi, përgjithmonë e përgjithmonë.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Je ftuar përzemërsisht të vizitosh ComeUntoChrist.org dhe të mësosh më shumë për Të dhe për Kishën e Jezu Krishtit të Shenjtorëve të Ditëve të Mëvonshme.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Crossfeed stereofonik-në-binaural i Bauer për daljen e kufjeve.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

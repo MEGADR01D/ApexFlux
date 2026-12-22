@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1108,11 +1108,6 @@ Gen yon kopi vèsyon anvan an nan dosye sa a: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Ranplasman dirèk pou XInput. Li kache pwòp kontwolè vityèl PadForge yo pou PadForge pa wè yo.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Pilòt nwayo pou kache aparèy fizik devan jwèt yo.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Yon envitasyon</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>«Epi, nou pale konsènan Kris la, nou pran plezi nan Kris la, nou preche konsènan Kris la, nou pwofetize konsènan Kris la, e nou ekri daprè pwofesi nou yo, pou pitit nou yo kapab konnen nan ki sous pou yo chèche padon pou peche yo.»</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Glwa, onè ak lwanj pou Senyè Jezikri, sous tout verite ak tout delivrans, pou tout tan tout tan.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Nou envite ou ak tout kè nou pou vizite ComeUntoChrist.org pou aprann plis sou Li ak sou Legliz Jezikri pou Sen Dènye Jou yo.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Crossfeed Bauer ki konvèti stereyo an binoral pou sòti kas ekoutè.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

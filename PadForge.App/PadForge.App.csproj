@@ -29,10 +29,10 @@
     -->
     <NoWarn>$(NoWarn);CA1416;WFO0003</NoWarn>
 
-    <Product>PadForge</Product>
-    <Company>PadForge</Company>
-    <Copyright>Copyright © PadForge Contributors</Copyright>
-    <Description>PadForge — Modern controller mapping application.</Description>
+    <Product>ApexFlux</Product>
+    <Company>MEGADR01D</Company>
+    <Copyright>Copyright © 2025-2026 PadForge Contributors; Copyright © 2026 MEGADR01D (ApexFlux modifications)</Copyright>
+    <Description>ApexFlux - Flydigi Apex 5 adaptive triggers, haptics, and controller mapping (based on PadForge).</Description>
     <ApplicationIcon>Resources\PadForge.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <StartupObject>PadForge.Program</StartupObject>

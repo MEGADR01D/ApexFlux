@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1509,11 +1509,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Директна замена за XInput. Скрива виртуелне контролере програма PadForge од самог програма PadForge.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Драјвер језгра за скривање физичких уређаја од игара.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Позив</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>„И разговарамо о Христу, радујемо се у Христу, проповедамо о Христу, пророкујемо о Христу, и пишемо у складу са пророштвима нашим, да деца наша могу знати ком извору се могу обратити за опрост греха својих.“</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2. Нефи 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Слава, част и хвала Господу Исусу Христу, извору сваке истине и спасења, у векове векова.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Срдачно вас позивамо да посетите ComeUntoChrist.org и сазнате више о Њему и о Цркви Исуса Христа светаца последњих дана.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Bauer унакрсно мешање канала, из стереофонског у бинаурални звук, за излаз на слушалице.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1509,11 +1509,6 @@ Kópia predchádzajúcej verzie je v tomto priečinku: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Priama náhrada XInput. Odfiltruje vlastné virtuálne ovládače programu PadForge z jeho vlastného pohľadu.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Ovládač v režime jadra na skrývanie fyzických zariadení pred hrami.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Pozvanie</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>„A my hovoríme o Kristovi, radujeme sa v Kristovi, kážeme o Kristovi, prorokujeme o Kristovi a píšeme podľa proroctiev svojich, aby deti naše mohli vedieť, k akému prameňu majú hľadieť pre odpustenie hriechov svojich.“</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2. Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Sláva, česť a chvála Pánovi Ježišovi Kristovi, zdroju všetkej pravdy a spásy, na veky vekov.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Srdečne vás pozývame navštíviť ComeUntoChrist.org a dozvedieť sa viac o Ňom a o Cirkvi Ježiša Krista Svätých neskorších dní.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Bauerov prevod zo stereofónneho na binaurálny zvuk (crossfeed) pre výstup do slúchadiel.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

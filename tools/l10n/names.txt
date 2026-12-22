@@ -102,7 +102,6 @@ CLAPACK
 CMTelemetry
 Codemasters
 COM
-ComeUntoChrist.org
 ComfyJS
 CommunityToolkit.Mvvm
 ConToJREts

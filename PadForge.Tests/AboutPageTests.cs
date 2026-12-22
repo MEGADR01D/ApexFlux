@@ -17,8 +17,8 @@ using Strings = PadForge.Resources.Strings.Strings;
 namespace PadForge.Tests
 {
     /// <summary>
-    /// The About page as its board draws it (#574): PadForge with its version,
-    /// its update state and four buttons, then the invitation, the overview,
+    /// The About page as its board draws it (#574): ApexFlux with its version,
+    /// its update state and four buttons, then the attribution, the overview,
     /// the credits and the license. The credits show their first five rows
     /// until Show All Credits opens the list, and the field over them finds a
     /// credit by its name, its description or its license. PublishedFactsTests
@@ -48,7 +48,7 @@ namespace PadForge.Tests
             "About_License_CgTrader", "About_License_WyvrnEula", "About_License_Psf2",
         };
 
-        /// <summary>Title, PadForge, An Invitation, Overview, Built With,
+        /// <summary>Title, ApexFlux, Attribution, Overview, Built With,
         /// License. No heading has a glyph before it or reads in
         /// capitals.</summary>
         [Fact]
@@ -85,7 +85,7 @@ namespace PadForge.Tests
             string Heading(XElement card) => Attr(card.Descendants().First(e => e.Name.LocalName == "TextBlock"), "BidiText.Text");
             Assert.Equal(new[]
             {
-                "{Binding About_Testimony" + S, "{Binding About_Overview" + S, "{Binding About_BuiltWith" + S, "{Binding About_License" + S,
+                null, "{Binding About_Overview" + S, "{Binding About_BuiltWith" + S, "{Binding About_License" + S,
             }, cards.Skip(1).Select(Heading));
             Assert.All(cards.Skip(1), card => Assert.Equal("{StaticResource SectionTitle}",
                 Attr(card.Descendants().First(e => e.Name.LocalName == "TextBlock"), "Style")));

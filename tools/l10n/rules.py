@@ -190,10 +190,6 @@ def check(english, translated, script):
             agree("Pad_Lighting_ClaimLevel_Tooltip", "must contain the exact text of " + option)
     if len(shown("Pad_Lighting_RouteWindowsLightingBuiltIn")) <= len(shown("Pad_Lighting_RouteWindowsLighting")):
         agree("Pad_Lighting_RouteWindowsLightingBuiltIn", "must be longer than Pad_Lighting_RouteWindowsLighting")
-    if "25:26" not in shown("About_TestimonyRef") or shown("About_TestimonyRef") in shown("About_TestimonyScripture"):
-        agree("About_TestimonyRef", "is the verse reference alone, with 25:26, and the verse does not repeat it")
-    if "ComeUntoChrist.org" not in shown("About_TestimonyInvite"):
-        agree("About_TestimonyInvite", "must keep ComeUntoChrist.org")
     confirm = shown("Devices_DriverConfirm_TouchSenseMouse")
     if not (10 < len(shared_closing_sentence(shown("Devices_DriverConfirm_Prodikeys"), confirm)) < len(confirm)):
         agree("Devices_DriverConfirm_TouchSenseMouse", "must end with the closing sentence of Devices_DriverConfirm_Prodikeys")

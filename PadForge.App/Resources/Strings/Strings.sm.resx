@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -505,10 +505,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Sui XInput e faigofie ona tuʻu i ai. E faʻamama masini taʻalo faʻafoliga a le PadForge mai lana lava vaʻaiga.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Kernel driver mo le nanāina o masini moni mai taʻaloga.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>O se Valaʻaulia</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>“Ma ua matou tautalatala e uiga ia Keriso, ua matou olioli ia Keriso, ua matou tala’i atu e uiga ia Keriso, ua matou vavalo e uiga ia Keriso, ma ua matou tusitusi foi e tusa ma a matou valoaga, ina ia mafai ona iloa e a matou fanau po o le a le punavai e mafai ona latou tepa taula’i i ai mo se faamagaloga o a latou agasala.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nifae 25:26</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Ua valaʻaulia ma le faʻaaloalo oe e asiasi i le ComeUntoChrist.org ma aʻoaʻo atili e uiga ia te Ia ma Le Ekalesia a Iesu Keriso o le Au Paia o Aso e Gata Ai.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
   <data name="About_ConcentusDesc" xml:space="preserve"><value>Encoder Opus i le C# atoa e faʻagaoioia ai le leo o le speaker DualSense e ala i le Bluetooth. Na saunia e Logan Stromberg.</value></data>

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -479,8 +479,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Drop-in na kasalili kan XInput. Sinasala kaini an sadiring mga virtual controller kan PadForge sa sadiri niyang view.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Kernel driver sa pagtago kan mga pisikal na device sa mga game.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Sarong Imbitasyon</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nephi 25:26</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
   <data name="About_ConcentusDesc" xml:space="preserve"><value>Pure C# na Opus encoder na nagpapaandar kan audio kan speaker kan DualSense paagi sa Bluetooth. Ni Logan Stromberg.</value></data>

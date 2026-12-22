@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1408,11 +1408,6 @@ Aurreko bertsioaren kopia bat karpeta honetan dago: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>XInput-en ordezko zuzena. PadForge-ren beraren kontrolagailu birtualak iragazten ditu bere ikuspegitik.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Gailu fisikoak jokoetatik ezkutatzeko nukleo-kontrolatzailea.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Gonbidapen bat</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>«Eta Kristori buruz hitz egiten dugu, Kristorengan pozten gara, Kristori buruz predikatzen dugu, Kristori buruz profetizatzen dugu, eta gure profezien arabera idazten dugu, gure seme-alabek jakin dezaten zein iturritara jo dezaketen beren bekatuen barkamenaren bila.»</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Aintza, ohore eta gorespen Jesukristo Jaunari, egia eta salbamen ororen iturriari, mendeen mendeetan.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Bihotzez gonbidatzen zaitugu ComeUntoChrist.org gunea bisitatzera eta Hari buruz eta Azken Egunetako Santuen Jesukristoren Elizari buruz gehiago jakitera.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Bauer-en crossfeed estereofoniko-binaurala, entzungailuen irteerarako.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1408,11 +1408,6 @@ Kopja tal-verżjoni ta' qabel tinsab f'dan il-folder: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Sostitut dirett għal XInput. Ineħħi l-kontrolluri virtwali ta' PadForge mil-lista li jara PadForge innifsu.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Driver tal-kernel biex jinħbew apparati fiżiċi mil-logħob.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Stedina</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>“U aħna nitkellmu dwar Kristu, aħna nifirħu fi Kristu, aħna nxandru ’l Kristu, aħna nħabbru dwar Kristu, u aħna niktbu skont il‑profeziji tagħna, biex uliedna jkunu jafu lejn liema sors għandhom iħarsu għall‑maħfra ta’ dnubiethom.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Glorja, ġieħ u tifħir lill-Mulej Ġesù Kristu, l-għajn ta' kull verità u salvazzjoni, għal dejjem ta' dejjem.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Int mistieden b'qalb tajba żur ComeUntoChrist.org u kun af aktar dwar Hu u dwar The Church of Jesus Christ of Latter-day Saints.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Crossfeed stereofoniku għal binawrali ta' Bauer għall-output tal-headphones.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

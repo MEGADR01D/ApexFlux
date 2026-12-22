@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1408,11 +1408,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Пряма заміна XInput. Відфільтровує власні віртуальні контролери PadForge з того, що бачить сам PadForge.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Драйвер ядра для приховування фізичних пристроїв від ігор.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Запрошення</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>«І ми говоримо про Христа, ми втішаємося у Христі, ми проповідуємо Христа, ми пророкуємо про Христа, і ми записуємо наші пророцтва, щоб наші діти могли знати, до якого джерела їм звертатися за прощенням їхніх гріхів».</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Нефій 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Слава, честь і хвала Господу Ісусу Христу, джерелу всієї істини та спасіння, на віки вічні.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Щиро запрошуємо вас відвідати ComeUntoChrist.org і дізнатися більше про Нього та про Церкву Ісуса Христа Святих Останніх Днів.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Кросфід Bauer stereophonic-to-binaural для виходу на навушники.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

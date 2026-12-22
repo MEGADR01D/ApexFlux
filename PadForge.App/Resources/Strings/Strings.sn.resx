@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -433,11 +433,6 @@
   <data name="About_HIDMaestro" xml:space="preserve"><value>HIDMaestro</value></data>
   <data name="About_OpenXInput" xml:space="preserve"><value>OpenXInput</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Kokero</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>”Uye tinotaura nezvaKristu, tinofara muna Kristu, tinoparidza nezvaKristu, tinoporofita nezvaKristu, uye tinonyora maererano nechiporofita chedu, kuti vana vedu vagoziva kwekuenda kana votsvaka kuregererwa zvitema zvavo.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nifai 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Kubwinya, rukudzo nerumbidzo kuna Ishe Jesu Kristu, tsime rechokwadi chose noruponeso, nokusingaperi-peri.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Munokokwa nomwoyo wose kuti mushanyire ComeUntoChrist.org mudzidze zvakawanda nezvake uye neChechi yaJesu Kristu yeVatendi veMazuva Ekupedzisira.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
   <data name="About_SAxense" xml:space="preserve"><value>SAxense</value></data>

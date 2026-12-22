@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -292,9 +292,6 @@
   <data name="About_HIDMaestro" xml:space="preserve"><value>HIDMaestro</value></data>
   <data name="About_OpenXInput" xml:space="preserve"><value>OpenXInput</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>“Na yɛka Kristo ho asɛm, yɛdi dɛ wɔ Kristo mu, yɛbɔ Kristo nsɛmpa no ho dawuro, yɛhyɛ Kristo ho nkɔm, na yɛtwerɛ sɛdeɛ yɛn nkɔmhyɛ teɛ no, ama yɛn mma ahunu baabi korɔ a ɛsɛ sɛ wɔkɔhwehwɛ bɔnefakyɛ.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nifae 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Anuonyam, nidi ne ayeyi nka Awurade Yesu Kristo, nokware ne nkwagye nyinaa fibea, daa daa.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
   <data name="About_SAxense" xml:space="preserve"><value>SAxense</value></data>

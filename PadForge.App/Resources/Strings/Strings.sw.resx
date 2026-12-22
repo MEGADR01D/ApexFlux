@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1404,11 +1404,6 @@ Nakala ya toleo la awali iko kwenye folda hii: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Mbadala wa XInput wa kuchomeka moja kwa moja. Huchuja vidhibiti pepe vya PadForge visionekane kwake yenyewe.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Kiendeshi cha kernel cha kuficha vifaa halisi kutoka kwa michezo.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Mwaliko</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>“Na tunazungumza kuhusu Kristo, tunafurahia katika Kristo, tunahubiri kuhusu Kristo, tunatoa unabii kumhusu Kristo, na tunaandika kulingana na unabii wetu, ili watoto wetu wajue asili ya kutegemea msamaha wa dhambi zao.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Utukufu, heshima, na sifa kwa Bwana Yesu Kristo, chanzo cha kweli yote na wokovu, milele na milele.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Unakaribishwa kwa furaha kutembelea ComeUntoChrist.org na kujifunza zaidi kumhusu Yeye na Kanisa la Yesu Kristo la Watakatifu wa Siku za Mwisho.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Crossfeed ya Bauer ya stereophonic-hadi-binaural kwa towe la vipokea sauti vya kichwani.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

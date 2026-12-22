@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1408,11 +1408,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>ຕົວແທນ XInput ທີ່ໃສ່ແທນໄດ້ທັນທີ. ກັ່ນຕອງຕົວຄວບຄຸມສະເໝືອນຂອງ PadForge ເອງອອກຈາກມຸມມອງຂອງມັນ.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>ໄດຣເວີເຄີເນວສຳລັບເຊື່ອງອຸປະກອນຈິງຈາກເກມ.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>ຄຳເຊື້ອເຊີນ</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>“ແລະ ພວກເຮົາ ເວົ້າເຖິງພຣະຄຣິດ, ພວກເຮົາປິຕິຍິນດີໃນພຣະຄຣິດ, ພວກເຮົາສັ່ງສອນເລື່ອງພຣະຄຣິດ, ພວກເຮົາ ທຳນາຍເຖິງພຣະຄຣິດ, ແລະ ພວກເຮົາບັນທຶກຕາມຄຳທຳນາຍຂອງພວກເຮົາ ເພື່ອ ລູກຫລານຂອງພວກເຮົາ ຈະໄດ້ຮູ້ວ່າ ພວກເຂົາຈະຫລຽວຫາແຫລ່ງໃດເພື່ອ ການປົດບາບຂອງພວກເຂົາ.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 ນີໄຟ 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>ລັດສະໝີ, ກຽດຕິຍົດ ແລະ ຄຳສັນລະເສີນ ຈົ່ງມີແດ່ອົງພຣະເຢຊູຄຣິດເຈົ້າ, ຜູ້ເປັນແຫຼ່ງແຫ່ງຄວາມຈິງ ແລະ ຄວາມລອດທັງປວງ, ຕະຫຼອດໄປເປັນນິດ.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>ຂໍເຊີນທ່ານຢ່າງອົບອຸ່ນໃຫ້ເຂົ້າເບິ່ງ ComeUntoChrist.org ແລະ ຮຽນຮູ້ເພີ່ມເຕີມກ່ຽວກັບພຣະອົງ ແລະ ສາດສະໜາຈັກຂອງພຣະເຢຊູຄຣິດແຫ່ງໄພ່ພົນຍຸກສຸດທ້າຍ.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>ການປະສົມສຽງຂ້າມຊ່ອງຈາກສະເຕຣິໂອເປັນແບບສອງຫູ ຂອງ Bauer ສຳລັບເອົາພຸດຫູຟັງ.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

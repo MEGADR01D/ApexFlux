@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1509,11 +1509,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Άμεσο υποκατάστατο του XInput. Φιλτράρει τα εικονικά χειριστήρια του ίδιου του PadForge ώστε να μην τα βλέπει το ίδιο.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Πρόγραμμα οδήγησης πυρήνα για την απόκρυψη φυσικών συσκευών από τα παιχνίδια.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Μια πρόσκληση</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>«Και μιλούμε για τον Χριστό, χαιρόμαστε με τον Χριστό, κηρύττουμε για τον Χριστό, προφητεύουμε για τον Χριστό, και γράφουμε σύμφωνα με τις προφητείες μας, ώστε τα παιδιά μας να ξέρουν σε ποια πηγή να στραφούν για άφεση των αμαρτιών τους.»</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>Νεφί Β΄ 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Δόξα, τιμή και αίνος στον Κύριο Ιησού Χριστό, την πηγή κάθε αλήθειας και σωτηρίας, στους αιώνες των αιώνων.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Σας προσκαλούμε θερμά να επισκεφθείτε το ComeUntoChrist.org και να μάθετε περισσότερα για Εκείνον και για την Εκκλησία του Ιησού Χριστού των Αγίων των Τελευταίων Ημερών.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Διασταυρούμενη τροφοδοσία (crossfeed) Bauer, από στερεοφωνικό σε αμφιωτικό ήχο, για έξοδο ακουστικών.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

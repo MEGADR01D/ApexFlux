@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1408,8 +1408,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>XInput નો ડ્રૉપ-ઇન વિકલ્પ. PadForge ના પોતાના વર્ચ્યુઅલ કંટ્રોલરને તેના પોતાના દૃશ્યમાંથી ફિલ્ટર કરે છે.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>ભૌતિક ઉપકરણોને ગેમ્સથી છુપાવવા માટેનો કર્નલ ડ્રાઇવર.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>એક આમંત્રણ</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>પ્રભુ ઈસુ ખ્રિસ્તને મહિમા, સન્માન અને સ્તુતિ, જે સર્વ સત્ય અને ઉદ્ધારનો સ્રોત છે, સદાકાળ સુધી.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>હેડફોન આઉટપુટ માટે Bauer stereophonic-to-binaural crossfeed.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

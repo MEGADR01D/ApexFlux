@@ -2,12 +2,12 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 
-[assembly: AssemblyTitle("PadForge")]
-[assembly: AssemblyDescription("PadForge — Modern controller mapping application.")]
+[assembly: AssemblyTitle("ApexFlux")]
+[assembly: AssemblyDescription("ApexFlux - Flydigi Apex 5 adaptive triggers, haptics, and controller mapping (based on PadForge).")]
 [assembly: AssemblyConfiguration("")]
-[assembly: AssemblyCompany("PadForge")]
-[assembly: AssemblyProduct("PadForge")]
-[assembly: AssemblyCopyright("Copyright © PadForge Contributors")]
+[assembly: AssemblyCompany("MEGADR01D")]
+[assembly: AssemblyProduct("ApexFlux")]
+[assembly: AssemblyCopyright("Copyright © 2025-2026 PadForge Contributors; Copyright © 2026 MEGADR01D (ApexFlux modifications)")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 

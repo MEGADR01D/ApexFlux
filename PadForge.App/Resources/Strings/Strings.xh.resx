@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -687,8 +687,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Into ethatha indawo ye-XInput ngokuthe ngqo. Ihluza izilawuli ezibonakalayo ze-PadForge kumbono wayo.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Idrayiva ye-kernel yokufihla izixhobo zomzimba kwimidlalo.</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>“Kwaye sithetha ngoKrestu, siyagcoba kuKrestu, sishumayela ngoKrestu, siprofetha ngoKrestu, kwaye sibhala ngokweziprofetho zethu, ukuze abantwana bethu bazi ukuba nguwuphina umthombo abanokukhangela kuwo ukuze baxolelwe izono zabo.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nifayi 25:26</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
   <data name="About_ConcentusDesc" xml:space="preserve"><value>I-Opus encoder ye-C# esulungekileyo eqhuba iaudio yesipikha se-DualSense nge-Bluetooth. NguLogan Stromberg.</value></data>

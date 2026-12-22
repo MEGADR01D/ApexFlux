@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -522,8 +522,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Cholowa m’malo cha XInput. Imabisa makontrola a pakompyuta a PadForge kuti PadForge yokha isawaone.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Dalaivala ya kernel yobisa zipangizo zenizeni kwa masewera.</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>“Ndipo timakamba za Khristu, timakondwera mwa Khristu, timalalikira za Khristu, timanenera za Khristu, ndipo timalemba molingana ndi mauneneri athu, kuti ana athu adziwe gwero limene angayang’anire pa chikhululukiro cha machimo awo.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefi 25:26</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
   <data name="About_ConcentusDesc" xml:space="preserve"><value>Opus encoder ya C# yokha yomwe imayendetsa mawu a sipikala ya DualSense kudzera pa Bluetooth. Yolembedwa ndi Logan Stromberg.</value></data>

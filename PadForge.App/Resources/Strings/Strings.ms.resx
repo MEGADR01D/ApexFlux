@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1408,11 +1408,6 @@ Salinan versi sebelumnya berada dalam folder ini: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Pengganti XInput terus pakai. Menapis pengawal maya PadForge sendiri daripada pandangannya sendiri.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Pemacu kernel untuk menyembunyikan peranti fizikal daripada permainan.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Satu Jemputan</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>“Dan kita berbicara berkenaan Kristus, kita berbahagia dalam Kristus, kita berkhutbah berkenaan Kristus, kita bernubuat berkenaan Kristus, dan kita menulis menurut nubuat-nubuat kita, agar anak-anak kita dapat mengetahui kepada punca mana mereka dapat berpaling bagi pengampunan dosa-dosa mereka.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Kemuliaan, kehormatan, dan pujian kepada Tuhan Yesus Kristus, sumber segala kebenaran dan keselamatan, selama-lamanya.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Anda dijemput dengan hangat untuk melawat ComeUntoChrist.org dan mengetahui lebih lanjut tentang-Nya serta The Church of Jesus Christ of Latter-day Saints.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Crossfeed stereofonik-ke-binaural Bauer untuk output fon kepala.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

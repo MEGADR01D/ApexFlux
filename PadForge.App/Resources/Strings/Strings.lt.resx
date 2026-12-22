@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1404,11 +1404,6 @@ Ankstesnės versijos kopija yra šiame aplanke: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Tiesioginis XInput pakaitalas. Neleidžia „PadForge“ matyti savo pačios virtualių valdiklių.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Branduolio tvarkyklė fiziniams įrenginiams nuo žaidimų slėpti.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Kvietimas</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>„Ir mes kalbame apie Kristų, mes džiūgaujame Kristumi, mes pamokslaujame apie Kristų, mes pranašaujame apie Kristų, ir mes rašome sulig savo pranašystėmis, kad mūsų vaikai žinotų, į kokį šaltinį jie gali žvelgti savo nuodėmių atleidimo.“</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefio knyga 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Šlovė, garbė ir pagyrimas Viešpačiui Jėzui Kristui, visos tiesos ir išgelbėjimo šaltiniui, per amžių amžius.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Nuoširdžiai kviečiame apsilankyti ComeUntoChrist.org ir sužinoti daugiau apie Jį ir Pastarųjų dienų šventųjų Jėzaus Kristaus Bažnyčią.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Bauer stereofoninio į binauralinį garsą kryžminis maišymas ausinių išvesčiai.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

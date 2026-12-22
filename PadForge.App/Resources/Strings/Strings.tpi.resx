@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -844,8 +844,6 @@ Kopi bilong olpela vesen i stap long dispela folda: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Senis bilong XInput yu putim long ples bilong en. I haitim ol virtual kontrola bilong PadForge yet long ai bilong em yet.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Kernel draiva bilong haitim ol tru masin long ol gem.</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>“Na mipela tok long Krais, mipela amamas long Krais, mipela autim toktok long Krais, Mipela profesai long Krais, na mipela raitim olsem long ol profesi bilong mipela, olsem ol lain pikinini bilong mipela bai save long we ol bai lukluk long rausim sin bilong ol.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nifai 25:26</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
   <data name="About_ConcentusDesc" xml:space="preserve"><value>Opus encoder long C# tasol i salim saun bilong spika bilong DualSense long Bluetooth. Logan Stromberg i wokim.</value></data>

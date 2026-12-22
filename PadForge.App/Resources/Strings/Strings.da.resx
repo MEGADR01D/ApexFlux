@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1509,11 +1509,6 @@ Der ligger en kopi af den tidligere version i denne mappe: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Direkte erstatning for XInput. Filtrerer de virtuelle controllere, som PadForge selv opretter, ud af det, PadForge selv ser.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Kernedriver til at skjule fysiske enheder for spil.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>En invitation</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>”Og vi taler om Kristus, vi fryder os i Kristus, vi prædiker om Kristus, vi profeterer om Kristus, og vi skriver i overensstemmelse med vore profetier, for at vore børn kan vide, til hvilken kilde de kan se hen for at få forladelse for deres synder.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>Nefis Anden Bog 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Herlighed, ære og pris være Herren Jesus Kristus, kilden til al sandhed og frelse, i al evighed.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Du inviteres varmt til at besøge ComeUntoChrist.org og lære mere om Ham og Jesu Kristi Kirke af Sidste Dages Hellige.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Bauers crossfeed fra stereofonisk til binaural lyd til hovedtelefoner.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

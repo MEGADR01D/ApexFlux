@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -676,11 +676,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Kapuli sang XInput nga direkta mabutang. Ginasala ang kaugalingon nga mga virtual controller sang PadForge sa iya kaugalingon nga pagtan-aw.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Kernel driver para sa pagtago sang mga pisikal nga device sa mga game.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Isa ka Pag-agda</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>“Kag nagahambal kita parte kay Cristo, nagakasadya kita kay Cristo, nagawali kita parte kay Cristo, nagapropesiya kita parte kay Cristo, kag nagasulat kita suno sa aton mga propesiya, agud nga mahibal-an sang aton mga kaanakan kon sa ano nga ginhalinan sila mahimo nga magsalig para sa kapatawaran sang ila mga sala.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Himaya, dungog, kag dayaw sa Ginoong Jesucristo, ang tuburan sang tanan nga kamatuoran kag kaluwasan, tubtob sa wala sing katapusan.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Ginaagda ka gid nga magbisita sa ComeUntoChrist.org kag magtuon pa parte sa Iya kag sa Ang Simbahan ni Jesucristo sang mga Santos sa Ulihi nga mga Adlaw.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
   <data name="About_ConcentusDesc" xml:space="preserve"><value>Puro nga C# Opus encoder nga nagapadalagan sang audio sang speaker sang DualSense paagi sa Bluetooth. Ni Logan Stromberg.</value></data>

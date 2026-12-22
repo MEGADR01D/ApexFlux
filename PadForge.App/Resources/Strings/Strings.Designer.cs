@@ -3036,11 +3036,6 @@ public class Strings : INotifyPropertyChanged
     public string About_OpenXInputDesc => Get("About_OpenXInputDesc");
     public string About_HidHide => Get("About_HidHide");
     public string About_HidHideDesc => Get("About_HidHideDesc");
-    public string About_Testimony => Get("About_Testimony");
-    public string About_TestimonyScripture => Get("About_TestimonyScripture");
-    public string About_TestimonyDoxology => Get("About_TestimonyDoxology");
-    public string About_TestimonyInvite => Get("About_TestimonyInvite");
-    public string About_TestimonyRef => Get("About_TestimonyRef");
     public string Pad_MidiChannel => Get("Pad_MidiChannel");
     public string Pad_MidiOutput_Title => Get("Pad_MidiOutput_Title");
     public string Pad_MidiChannelTooltip => Get("Pad_MidiChannelTooltip");

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1509,11 +1509,6 @@
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>جایگزین مستقیم XInput. کنترلرهای مجازی خود PadForge را از دید خودش فیلتر می‌کند.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>درایور هسته برای پنهان کردن دستگاه‌های فیزیکی از بازی‌ها.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>یک دعوت</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>«و ما از مسیح می گوییم، در مسیح شادمانی می کنیم، از مسیح موعظه می کنیم، از مسیح نبوّت می کنیم، و برپایۀ نبوّت هایمان می نویسیم، که فرزندانمان بتوانند بدانند برای آمرزش گناهانشان به دنبال چه سرچشمه ای باشند.»</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2 نیفای 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>جلال، عزت و ستایش بر خداوند عیسی مسیح، سرچشمه هر حقیقت و نجات، تا ابدالآباد.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>صمیمانه دعوت می‌شوید از ComeUntoChrist.org دیدن کنید و درباره او و کلیسای عیسی مسیح مقدسین آخرین زمان بیشتر بدانید.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>کراس‌فید استریوفونیک به باینورال Bauer برای خروجی هدفون.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -927,7 +927,6 @@ Un kópia di vérson anterior sta na es pasta: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Sustituison direta di XInput. Ta filtra komandus virtual di PadForge di se propi vista.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Driver di kernel pa skondi dispozitivus físiku di jogus.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Un konviti</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
   <data name="About_ConcentusDesc" xml:space="preserve"><value>Enkoder Opus en C# puru ki ta manda áudiu di koluna di DualSense pa Bluetooth. Di Logan Stromberg.</value></data>

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -1509,11 +1509,6 @@ Kopio edellisestä versiosta on tässä kansiossa: {1}</value></data>
   <data name="About_OpenXInputDesc" xml:space="preserve"><value>Suora XInput-korvaaja. Suodattaa PadForge-sovelluksen omat virtuaaliohjaimet pois sen omasta näkymästä.</value></data>
   <data name="About_HidHide" xml:space="preserve"><value>HidHide</value></data>
   <data name="About_HidHideDesc" xml:space="preserve"><value>Ydintilan ajuri fyysisten laitteiden piilottamiseen peleiltä.</value></data>
-  <data name="About_Testimony" xml:space="preserve"><value>Kutsu</value></data>
-  <data name="About_TestimonyScripture" xml:space="preserve"><value>”Ja me puhumme Kristuksesta, me riemuitsemme Kristuksessa, me saarnaamme Kristuksesta, me profetoimme Kristuksesta ja me kirjoitamme profetioidemme mukaisesti, jotta lapsemme tietäisivät, mistä lähteestä he voivat odottaa syntiensä anteeksiantoa.”</value></data>
-  <data name="About_TestimonyRef" xml:space="preserve"><value>2. Nefi 25:26</value></data>
-  <data name="About_TestimonyDoxology" xml:space="preserve"><value>Kunnia, kiitos ja ylistys Herralle Jeesukselle Kristukselle, kaiken totuuden ja pelastuksen lähteelle, aina ja iankaikkisesti.</value></data>
-  <data name="About_TestimonyInvite" xml:space="preserve"><value>Sinut kutsutaan lämpimästi käymään sivustolla ComeUntoChrist.org ja oppimaan lisää Hänestä ja Myöhempien Aikojen Pyhien Jeesuksen Kristuksen Kirkosta.</value></data>
   <data name="About_Bs2b" xml:space="preserve"><value>bs2b</value></data>
   <data name="About_Bs2bDesc" xml:space="preserve"><value>Bauer-ristisyöttö (stereosta binauraaliseen) kuulokelähtöön.</value></data>
   <data name="About_Concentus" xml:space="preserve"><value>Concentus</value></data>
