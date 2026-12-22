@@ -310,7 +310,7 @@ namespace PadForge.Services
         /// <summary>Put at the front of the relaunch so the new copy can say
         /// it was updated.</summary>
         internal const string UpdatedSwitch = "--updated";
-        internal const string ExeName = "PadForge.exe";
+        internal const string ExeName = "ApexFlux.exe";
 
         /// <summary>How long a download may go without a byte. A connection
         /// that stops without a reset would otherwise wait forever, and Check

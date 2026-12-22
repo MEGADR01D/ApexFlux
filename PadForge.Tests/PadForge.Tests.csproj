@@ -52,13 +52,13 @@
        tests read each one as the app does (#505). -->
   <Target Name="CopyEveryAppSatellite" AfterTargets="CopyFilesToOutputDirectory">
     <ItemGroup>
-      <_PadForgeAppAssembly Include="@(ReferencePath)" Condition="'%(Filename)%(Extension)' == 'PadForge.dll'" />
+      <_PadForgeAppAssembly Include="@(ReferencePath)" Condition="'%(Filename)%(Extension)' == 'ApexFlux.dll' or '%(Filename)%(Extension)' == 'ApexFlux_Debug.dll'" />
     </ItemGroup>
     <PropertyGroup>
       <_PadForgeAppDirectory>@(_PadForgeAppAssembly->'%(RootDir)%(Directory)')</_PadForgeAppDirectory>
     </PropertyGroup>
     <ItemGroup>
-      <_PadForgeAppSatellite Include="$(_PadForgeAppDirectory)**\PadForge.resources.dll" />
+      <_PadForgeAppSatellite Include="$(_PadForgeAppDirectory)**\ApexFlux*.resources.dll" />
     </ItemGroup>
     <Copy SourceFiles="@(_PadForgeAppSatellite)"
           DestinationFiles="@(_PadForgeAppSatellite->'$(OutDir)%(RecursiveDir)%(Filename)%(Extension)')"

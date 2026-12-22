@@ -563,7 +563,7 @@ namespace PadForge.Common.Input
 
         private static readonly HashSet<string> s_nonGameExes = new(StringComparer.OrdinalIgnoreCase)
         {
-            "PadForge.exe", "explorer.exe", "SearchHost.exe", "ShellExperienceHost.exe",
+            "ApexFlux.exe", "ApexFlux_Debug.exe", "PadForge.exe", "explorer.exe", "SearchHost.exe", "ShellExperienceHost.exe",
             "StartMenuExperienceHost.exe", "ApplicationFrameHost.exe", "LockApp.exe",
             "Antigravity.exe", "Code.exe", "devenv.exe", "chrome.exe", "msedge.exe",
             "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "Discord.exe",

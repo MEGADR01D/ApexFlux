@@ -52,7 +52,7 @@ namespace PadForge.Common.Recording
         internal const string Opening = "Windows Application Error record ";
 
         /// <summary>The program whose records are copied.</summary>
-        internal const string Program = "PadForge.exe";
+        internal const string Program = "ApexFlux.exe";
 
         /// <summary>The exception code the .NET runtime ends a process with
         /// when an exception goes unhandled (e0434352 in this PC's log). That

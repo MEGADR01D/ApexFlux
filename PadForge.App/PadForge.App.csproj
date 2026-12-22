@@ -6,8 +6,8 @@
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <WindowsSdkPackageVersion>10.0.26100.57</WindowsSdkPackageVersion>
     <RootNamespace>PadForge</RootNamespace>
-    <AssemblyName>PadForge</AssemblyName>
-    <AssemblyName Condition="'$(Configuration)' == 'Debug'">PadForge_Debug</AssemblyName>
+    <AssemblyName>ApexFlux</AssemblyName>
+    <AssemblyName Condition="'$(Configuration)' == 'Debug'">ApexFlux_Debug</AssemblyName>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

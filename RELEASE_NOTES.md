@@ -1,6 +1,6 @@
 # ApexFlux Release Notes
 
-Built on top of upstream PadForge v6.1.4 for the Flydigi Apex 5 (`37D7:2501`, vendor HID `0xFFA0`), with zero game hooks, zero DLL injection, and RAM-only writes.
+Built on top of upstream PadForge v6.1.4 for the Flydigi Apex 5 (`37D7:2501`, vendor HID `0xFFA0`), with zero game hooks, zero DLL injection, and RAM-only writes. The portable executable is now named `ApexFlux.exe` (if upgrading from an older `PadForge.exe` build, add `ApexFlux.exe` in HidHide once).
 
 ## What's new in this release
 

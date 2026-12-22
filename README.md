@@ -2,7 +2,9 @@
 
 ApexFlux is a fork of [PadForge](https://github.com/hifihedgehog/PadForge) for the Flydigi Apex 5 (`37D7:2501`, vendor HID `0xFFA0`). It adds a combat-aware hybrid DualSense + game-audio haptics engine, weapon calibration and loadouts, 12-zone screen-mirroring RGB, and multi-store game detection.
 
-It does not hook game memory, inject DLLs, or write to the controller's onboard flash profiles.
+It includes all base PadForge v6.1.4 functionality (controller remapping, macros, gyro, racing wheels, VR, MIDI, plugins, and more). See the upstream [PadForge README](https://github.com/hifihedgehog/PadForge#readme) and [PadForge Documentation](https://padforge.org/docs/) for full guides on base features.
+
+ApexFlux does not hook game memory, inject DLLs, or write to the controller's onboard flash profiles.
 
 ## What's added on top of PadForge
 
@@ -35,16 +37,17 @@ It does not hook game memory, inject DLLs, or write to the controller's onboard 
 - Press `Ctrl+Shift+F10` (customisable) in-game for **Game Profile Calibration** (sensitivity and grip gain), or `Ctrl+Shift+F12` for **Weapon Calibration**. Shows a click-through topmost corner overlay (with configurable opacity, fade duration, and per-action toggles) and rumble confirmation in fullscreen games.
 - **Settings Backup & Restore:** `Backup Now` and `Restore / Import` snapshot `PadForge.xml` alongside all `%LOCALAPPDATA%\PadForge\apexflux_*.json` weapon, loadout, swap-rule, calibration, and custom profile files into timestamped folders. Includes a per-game Space Station Yield toggle.
 
-## Apex 5 setup notes
+## Installation and setup
 
-1. **Drivers:** Install HidHide and HIDMaestro from PadForge under `Settings -> Drivers`.
-2. **Space Station (one-time):**
-   - Set onboard brightness and grip vibration to 90-100% in Space Station and save to controller memory. After that, use PadForge's normal Brightness and Overall Gain sliders.
-   - To expose all 6 extra buttons (M1-M4, LM, RM) natively in PadForge, enable `Allow third-party apps to take over mappings` in Space Station, then close Space Station and stop `Flydigi Space Station Service` so it does not fight PadForge for `0xFFA0`.
-3. **HidHide:** Add `PadForge.exe` to HidHide's Applications list and keep `Inverse application cloak` **unchecked**. Start PadForge (`Forging`) before launching a game so the physical controller is hidden cleanly. Leave `Keep HidHide cloaks between launches` off if you want Space Station to see the controller again as soon as you close PadForge.
-4. **SignalRGB:** You can keep SignalRGB running for your dock and desk gear, just disable the virtual `Sony DualSense Controller` inside SignalRGB so it does not overwrite PadForge's lighting.
-5. **Polling rate:** If the initial benchmark picked a lower rate, set `1000 Hz` directly under `Settings -> Polling Rate`.
-6. **Start at login:** Uses a Task Scheduler XML task with working directory, normal priority, no battery block, `HighestAvailable` elevation (no UAC prompt), and tray icon recovery after sign-in or Explorer restarts.
+1. **Portable install:** Extract `ApexFlux-v6.1.4-win-x64.zip` anywhere and run `ApexFlux.exe` (Windows 10/11 x64; the .NET 10 runtime is bundled). Your existing `%LOCALAPPDATA%\PadForge` settings and profiles are preserved automatically.
+2. **Drivers:** Install HidHide and HIDMaestro inside the app under `Settings -> Drivers`.
+3. **HidHide:** Open HidHide Configuration Client, add `ApexFlux.exe` to the Applications list, and keep `Inverse application cloak` **unchecked**. If you are upgrading from an older `PadForge.exe` build, add `ApexFlux.exe` to HidHide as well. Start ApexFlux (`Forging`) before launching a game so the physical controller is hidden cleanly, and leave `Keep HidHide cloaks between launches` off if you want Space Station to see the controller again after closing ApexFlux.
+4. **Space Station (one-time):**
+   - Set onboard brightness and grip vibration to 90-100% in Space Station and save to controller memory. After that, use the app's normal Brightness and Overall Gain sliders.
+   - To expose all 6 extra buttons (M1-M4, LM, RM) natively, enable `Allow third-party apps to take over mappings` in Space Station, then close Space Station and stop `Flydigi Space Station Service` so it does not fight for `0xFFA0`.
+5. **SignalRGB:** You can keep SignalRGB running for your dock and desk gear, just disable the virtual `Sony DualSense Controller` inside SignalRGB so it does not overwrite Apex 5 lighting.
+6. **Polling rate:** If the initial benchmark picked a lower rate, set `1000 Hz` directly under `Settings -> Polling Rate`.
+7. **Start at login:** Uses a Task Scheduler XML task with working directory, normal priority, no battery block, `HighestAvailable` elevation (no UAC prompt), and tray icon recovery after sign-in or Explorer restarts.
 
 ## Building from source
 
