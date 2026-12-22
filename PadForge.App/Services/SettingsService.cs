@@ -3864,6 +3864,8 @@ namespace PadForge.Services
                         cfg.ApexFluxLoadoutFav2Hotkey = cfgData.ApexFluxLoadoutFav2Hotkey;
                     if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutFav3Hotkey))
                         cfg.ApexFluxLoadoutFav3Hotkey = cfgData.ApexFluxLoadoutFav3Hotkey;
+                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxSaveTempWeaponHotkey))
+                        cfg.ApexFluxSaveTempWeaponHotkey = cfgData.ApexFluxSaveTempWeaponHotkey;
                     cfg.ApexFluxOverlayOpacityPercent = cfgData.ApexFluxOverlayOpacityPercent;
                     cfg.ApexFluxOverlayDurationSeconds = cfgData.ApexFluxOverlayDurationSeconds;
                     cfg.ApexFluxOverlayProfileCalEnabled = cfgData.ApexFluxOverlayProfileCalEnabled;
@@ -5927,6 +5929,7 @@ namespace PadForge.Services
                 ApexFluxLoadoutFav1Hotkey = cfg.ApexFluxLoadoutFav1Hotkey,
                 ApexFluxLoadoutFav2Hotkey = cfg.ApexFluxLoadoutFav2Hotkey,
                 ApexFluxLoadoutFav3Hotkey = cfg.ApexFluxLoadoutFav3Hotkey,
+                ApexFluxSaveTempWeaponHotkey = cfg.ApexFluxSaveTempWeaponHotkey,
                 ApexFluxOverlayOpacityPercent = cfg.ApexFluxOverlayOpacityPercent,
                 ApexFluxOverlayDurationSeconds = cfg.ApexFluxOverlayDurationSeconds,
                 ApexFluxOverlayProfileCalEnabled = cfg.ApexFluxOverlayProfileCalEnabled,

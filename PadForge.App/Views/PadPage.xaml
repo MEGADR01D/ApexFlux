@@ -8122,7 +8122,7 @@
                             <StackPanel>
                                 <!-- Darker header strip with master power switch (saved per profile, ON by default) -->
                                 <Border Background="#26000000" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                        BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,8">
+                                        BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,6">
                                     <DockPanel LastChildFill="False">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Left">
                                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7E8;"
@@ -8138,6 +8138,9 @@
                                                   ToolTip="Master switch for the ApexFlux engine (saved per profile, ON by default). Runs native DualSense triggers when available and falls back to audio-driven triggers &amp; rumble when not."/>
                                     </DockPanel>
                                 </Border>
+
+                                <TextBlock Text="Runs native DualSense adaptive triggers when a game supports them, and seamlessly falls back to audio-driven adaptive triggers &amp; grip haptics when it doesn't (saved per profile, ON by default)."
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="2,0,2,6"/>
 
                                 <StackPanel IsEnabled="{Binding DeviceConfig.ApexFluxHybridEnabled}">
                                     <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="44">
@@ -8295,43 +8298,52 @@
                                 <!-- Presets stay enabled even when ApexFlux engine is OFF so competitive game profiles can be saved/switched -->
                                 <Separator Margin="0,8,0,8" Opacity="0.25"/>
 
+                                    <controls:SettingRow controls:SettingRow.Ends="True" MinHeight="38">
+                                        <TextBlock Text="Lighting Control (Saved per Profile)" Style="{StaticResource EndsLabel}"
+                                                   ToolTip="Mirrors the Lights &amp; Sound tab's Lighting Control switch and is saved per ApexFlux custom profile (ON by default). Turn OFF for competitive games to disable RGB/screen-capture lighting."/>
+                                        <CheckBox Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DeviceConfig.PeripheralLightingEnabled, Mode=TwoWay}"/>
+                                    </controls:SettingRow>
+
                                     <controls:SettingRow Grow="True" MinHeight="44">
-                                        <TextBlock Text="Genre / Game Preset" Style="{StaticResource DzSubLabel}"/>
-                                        <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxPresetChoices}"
-                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Id"
-                                                  SelectedValue="{Binding DeviceConfig.ApexFluxSelectedPresetId, Mode=TwoWay}"
-                                                  MinWidth="230" VerticalAlignment="Center">
-                                            <ComboBox.ItemContainerStyle>
-                                                <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
-                                                    <Setter Property="IsEnabled" Value="{Binding IsSelectable}"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsHeader}" Value="True">
-                                                            <Setter Property="FontWeight" Value="SemiBold"/>
-                                                            <Setter Property="Opacity" Value="0.65"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </ComboBox.ItemContainerStyle>
-                                        </ComboBox>
-                                        <ui:Button Content="Apply Preset" Command="{Binding DeviceConfig.ApplySelectedApexFluxPresetCommand}"
-                                                   ToolTip="Re-apply the base preset settings (e.g. to reset from a calibrated run or manual tweaks)."
-                                                   Margin="8,0,0,0" Padding="10,4"/>
-                                        <ui:Button Content="Save" Command="{Binding DeviceConfig.SaveSelectedApexFluxPresetCommand}"
-                                                   Visibility="{Binding DeviceConfig.IsSelectedApexFluxPresetCustom, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                   IsEnabled="{Binding DeviceConfig.IsSelectedApexFluxPresetCustom}"
-                                                   ToolTip="Overwrite the selected User Custom Profile with your current ApexFlux settings."
-                                                   Margin="6,0,0,0" Padding="10,4"/>
-                                        <ui:Button Content="+ New" Command="{Binding DeviceConfig.ToggleNewApexFluxPresetPanelCommand}"
-                                                   ToolTip="Create a new User Custom Profile from your current ApexFlux settings."
-                                                   Margin="6,0,0,0" Padding="10,4"/>
-                                        <ui:Button Content="Delete" Command="{Binding DeviceConfig.DeleteSelectedApexFluxPresetCommand}"
-                                                   Visibility="{Binding DeviceConfig.CanDeleteSelectedApexFluxPreset, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                   ToolTip="Delete the selected User Custom Profile."
-                                                   Margin="6,0,0,0" Padding="10,4"/>
-                                        <ui:Button Content="{Binding DeviceConfig.ApexFluxCalibratedHistoryButtonText}"
-                                                   Command="{Binding DeviceConfig.ToggleApexFluxCalibratedHistoryCommand}"
-                                                   ToolTip="View and apply saved timestamped calibration runs for the selected preset."
-                                                   Margin="6,0,0,0" Padding="10,4"/>
+                                        <TextBlock Text="Genre / Game Preset" Style="{StaticResource DzSubLabel}" VerticalAlignment="Top" Margin="0,10,0,0"/>
+                                        <WrapPanel VerticalAlignment="Center">
+                                            <ComboBox ItemsSource="{Binding DeviceConfig.ApexFluxPresetChoices}"
+                                                      DisplayMemberPath="DisplayName" SelectedValuePath="Id"
+                                                      SelectedValue="{Binding DeviceConfig.ApexFluxSelectedPresetId, Mode=TwoWay}"
+                                                      MinWidth="230" Margin="0,2,8,4" VerticalAlignment="Center">
+                                                <ComboBox.ItemContainerStyle>
+                                                    <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                                        <Setter Property="IsEnabled" Value="{Binding IsSelectable}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                <Setter Property="Opacity" Value="0.65"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ComboBox.ItemContainerStyle>
+                                            </ComboBox>
+                                            <ui:Button Content="Apply Preset" Command="{Binding DeviceConfig.ApplySelectedApexFluxPresetCommand}"
+                                                       ToolTip="Re-apply the base preset settings (e.g. to reset from a calibrated run or manual tweaks)."
+                                                       Margin="0,2,6,4" Padding="10,4"/>
+                                            <ui:Button Content="Save" Command="{Binding DeviceConfig.SaveSelectedApexFluxPresetCommand}"
+                                                       Visibility="{Binding DeviceConfig.IsSelectedApexFluxPresetCustom, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                       IsEnabled="{Binding DeviceConfig.IsSelectedApexFluxPresetCustom}"
+                                                       ToolTip="Overwrite the selected User Custom Profile with your current ApexFlux settings."
+                                                       Margin="0,2,6,4" Padding="10,4"/>
+                                            <ui:Button Content="+ New" Command="{Binding DeviceConfig.ToggleNewApexFluxPresetPanelCommand}"
+                                                       ToolTip="Create a new User Custom Profile from your current ApexFlux settings."
+                                                       Margin="0,2,6,4" Padding="10,4"/>
+                                            <ui:Button Content="Delete" Command="{Binding DeviceConfig.DeleteSelectedApexFluxPresetCommand}"
+                                                       Visibility="{Binding DeviceConfig.CanDeleteSelectedApexFluxPreset, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                       ToolTip="Delete the selected User Custom Profile."
+                                                       Margin="0,2,6,4" Padding="10,4"/>
+                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxCalibratedHistoryButtonText}"
+                                                       Command="{Binding DeviceConfig.ToggleApexFluxCalibratedHistoryCommand}"
+                                                       ToolTip="View and apply saved timestamped calibration runs for the selected preset."
+                                                       Margin="0,2,0,4" Padding="10,4"/>
+                                        </WrapPanel>
                                     </controls:SettingRow>
 
                                     <Border Visibility="{Binding DeviceConfig.NewApexFluxPresetPanelOpen, Converter={StaticResource BoolToVisibilityConverter}}"
@@ -8578,8 +8590,46 @@
                                                                 <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav3ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav3HotkeyCommand}" Padding="8,3" Margin="4,0"/>
                                                                 <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav3HotkeyCommand}" Padding="8,3"/>
                                                             </controls:SettingRow>
+                                                            <controls:SettingRow Grow="True" MinHeight="34">
+                                                                <TextBlock Text="Save Temp Weapon" Style="{StaticResource DzSubLabel}" ToolTip="Saves the currently active auto-detected Session Temp Weapon directly to your Weapon Library without leaving the game."/>
+                                                                <TextBox Text="{Binding DeviceConfig.ApexFluxSaveTempWeaponHotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="130" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
+                                                                <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordSaveTempWeaponButtonText}" Command="{Binding DeviceConfig.RecordApexFluxSaveTempWeaponHotkeyCommand}" Padding="8,3" Margin="4,0"/>
+                                                                <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxSaveTempWeaponHotkeyCommand}" Padding="8,3"/>
+                                                            </controls:SettingRow>
                                                         </StackPanel>
                                                     </Expander>
+
+                                                    <!-- Session Temp Weapons (RAM-only auto-detected mid-game gear swaps; auto-clears on exit) -->
+                                                    <Border Visibility="{Binding DeviceConfig.HasApexFluxSessionTempWeapons, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                            Background="#1A000000" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                            BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,6,0,2">
+                                                        <StackPanel>
+                                                            <DockPanel LastChildFill="False" Margin="0,0,0,4">
+                                                                <TextBlock Text="Session Temp Weapons (Unsaved — clears on exit)" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+                                                                <ui:Button Content="Clear All" Command="{Binding DeviceConfig.ClearAllSessionTempWeaponsCommand}" Padding="8,2" FontSize="11" DockPanel.Dock="Right"/>
+                                                            </DockPanel>
+                                                            <ItemsControl ItemsSource="{Binding DeviceConfig.ApexFluxSessionTempWeapons}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <DockPanel Margin="0,2,0,2" LastChildFill="True">
+                                                                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                                                                <ui:Button Content="Save"
+                                                                                           Command="{Binding DataContext.DeviceConfig.SaveSessionTempWeaponCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                                                           CommandParameter="{Binding}"
+                                                                                           ToolTip="Promote this silently refined temp weapon into your saved Weapon Library."
+                                                                                           Padding="8,2" FontSize="11" Margin="6,0,4,0"/>
+                                                                                <ui:Button Content="Discard"
+                                                                                           Command="{Binding DataContext.DeviceConfig.DiscardSessionTempWeaponCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                                                           CommandParameter="{Binding}"
+                                                                                           Padding="8,2" FontSize="11"/>
+                                                                            </StackPanel>
+                                                                            <TextBlock Text="{Binding DisplayName}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                                        </DockPanel>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </Border>
 
                                                     <Expander Header="Overlay &amp; Toast Settings (Opacity, Fade, Per-Action Toggles)" IsExpanded="False" Margin="0,4,0,0">
                                                         <StackPanel Margin="4,6,4,2">

@@ -1462,6 +1462,7 @@ namespace PadForge.ViewModels
                 SetApexFluxSelectedPresetIdSilent(entry.PresetId);
                 ApexFluxHybridEnabled = true;
                 Apex5Custom12ZoneEnabled = true;
+                PeripheralLightingEnabled = true;
                 ApexFluxTransientSensitivity = entry.Sensitivity;
                 ApexFluxGripGainPercent = entry.GripGainPercent;
                 ApexFluxPullDeadzonePercent = entry.PullDeadzonePercent;
@@ -2169,6 +2170,7 @@ namespace PadForge.ViewModels
                 SetApexFluxSelectedPresetIdSilent(preset.Id);
                 ApexFluxHybridEnabled = true;
                 Apex5Custom12ZoneEnabled = true;
+                PeripheralLightingEnabled = true;
                 ApexFluxTransientSensitivity = preset.TransientSensitivity;
                 ApexFluxPullDeadzonePercent = preset.PullDeadzonePercent;
                 ApexFluxMaxTriggerForcePercent = preset.MaxTriggerForcePercent;
@@ -2194,6 +2196,7 @@ namespace PadForge.ViewModels
                 SetApexFluxSelectedPresetIdSilent(custom.Id);
                 ApexFluxHybridEnabled = custom.HybridEnabled;
                 Apex5Custom12ZoneEnabled = custom.Lighting12ZoneEnabled;
+                PeripheralLightingEnabled = custom.LightingControlEnabled;
                 ApexFluxTransientSensitivity = custom.TransientSensitivity;
                 ApexFluxPullDeadzonePercent = custom.PullDeadzonePercent;
                 ApexFluxMaxTriggerForcePercent = custom.MaxTriggerForcePercent;
@@ -2249,7 +2252,8 @@ namespace PadForge.ViewModels
                     ApexFluxCustomRightTriggerRole,
                     ApexFluxYieldToSpaceStation,
                     ApexFluxHybridEnabled,
-                    Apex5Custom12ZoneEnabled);
+                    Apex5Custom12ZoneEnabled,
+                    PeripheralLightingEnabled);
                 if (saved != null)
                 {
                     // Existing custom preset list didn't change — avoid rebuilding ItemsSource so ComboBox stays rock-solid.
@@ -2283,7 +2287,8 @@ namespace PadForge.ViewModels
                     ApexFluxCustomRightTriggerRole,
                     ApexFluxYieldToSpaceStation,
                     ApexFluxHybridEnabled,
-                    Apex5Custom12ZoneEnabled);
+                    Apex5Custom12ZoneEnabled,
+                    PeripheralLightingEnabled);
                 NewApexFluxPresetName = string.Empty;
                 NewApexFluxPresetExeHint = string.Empty;
                 NewApexFluxPresetPanelOpen = false;
@@ -2719,6 +2724,57 @@ namespace PadForge.ViewModels
             }
         }
 
+        private string _apexFluxSaveTempWeaponHotkey = string.Empty;
+        public string ApexFluxSaveTempWeaponHotkey
+        {
+            get => _apexFluxSaveTempWeaponHotkey;
+            set
+            {
+                string norm = NormalizeLoadoutShortcut(value);
+                if (SetProperty(ref _apexFluxSaveTempWeaponHotkey, norm))
+                    PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SetLoadoutHotkey(4, norm);
+            }
+        }
+
+        public string ApexFluxRecordSaveTempWeaponButtonText =>
+            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingSaveTempWeaponHotkey ? "Press keys..." : "Record";
+
+        public RelayCommand RecordApexFluxSaveTempWeaponHotkeyCommand => _recSaveTempWeapon ??= new RelayCommand(() => { HookCalibrationEvents(); PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.ToggleCaptureHotkey(this, 8); });
+        private RelayCommand _recSaveTempWeapon;
+        public RelayCommand ClearApexFluxSaveTempWeaponHotkeyCommand => _clrSaveTempWeapon ??= new RelayCommand(() => ApexFluxSaveTempWeaponHotkey = string.Empty);
+        private RelayCommand _clrSaveTempWeapon;
+
+        private readonly System.Collections.ObjectModel.ObservableCollection<PadForge.Engine.ApexFlux.ApexFluxTempWeaponEntry> _apexFluxSessionTempWeapons = new();
+        public System.Collections.ObjectModel.ObservableCollection<PadForge.Engine.ApexFlux.ApexFluxTempWeaponEntry> ApexFluxSessionTempWeapons => _apexFluxSessionTempWeapons;
+
+        public bool HasApexFluxSessionTempWeapons => _apexFluxSessionTempWeapons.Count > 0;
+
+        public RelayCommand<PadForge.Engine.ApexFlux.ApexFluxTempWeaponEntry> SaveSessionTempWeaponCommand =>
+            _saveSessionTempWeaponCmd ??= new RelayCommand<PadForge.Engine.ApexFlux.ApexFluxTempWeaponEntry>(entry =>
+            {
+                if (entry == null) return;
+                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SaveTempWeaponToLibrary(entry);
+                RefreshWeaponProfileUi();
+            });
+        private RelayCommand<PadForge.Engine.ApexFlux.ApexFluxTempWeaponEntry> _saveSessionTempWeaponCmd;
+
+        public RelayCommand<PadForge.Engine.ApexFlux.ApexFluxTempWeaponEntry> DiscardSessionTempWeaponCommand =>
+            _discardSessionTempWeaponCmd ??= new RelayCommand<PadForge.Engine.ApexFlux.ApexFluxTempWeaponEntry>(entry =>
+            {
+                if (entry == null) return;
+                PadForge.Common.Input.ApexFlux.ApexFluxRuntime.DiscardSessionTempWeapon(entry.Id);
+                RefreshWeaponProfileUi();
+            });
+        private RelayCommand<PadForge.Engine.ApexFlux.ApexFluxTempWeaponEntry> _discardSessionTempWeaponCmd;
+
+        public RelayCommand ClearAllSessionTempWeaponsCommand =>
+            _clearAllSessionTempWeaponsCmd ??= new RelayCommand(() =>
+            {
+                PadForge.Common.Input.ApexFlux.ApexFluxRuntime.ClearSessionTempWeapons();
+                RefreshWeaponProfileUi();
+            });
+        private RelayCommand _clearAllSessionTempWeaponsCmd;
+
         public string ApexFluxRecordLoadoutCycleButtonText =>
             PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingLoadoutCycleHotkey ? "Press keys..." : "Record";
         public string ApexFluxRecordLoadoutFav1ButtonText =>
@@ -3029,6 +3085,11 @@ namespace PadForge.ViewModels
                         rule.TargetCategory,
                         OnSwapRuleUpdated));
                 }
+
+                // Populate RAM-only Session Temp Weapons (auto-detected mid-game gear swaps).
+                _apexFluxSessionTempWeapons.Clear();
+                foreach (var tw in PadForge.Common.Input.ApexFlux.ApexFluxRuntime.GetSessionTempWeapons())
+                    _apexFluxSessionTempWeapons.Add(tw);
             }
             finally
             {
@@ -3058,6 +3119,8 @@ namespace PadForge.ViewModels
             OnPropertyChanged(nameof(ApexFluxRecordLoadoutFav1ButtonText));
             OnPropertyChanged(nameof(ApexFluxRecordLoadoutFav2ButtonText));
             OnPropertyChanged(nameof(ApexFluxRecordLoadoutFav3ButtonText));
+            OnPropertyChanged(nameof(ApexFluxRecordSaveTempWeaponButtonText));
+            OnPropertyChanged(nameof(HasApexFluxSessionTempWeapons));
         }
 
         // Loadout Management Commands
@@ -4842,6 +4905,7 @@ namespace PadForge.ViewModels
         [XmlAttribute] public string ApexFluxLoadoutFav1Hotkey { get; set; } = "";
         [XmlAttribute] public string ApexFluxLoadoutFav2Hotkey { get; set; } = "";
         [XmlAttribute] public string ApexFluxLoadoutFav3Hotkey { get; set; } = "";
+        [XmlAttribute] public string ApexFluxSaveTempWeaponHotkey { get; set; } = "";
         [XmlAttribute] public string ApexFluxCustomLibraryFolders { get; set; } = string.Empty;
         [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode ApexFluxTriggerEngineMode { get; set; } = PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode.CombatAwareRamp;
         [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxTriggerScheme ApexFluxTriggerScheme { get; set; } = PadForge.Engine.ApexFlux.ApexFluxTriggerScheme.Symmetric;

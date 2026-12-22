@@ -724,5 +724,48 @@ namespace PadForge.Tests
             l.WeaponIds.Add("base-bow");
             Assert.Equal("SB + PB + Bow", profile.GetLoadoutDisplayName(l));
         }
+
+        [Fact]
+        public void SessionLoadoutPromotesOutOfLoadoutWeaponAndRefinesSilently()
+        {
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:session-temp" };
+            profile.EnsureLibraryInitialized();
+
+            // Active loadout only contains Light Weapon (low sub-bass ~0.22).
+            var active = profile.GetActiveLoadout();
+            active.WeaponIds.Clear();
+            active.WeaponIds.Add("base-lw");
+            profile.SyncActiveLoadoutToSlots();
+
+            var tracker = new ApexFluxSessionLoadoutTracker();
+            // Simulate 3 decisive Heavy Weapon swings (sub-bass ~0.64, loud) -> should promote Heavy Weapon (Base) in 3 swings!
+            ApexFluxTempWeaponEntry promoted = null;
+            for (int i = 0; i < 3; i++)
+            {
+                var f = new AudioHapticDspFrame(
+                    TimestampMs: 1000 + i * 300,
+                    SubBassEnergy: 0.064f, MidBassEnergy: 0.036f,
+                    FastEnvelope: 0.095f, SlowFloor: 0.004f, TransientRatio: 5f,
+                    GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0.5f, 0.5f, 0.5f, 0.5f,
+                    ChargeAirFastEnv: 0.025f, ChargeAirSlowFloor: 0.004f);
+                tracker.ObserveSwing(profile, ApexFluxWeaponClass.Light, ApexFluxTriggerScheme.MeleeL2LightR2Heavy, in f, isLightAttack: true, out var p);
+                if (p != null) promoted = p;
+            }
+
+            Assert.NotNull(promoted);
+            Assert.Equal(ApexFluxWeaponClass.Heavy, promoted.Category);
+            Assert.Contains("|", promoted.DisplayName);
+            Assert.Contains("%", promoted.DisplayName);
+            Assert.Single(tracker.GetAllTempWeapons());
+
+            // 3 consistent Auto-Exec charge holds silently refine LightCharged without mutating Base.
+            for (int i = 0; i < 3; i++)
+                tracker.ObserveChargeHoldOutcome(ApexFluxWeaponClass.Light, isLightCharge: true, decayedBeforeRelease: true, hadPostReleaseBurst: false);
+
+            var activeTemp = tracker.GetActiveTempWeapon(ApexFluxWeaponClass.Light);
+            Assert.Equal(ApexFluxChargeReleaseType.AutoExecute, activeTemp.Data.LightCharged.ReleaseType);
+            Assert.True(tracker.DiscardTempWeapon(promoted.Id));
+            Assert.Empty(tracker.GetAllTempWeapons());
+        }
     }
 }

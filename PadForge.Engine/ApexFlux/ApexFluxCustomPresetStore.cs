@@ -21,7 +21,8 @@ namespace PadForge.Engine.ApexFlux
         ApexFluxSingleTriggerRole CustomRightRole,
         bool YieldToSpaceStation,
         bool HybridEnabled = true,
-        bool Lighting12ZoneEnabled = true);
+        bool Lighting12ZoneEnabled = true,
+        bool LightingControlEnabled = true);
 
     /// <summary>
     /// Persists user-created custom presets (and the built-in editable "user:custom" slot)
@@ -112,7 +113,8 @@ namespace PadForge.Engine.ApexFlux
             ApexFluxSingleTriggerRole customRightRole,
             bool yieldToSpaceStation,
             bool hybridEnabled = true,
-            bool lighting12ZoneEnabled = true)
+            bool lighting12ZoneEnabled = true,
+            bool lightingControlEnabled = true)
         {
             string cleanName = string.IsNullOrWhiteSpace(displayName)
                 ? $"Custom Profile ({DateTime.Now:yyyy-MM-dd HH:mm:ss})"
@@ -133,7 +135,8 @@ namespace PadForge.Engine.ApexFlux
                 CustomRightRole: customRightRole,
                 YieldToSpaceStation: yieldToSpaceStation,
                 HybridEnabled: hybridEnabled,
-                Lighting12ZoneEnabled: lighting12ZoneEnabled);
+                Lighting12ZoneEnabled: lighting12ZoneEnabled,
+                LightingControlEnabled: lightingControlEnabled);
 
             lock (_gate)
             {
@@ -157,7 +160,8 @@ namespace PadForge.Engine.ApexFlux
             ApexFluxSingleTriggerRole customRightRole,
             bool yieldToSpaceStation,
             bool hybridEnabled = true,
-            bool lighting12ZoneEnabled = true)
+            bool lighting12ZoneEnabled = true,
+            bool lightingControlEnabled = true)
         {
             if (!IsCustomPresetId(id)) return null;
 
@@ -185,7 +189,8 @@ namespace PadForge.Engine.ApexFlux
                     CustomRightRole: customRightRole,
                     YieldToSpaceStation: yieldToSpaceStation,
                     HybridEnabled: hybridEnabled,
-                    Lighting12ZoneEnabled: lighting12ZoneEnabled);
+                    Lighting12ZoneEnabled: lighting12ZoneEnabled,
+                    LightingControlEnabled: lightingControlEnabled);
 
                 if (idx >= 0)
                     _presets[idx] = updated;
