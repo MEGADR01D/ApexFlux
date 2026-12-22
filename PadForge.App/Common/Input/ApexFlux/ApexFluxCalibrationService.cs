@@ -23,16 +23,30 @@ namespace PadForge.Common.Input.ApexFlux
 
         private static int[] BuildRecordableVks()
         {
-            var list = new System.Collections.Generic.List<int>(64);
+            var list = new System.Collections.Generic.List<int>(96);
             for (int vk = 0x70; vk <= 0x87; vk++) list.Add(vk); // F1..F24
             for (int vk = 'A'; vk <= 'Z'; vk++) list.Add(vk);
             for (int vk = '0'; vk <= '9'; vk++) list.Add(vk);
+            for (int vk = 0x60; vk <= 0x69; vk++) list.Add(vk); // Num0..Num9
             list.Add(0x2D); // Insert
             list.Add(0x2E); // Delete
             list.Add(0x24); // Home
             list.Add(0x23); // End
+            list.Add(0x21); // PageUp
+            list.Add(0x22); // PageDown
             list.Add(0x13); // Pause
             list.Add(0x91); // ScrollLock
+            list.Add(0xBA); // ;
+            list.Add(0xBB); // =
+            list.Add(0xBC); // ,
+            list.Add(0xBD); // -
+            list.Add(0xBE); // .
+            list.Add(0xBF); // /
+            list.Add(0xC0); // `
+            list.Add(0xDB); // [
+            list.Add(0xDC); // \
+            list.Add(0xDD); // ]
+            list.Add(0xDE); // '
             return list.ToArray();
         }
 

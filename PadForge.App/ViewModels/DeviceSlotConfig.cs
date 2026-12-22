@@ -2570,6 +2570,14 @@ namespace PadForge.ViewModels
                 if (!string.IsNullOrWhiteSpace(keepId))
                     _lastSelectedWeaponByCategory[_apexFluxSelectedWeaponClass] = keepId;
 
+                if (listChanged)
+                {
+                    var app = System.Windows.Application.Current;
+                    app?.Dispatcher.BeginInvoke(
+                        System.Windows.Threading.DispatcherPriority.Loaded,
+                        () => OnPropertyChanged(nameof(ApexFluxSelectedNamedWeaponId)));
+                }
+
                 var selW = p.FindNamedWeapon(_apexFluxSelectedNamedWeaponId);
                 _apexFluxNamedWeaponRenameText = selW?.Name ?? string.Empty;
 

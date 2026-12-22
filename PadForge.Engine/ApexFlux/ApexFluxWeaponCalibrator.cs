@@ -540,38 +540,43 @@ namespace PadForge.Engine.ApexFlux
         {
             if (_chargedSamples.Count == 0) return;
 
-            // Tight +-220 ms fixed-duration epsilon + hold-duration variance + real rising post-release burst check:
+            // Defining physics of Case 1 (Auto-Exec) vs Case 2 (Hold-Release), immune to random voicelines:
             // - Bows / Crossbows always default to HoldToRelease.
             // - A real Case 2 post-release attack burst rises clearly after release (>= 0.030 & >= 1.6x pre-release).
-            // - If holds did NOT vary wildly (< 450 ms spread) AND peak timing stayed fixed within +-220 ms
-            //   with zero post-release bursts, classify as AutoExecute (even if the user released promptly after
-            //   the auto-exec finished without holding 500 ms of extra silence!).
+            // - If there are NO post-release bursts AND the attack finished & decayed while still held
+            //   (majority decayed pre-release), it is AutoExecute regardless of voicelines shifting the peak ms!
             int postReleaseBurstCount = _chargedSamples.Count(s =>
                 s.peakPostRelease >= 0.030f
                 && s.peakPostRelease >= s.preReleaseEnv * 1.6f
                 && s.peakPostRelease >= s.peakDuringHold * 0.35f);
+            int decayedPreReleaseCount = _chargedSamples.Count(s => s.decayedBeforeRelease);
 
             ApexFluxChargeReleaseType releaseType;
             if (_weaponClass == ApexFluxWeaponClass.BowCrossbow)
             {
                 releaseType = ApexFluxChargeReleaseType.HoldToRelease;
             }
+            else if (postReleaseBurstCount > 0)
+            {
+                releaseType = ApexFluxChargeReleaseType.HoldToRelease;
+            }
             else if (_chargedSamples.Count >= 2)
             {
-                long minPeakMs = _chargedSamples.Min(s => s.peakDuringHoldMs);
-                long maxPeakMs = _chargedSamples.Max(s => s.peakDuringHoldMs);
-                long peakSpanMs = maxPeakMs - minPeakMs;
+                var peakTimes = _chargedSamples.Select(s => (float)s.peakDuringHoldMs).ToList();
+                // IQR (p75 - p25) ignores single-attack voiceline outliers!
+                float iqrPeakSpanMs = _chargedSamples.Count >= 3
+                    ? Percentile(peakTimes, 0.75f) - Percentile(peakTimes, 0.25f)
+                    : peakTimes.Max() - peakTimes.Min();
 
                 long minHoldMs = _chargedSamples.Min(s => s.holdDurMs);
                 long maxHoldMs = _chargedSamples.Max(s => s.holdDurMs);
                 long holdSpanMs = maxHoldMs - minHoldMs;
 
-                bool varyingHoldDurations = holdSpanMs >= 450;
-                bool fixedTiming = peakSpanMs <= 440; // +-220 ms epsilon
-                bool noPostReleaseBursts = postReleaseBurstCount == 0;
-                bool allHeldPastPeakAndSilent = _chargedSamples.All(s => s.decayedBeforeRelease && s.holdDurMs >= s.peakDuringHoldMs + 250);
+                bool varyingHoldDurations = holdSpanMs >= 550;
+                bool mostlyDecayedWhileHeld = decayedPreReleaseCount * 2 >= _chargedSamples.Count;
+                bool fixedTiming = iqrPeakSpanMs <= 480f;
 
-                releaseType = (fixedTiming && noPostReleaseBursts && (!varyingHoldDurations || allHeldPastPeakAndSilent))
+                releaseType = (mostlyDecayedWhileHeld || (!varyingHoldDurations && fixedTiming))
                     ? ApexFluxChargeReleaseType.AutoExecute
                     : ApexFluxChargeReleaseType.HoldToRelease;
             }
