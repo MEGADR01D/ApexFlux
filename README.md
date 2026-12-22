@@ -2,7 +2,7 @@
 
 ApexFlux is a fork of [PadForge](https://github.com/hifihedgehog/PadForge) for the Flydigi Apex 5 (`37D7:2501`, vendor HID `0xFFA0`). It adds a combat-aware hybrid DualSense + game-audio haptics engine, weapon calibration and loadouts, 12-zone screen-mirroring RGB, and multi-store game detection.
 
-It includes all base PadForge v6.1.4 functionality (controller remapping, macros, gyro, racing wheels, VR, MIDI, plugins, and more). See the upstream [PadForge README](https://github.com/hifihedgehog/PadForge#readme) and [PadForge Documentation](https://padforge.org/docs/) for full guides on base features.
+It includes all base PadForge functionality (controller remapping, macros, gyro, racing wheels, VR, MIDI, plugins, and more). See the upstream [PadForge README](https://github.com/hifihedgehog/PadForge#readme) and [PadForge Documentation](https://padforge.org/docs/) for full guides on base features.
 
 ApexFlux does not hook game memory, inject DLLs, or write to the controller's onboard flash profiles.
 
@@ -39,7 +39,7 @@ ApexFlux does not hook game memory, inject DLLs, or write to the controller's on
 
 ## Installation and setup
 
-1. **Portable install:** Extract `ApexFlux-v6.1.4-win-x64.zip` anywhere and run `ApexFlux.exe` (Windows 10/11 x64; the .NET 10 runtime is bundled). Your existing `%LOCALAPPDATA%\PadForge` settings and profiles are preserved automatically.
+1. **Portable install:** Extract the latest ApexFlux release zip anywhere and run `ApexFlux.exe` (Windows 10/11 x64; the .NET 10 runtime is bundled). Your existing `%LOCALAPPDATA%\PadForge` settings and profiles are preserved automatically.
 2. **Drivers:** Install HidHide and HIDMaestro inside the app under `Settings -> Drivers`.
 3. **HidHide:** Open HidHide Configuration Client, add `ApexFlux.exe` to the Applications list, and keep `Inverse application cloak` **unchecked**. If you are upgrading from an older `PadForge.exe` build, add `ApexFlux.exe` to HidHide as well. Start ApexFlux (`Forging`) before launching a game so the physical controller is hidden cleanly, and leave `Keep HidHide cloaks between launches` off if you want Space Station to see the controller again after closing ApexFlux.
 4. **Space Station (one-time):**
