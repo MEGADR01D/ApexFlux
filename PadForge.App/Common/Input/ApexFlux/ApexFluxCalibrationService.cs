@@ -190,6 +190,11 @@ namespace PadForge.Common.Input.ApexFlux
             NotifyWeaponChanged();
         }
 
+        private static bool IsEngineEnabled =>
+            s_activeConfig != null
+            && s_activeConfig.ApexFluxHybridEnabled
+            && !s_activeConfig.ApexFluxYieldToSpaceStation;
+
         /// <summary>
         /// Feeds polled controller state for Loadout &amp; Weapon shortcut capture AND runtime Pad-bound switching.
         /// Returns true if consumed by capture.
@@ -224,7 +229,15 @@ namespace PadForge.Common.Input.ApexFlux
                 return true;
             }
 
-            if (IsAnyRecording || inMenu) return false;
+            if (IsAnyRecording || inMenu || !IsEngineEnabled)
+            {
+                s_loadoutCyclePadWasDown = false;
+                s_loadoutFav1PadWasDown = false;
+                s_loadoutFav2PadWasDown = false;
+                s_loadoutFav3PadWasDown = false;
+                s_weaponCyclePadWasDown = false;
+                return false;
+            }
 
             void CheckPad(string[] tokens, ref bool wasDown, Action onTrigger)
             {
@@ -478,7 +491,7 @@ namespace PadForge.Common.Input.ApexFlux
         {
             if (configOverride != null) EnsureActiveConfigBound(configOverride);
             var cfg = configOverride ?? s_activeConfig;
-            if (cfg == null) return;
+            if (cfg == null || !cfg.ApexFluxHybridEnabled || cfg.ApexFluxYieldToSpaceStation) return;
             string presetId = cfg.ApexFluxSelectedPresetId ?? "genre:balanced";
             var profile = ApexFluxWeaponProfileStore.Default.GetOrCreate(presetId);
             ApexFluxWeaponClass nextClass = ApexFluxWeaponWeightEstimator.ComputeNextWeaponInLoadout(profile, s_liveWeaponClass);
@@ -490,7 +503,7 @@ namespace PadForge.Common.Input.ApexFlux
 
         private static void TriggerLoadoutSwitch(int favSlotOrZeroToCycle)
         {
-            if (s_activeConfig == null) return;
+            if (s_activeConfig == null || !IsEngineEnabled) return;
             string presetId = s_activeConfig.ApexFluxSelectedPresetId ?? "genre:balanced";
             var profile = ApexFluxWeaponProfileStore.Default.GetOrCreate(presetId);
             if (profile.Loadouts.Count == 0) return;
@@ -788,7 +801,8 @@ namespace PadForge.Common.Input.ApexFlux
             if (profileDown && !s_hotkeyWasDown)
             {
                 s_hotkeyWasDown = true;
-                TogglePass(s_activeConfig);
+                if (IsEngineEnabled || s_calibrator.IsRecording)
+                    TogglePass(s_activeConfig);
                 return;
             }
             if (!profileDown) s_hotkeyWasDown = false;
@@ -800,7 +814,7 @@ namespace PadForge.Common.Input.ApexFlux
                 s_weaponHotkeyWasDown = true;
                 if (s_weaponCalibrator.IsActive)
                     SaveAndAdvanceWeaponStep();
-                else if (s_activeConfig != null)
+                else if (IsEngineEnabled && s_activeConfig != null)
                     StartWeaponWizard(s_activeConfig, s_activeConfig.ApexFluxSelectedWeaponClass, s_activeConfig.ApexFluxSelectedNamedWeaponId);
                 return;
             }
@@ -817,11 +831,8 @@ namespace PadForge.Common.Input.ApexFlux
             }
             if (!weaponSkipDown) s_weaponSkipHotkeyWasDown = false;
 
-            // Loadout Cycle + Fav 1/2/3 + Save Temp keyboard shortcuts.
-            // Polled at 25 ms using live key-down state (0x8000). Unmodified single keys
-            // (like '.', ',', ';') only fire when a tracked game is actively in focus so
-            // typing while Alt-Tabbed never switches loadouts in the background!
-            if (!IsAnyRecording)
+            // Loadout & Weapon keyboard shortcuts (inactive when recording or when ApexFlux Engine is disabled).
+            if (!IsAnyRecording && IsEngineEnabled)
             {
                 bool gameFocused = ApexFluxRuntime.IsAnyGameForegroundActive;
                 static bool CanFireKey(in ApexFluxHotkey hk, bool inGame)
@@ -862,6 +873,14 @@ namespace PadForge.Common.Input.ApexFlux
                     if (d && !s_weaponCycleWasDown) { s_weaponCycleWasDown = true; TriggerWeaponCycleInLoadout("Cycled Weapon (Shortcut)"); return; }
                     if (!d) s_weaponCycleWasDown = false;
                 }
+            }
+            else
+            {
+                s_loadoutCycleWasDown = false;
+                s_loadoutFav1WasDown = false;
+                s_loadoutFav2WasDown = false;
+                s_loadoutFav3WasDown = false;
+                s_weaponCycleWasDown = false;
             }
 
             if (s_weaponCalibrator.IsActive && s_overlay != null)

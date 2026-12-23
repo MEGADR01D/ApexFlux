@@ -28,6 +28,7 @@ namespace PadForge.Common.Input.ApexFlux
             public volatile bool AudioFallbackActive;
             public volatile bool GameForegroundActive;
             public volatile bool ForceSilence;
+            public volatile bool EngineEnabled;
             public int LastStickX = 32768, LastStickY = 32768, LastStickRx = 32768, LastStickRy = 32768;
             public string CachedWeaponPresetId;
             public long CachedWeaponStoreVersion = -1;
@@ -187,47 +188,55 @@ namespace PadForge.Common.Input.ApexFlux
                 var rules = rt.SwapRules;
                 if (rules != null)
                 {
-                    for (int i = 0; i < rules.Length; i++)
+                    if (!rt.EngineEnabled)
                     {
-                        var r = rules[i];
-                        if (r.Tokens == null || r.Tokens.Length == 0) continue;
-                        bool down = ApexFluxControllerCombo.IsComboPressed(state, r.Tokens);
-                        if (down && !r.WasDown && !inMenu)
+                        for (int i = 0; i < rules.Length; i++)
+                            rules[i].WasDown = false;
+                    }
+                    else
+                    {
+                        for (int i = 0; i < rules.Length; i++)
                         {
-                            if (r.Rule.Mode == ApexFluxSwapRuleMode.CycleLoadout)
+                            var r = rules[i];
+                            if (r.Tokens == null || r.Tokens.Length == 0) continue;
+                            bool down = ApexFluxControllerCombo.IsComboPressed(state, r.Tokens);
+                            if (down && !r.WasDown && !inMenu)
                             {
-                                rt.Guard.NotifyWeaponSwap();
+                                if (r.Rule.Mode == ApexFluxSwapRuleMode.CycleLoadout)
+                                {
+                                    rt.Guard.NotifyWeaponSwap();
+                                    rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
+                                    rt.HasReportedWeaponClass = true;
+                                    ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
+                                        rt.CachedWeaponProfile, rt.LastReportedWeaponClass, $"Swapped ({r.Rule.Combo})");
+                                }
+                                else if (r.Rule.Mode == ApexFluxSwapRuleMode.HoldReleaseTarget)
+                                {
+                                    rt.Guard.EnterTemporaryWeapon(r.Rule.TargetCategory);
+                                    rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
+                                    rt.HasReportedWeaponClass = true;
+                                    ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
+                                        rt.CachedWeaponProfile, rt.LastReportedWeaponClass, $"Held ({r.Rule.Combo})");
+                                }
+                                else if (r.Rule.Mode == ApexFluxSwapRuleMode.ToggleTarget)
+                                {
+                                    rt.Guard.ToggleTargetWeapon(r.Rule.TargetCategory);
+                                    rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
+                                    rt.HasReportedWeaponClass = true;
+                                    ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
+                                        rt.CachedWeaponProfile, rt.LastReportedWeaponClass, $"Toggled ({r.Rule.Combo})");
+                                }
+                            }
+                            else if (!down && r.WasDown && r.Rule.Mode == ApexFluxSwapRuleMode.HoldReleaseTarget)
+                            {
+                                rt.Guard.ExitTemporaryWeapon();
                                 rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
                                 rt.HasReportedWeaponClass = true;
                                 ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
-                                    rt.CachedWeaponProfile, rt.LastReportedWeaponClass, $"Swapped ({r.Rule.Combo})");
+                                    rt.CachedWeaponProfile, rt.LastReportedWeaponClass, "Returned to previous weapon");
                             }
-                            else if (r.Rule.Mode == ApexFluxSwapRuleMode.HoldReleaseTarget)
-                            {
-                                rt.Guard.EnterTemporaryWeapon(r.Rule.TargetCategory);
-                                rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
-                                rt.HasReportedWeaponClass = true;
-                                ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
-                                    rt.CachedWeaponProfile, rt.LastReportedWeaponClass, $"Held ({r.Rule.Combo})");
-                            }
-                            else if (r.Rule.Mode == ApexFluxSwapRuleMode.ToggleTarget)
-                            {
-                                rt.Guard.ToggleTargetWeapon(r.Rule.TargetCategory);
-                                rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
-                                rt.HasReportedWeaponClass = true;
-                                ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
-                                    rt.CachedWeaponProfile, rt.LastReportedWeaponClass, $"Toggled ({r.Rule.Combo})");
-                            }
+                            r.WasDown = down;
                         }
-                        else if (!down && r.WasDown && r.Rule.Mode == ApexFluxSwapRuleMode.HoldReleaseTarget)
-                        {
-                            rt.Guard.ExitTemporaryWeapon();
-                            rt.LastReportedWeaponClass = rt.Guard.CurrentWeaponClass;
-                            rt.HasReportedWeaponClass = true;
-                            ApexFluxCalibrationService.NotifyLiveActiveWeaponChanged(
-                                rt.CachedWeaponProfile, rt.LastReportedWeaponClass, "Returned to previous weapon");
-                        }
-                        r.WasDown = down;
                     }
                 }
             }
@@ -280,6 +289,7 @@ namespace PadForge.Common.Input.ApexFlux
             ApexFluxCalibrationService.EnsureActiveConfigBound(cfg);
 
             var rt = s_devices.GetOrAdd(device, CreateDeviceRuntime);
+            rt.EngineEnabled = cfg.ApexFluxHybridEnabled && !cfg.ApexFluxYieldToSpaceStation;
             string presetId = cfg.ApexFluxSelectedPresetId ?? "genre:balanced";
             long storeVer = ApexFluxWeaponProfileStore.Default.Version;
             if (!string.Equals(rt.CachedWeaponPresetId, presetId, StringComparison.OrdinalIgnoreCase)
@@ -446,6 +456,7 @@ namespace PadForge.Common.Input.ApexFlux
         internal static void ClearHybridState(Guid device)
         {
             if (!s_devices.TryGetValue(device, out var rt)) return;
+            rt.EngineEnabled = false;
             rt.ForceSilence = false;
             rt.AudioFallbackActive = false;
             rt.GameForegroundActive = false;
