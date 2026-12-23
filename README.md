@@ -1,4 +1,6 @@
-# ApexFlux
+<p align="center">
+  <img src="docs/apexflux-banner.png" alt="ApexFlux - Adaptive triggers. Every game." width="100%" />
+</p>
 
 ApexFlux is a fork of [PadForge](https://github.com/hifihedgehog/PadForge) for the Flydigi Apex 5 (`37D7:2501`, vendor HID `0xFFA0`). It adds a combat-aware hybrid DualSense + game-audio haptics engine, weapon calibration and loadouts, 12-zone screen-mirroring RGB, and multi-store game detection.
 
