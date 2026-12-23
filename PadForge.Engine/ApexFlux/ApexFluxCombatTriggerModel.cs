@@ -111,28 +111,19 @@ namespace PadForge.Engine.ApexFlux
         }
 
         /// <summary>
-        /// Cycles to the next weapon strictly in the active Loadout's ordered list,
-        /// and arms confidence-based post-swap verification (min 3 swings, continues silently
-        /// up to 8 swings until the winner leads runner-up by >= 1.30x, then locks until next swap).
+        /// Computes the next weapon category in the active Loadout's ordered list, wrapping cleanly.
+        /// Falls back to calibrated weapon categories or Light/Heavy alternation when needed.
         /// </summary>
-        public void NotifyWeaponSwap()
+        public static ApexFluxWeaponClass ComputeNextWeaponInLoadout(ApexFluxGameWeaponProfile profile, ApexFluxWeaponClass current)
         {
-            _pendingSwitchVotes = 0;
-            _preTemporaryClass = null;
-            _preToggleClass = null;
-            _lockedUntilNextSwap = false;
-            _swapVerifySwingsObserved = 0;
-            _swapVerifyMaxSwings = 8;
-            Array.Clear(_swapSimilarityAccum, 0, _swapSimilarityAccum.Length);
-
-            if (_weaponProfile != null && _weaponProfile.HasAnyCalibratedWeapon)
+            if (profile != null && profile.HasAnyCalibratedWeapon)
             {
                 var ordered = new System.Collections.Generic.List<ApexFluxWeaponClass>(6);
-                var activeL = _weaponProfile.GetActiveLoadout();
+                var activeL = profile.GetActiveLoadout();
                 activeL.EnsureWeaponIdsMigrated();
                 foreach (string wid in activeL.WeaponIds)
                 {
-                    var w = _weaponProfile.FindNamedWeapon(wid);
+                    var w = profile.FindNamedWeapon(wid);
                     if (w != null && !ordered.Contains(w.Category))
                         ordered.Add(w.Category);
                 }
@@ -141,7 +132,7 @@ namespace PadForge.Engine.ApexFlux
                 {
                     void AddIfActive(ApexFluxWeaponClass cls)
                     {
-                        if (_weaponProfile.GetWeapon(cls)?.HasAnyData == true && !ordered.Contains(cls))
+                        if (profile.GetWeapon(cls)?.HasAnyData == true && !ordered.Contains(cls))
                             ordered.Add(cls);
                     }
                     AddIfActive(ApexFluxWeaponClass.Light);
@@ -154,24 +145,50 @@ namespace PadForge.Engine.ApexFlux
 
                 if (ordered.Count >= 2)
                 {
-                    int idx = ordered.IndexOf(_matchedClass);
-                    _matchedClass = ordered[(idx + 1) % ordered.Count];
-                    _weight = ClassToDefaultWeight(_matchedClass);
-                    return;
+                    int idx = ordered.IndexOf(current);
+                    return ordered[(idx + 1) % ordered.Count];
                 }
+                if (ordered.Count == 1)
+                    return ordered[0];
+            }
+
+            return current == ApexFluxWeaponClass.Light ? ApexFluxWeaponClass.Heavy : ApexFluxWeaponClass.Light;
+        }
+
+        /// <summary>
+        /// Sets the active weapon class from an explicit cycle/switch action and arms
+        /// confidence-based post-swap audio verification.
+        /// </summary>
+        public void SetActiveWeaponFromCycle(ApexFluxWeaponClass target)
+        {
+            _pendingSwitchVotes = 0;
+            _preTemporaryClass = null;
+            _preToggleClass = null;
+            _lockedUntilNextSwap = false;
+            _swapVerifySwingsObserved = 0;
+            _swapVerifyMaxSwings = 8;
+            Array.Clear(_swapSimilarityAccum, 0, _swapSimilarityAccum.Length);
+            _matchedClass = target;
+            _weight = ClassToDefaultWeight(target);
+        }
+
+        /// <summary>
+        /// Cycles to the next weapon strictly in the active Loadout's ordered list,
+        /// and arms confidence-based post-swap verification (min 3 swings, continues silently
+        /// up to 8 swings until the winner leads runner-up by >= 1.30x, then locks until next swap).
+        /// </summary>
+        public void NotifyWeaponSwap()
+        {
+            if (_weaponProfile != null && _weaponProfile.HasAnyCalibratedWeapon)
+            {
+                ApexFluxWeaponClass next = ComputeNextWeaponInLoadout(_weaponProfile, _matchedClass);
+                SetActiveWeaponFromCycle(next);
+                return;
             }
 
             // Fallback toggle between Light and Heavy if no weapon profile is calibrated.
-            if (_weight < 0.50f)
-            {
-                _matchedClass = ApexFluxWeaponClass.Heavy;
-                _weight = 0.85f;
-            }
-            else
-            {
-                _matchedClass = ApexFluxWeaponClass.Light;
-                _weight = 0.18f;
-            }
+            SetActiveWeaponFromCycle(_weight < 0.50f ? ApexFluxWeaponClass.Heavy : ApexFluxWeaponClass.Light);
+            _weight = _matchedClass == ApexFluxWeaponClass.Heavy ? 0.85f : 0.18f;
         }
 
         /// <summary>Temporarily switches to <paramref name="target"/> while a Hold-Release swap combo (e.g. L1+R2 Bow) is held.</summary>

@@ -724,5 +724,48 @@ namespace PadForge.Tests
             l.WeaponIds.Add("base-bow");
             Assert.Equal("SB + PB + Bow", profile.GetLoadoutDisplayName(l));
         }
+
+        [Fact]
+        public void CycleWeaponInLoadoutCyclesOrderedSlotsAndWrapsCleanly()
+        {
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:cycle-loadout" };
+            profile.EnsureLibraryInitialized();
+
+            var lw = new ApexFluxNamedWeaponProfile { Id = "u-lw", Name = "Snowparting", Category = ApexFluxWeaponClass.Light };
+            lw.Data.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, PassCount = 1 };
+            var hw = new ApexFluxNamedWeaponProfile { Id = "u-hw", Name = "Phalanxbane", Category = ApexFluxWeaponClass.Heavy };
+            hw.Data.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, PassCount = 1 };
+            var bow = new ApexFluxNamedWeaponProfile { Id = "u-bow", Name = "Moonshot Bow", Category = ApexFluxWeaponClass.BowCrossbow };
+            bow.Data.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, PassCount = 1 };
+            profile.NamedWeapons.Add(lw);
+            profile.NamedWeapons.Add(hw);
+            profile.NamedWeapons.Add(bow);
+
+            var l = profile.GetActiveLoadout();
+            l.WeaponIds.Clear();
+            l.WeaponIds.Add(hw.Id);
+            l.WeaponIds.Add(lw.Id);
+            l.WeaponIds.Add(bow.Id);
+            profile.SyncActiveLoadoutToSlots();
+
+            var guard = new ApexFluxServoGuard(new ApexFluxServoGuardConfig
+            {
+                EngineMode = ApexFluxTriggerEngineMode.CombatAwareRamp,
+                WeaponProfile = profile,
+            });
+
+            ApexFluxWeaponClass cur = ApexFluxWeaponClass.Heavy;
+            cur = ApexFluxWeaponWeightEstimator.ComputeNextWeaponInLoadout(profile, cur);
+            guard.SetActiveWeaponFromCycle(cur);
+            Assert.Equal(ApexFluxWeaponClass.Light, guard.CurrentWeaponClass);
+
+            cur = ApexFluxWeaponWeightEstimator.ComputeNextWeaponInLoadout(profile, cur);
+            guard.SetActiveWeaponFromCycle(cur);
+            Assert.Equal(ApexFluxWeaponClass.BowCrossbow, guard.CurrentWeaponClass);
+
+            cur = ApexFluxWeaponWeightEstimator.ComputeNextWeaponInLoadout(profile, cur);
+            guard.SetActiveWeaponFromCycle(cur);
+            Assert.Equal(ApexFluxWeaponClass.Heavy, guard.CurrentWeaponClass);
+        }
     }
 }

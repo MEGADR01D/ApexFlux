@@ -152,6 +152,11 @@ namespace PadForge.Engine.ApexFlux
             lock (_gate) _weaponWeight.NotifyWeaponSwap();
         }
 
+        public void SetActiveWeaponFromCycle(ApexFluxWeaponClass target)
+        {
+            lock (_gate) _weaponWeight.SetActiveWeaponFromCycle(target);
+        }
+
         public void EnterTemporaryWeapon(ApexFluxWeaponClass target)
         {
             lock (_gate) _weaponWeight.EnterTemporaryWeapon(target);

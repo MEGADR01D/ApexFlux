@@ -2505,7 +2505,7 @@ namespace PadForge.ViewModels
         private static readonly System.Collections.Generic.IReadOnlyList<ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode>> s_swapRuleModes =
             new[]
             {
-                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode>(PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode.CycleLoadout, "Cycle Loadout"),
+                new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode>(PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode.CycleLoadout, "Cycle Weapon in Loadout"),
                 new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode>(PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode.HoldReleaseTarget, "Hold-Release →"),
                 new ApexFluxEnumChoice<PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode>(PadForge.Engine.ApexFlux.ApexFluxSwapRuleMode.ToggleTarget, "Toggle →"),
             };
@@ -2761,6 +2761,18 @@ namespace PadForge.ViewModels
             }
         }
 
+        private string _apexFluxWeaponCycleHotkey = string.Empty;
+        public string ApexFluxWeaponCycleHotkey
+        {
+            get => _apexFluxWeaponCycleHotkey;
+            set
+            {
+                string norm = NormalizeLoadoutShortcut(value);
+                if (SetProperty(ref _apexFluxWeaponCycleHotkey, norm))
+                    PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SetLoadoutHotkey(4, norm);
+            }
+        }
+
         public string ApexFluxRecordLoadoutCycleButtonText =>
             PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingLoadoutCycleHotkey ? "Press keys..." : "Record";
         public string ApexFluxRecordLoadoutFav1ButtonText =>
@@ -2769,6 +2781,8 @@ namespace PadForge.ViewModels
             PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingLoadoutFav2Hotkey ? "Press keys..." : "Record";
         public string ApexFluxRecordLoadoutFav3ButtonText =>
             PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingLoadoutFav3Hotkey ? "Press keys..." : "Record";
+        public string ApexFluxRecordWeaponCycleButtonText =>
+            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.IsCapturingWeaponCycleHotkey ? "Press keys..." : "Record";
 
         public RelayCommand RecordApexFluxLoadoutCycleHotkeyCommand => _recLoadoutCycle ??= new RelayCommand(() => { HookCalibrationEvents(); PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.ToggleCaptureHotkey(this, 4); });
         private RelayCommand _recLoadoutCycle;
@@ -2789,6 +2803,18 @@ namespace PadForge.ViewModels
         private RelayCommand _recLoadoutFav3;
         public RelayCommand ClearApexFluxLoadoutFav3HotkeyCommand => _clrLoadoutFav3 ??= new RelayCommand(() => ApexFluxLoadoutFav3Hotkey = string.Empty);
         private RelayCommand _clrLoadoutFav3;
+
+        public RelayCommand RecordApexFluxWeaponCycleHotkeyCommand => _recWeaponCycle ??= new RelayCommand(() => { HookCalibrationEvents(); PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.ToggleCaptureHotkey(this, 8); });
+        private RelayCommand _recWeaponCycle;
+        public RelayCommand ClearApexFluxWeaponCycleHotkeyCommand => _clrWeaponCycle ??= new RelayCommand(() => ApexFluxWeaponCycleHotkey = string.Empty);
+        private RelayCommand _clrWeaponCycle;
+
+        public RelayCommand CycleApexFluxWeaponInLoadoutCommand => _cycleWeaponInLoadoutCmd ??= new RelayCommand(() =>
+        {
+            HookCalibrationEvents();
+            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.TriggerWeaponCycleInLoadout("Cycled Weapon in Loadout", this);
+        });
+        private RelayCommand _cycleWeaponInLoadoutCmd;
 
         private PadForge.Engine.ApexFlux.ApexFluxGameWeaponProfile GetActiveWeaponProfile()
             => PadForge.Engine.ApexFlux.ApexFluxWeaponProfileStore.Default.GetOrCreate(_apexFluxSelectedPresetId);
@@ -3016,6 +3042,7 @@ namespace PadForge.ViewModels
                 activeL.EnsureWeaponIdsMigrated();
                 _apexFluxSelectedLoadoutId = activeL.Id;
                 _apexFluxLoadoutRenameText = activeL.CustomName ?? string.Empty;
+                PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.SyncLiveWeaponWithLoadout(p, notify: false);
 
                 // Populate reorderable clickable Active Loadout slot cards
                 _apexFluxActiveLoadoutSlots.Clear();
@@ -3100,6 +3127,7 @@ namespace PadForge.ViewModels
             OnPropertyChanged(nameof(ApexFluxRecordLoadoutFav1ButtonText));
             OnPropertyChanged(nameof(ApexFluxRecordLoadoutFav2ButtonText));
             OnPropertyChanged(nameof(ApexFluxRecordLoadoutFav3ButtonText));
+            OnPropertyChanged(nameof(ApexFluxRecordWeaponCycleButtonText));
         }
 
         // Loadout Management Commands
@@ -4946,6 +4974,7 @@ namespace PadForge.ViewModels
         [XmlAttribute] public string ApexFluxLoadoutFav1Hotkey { get; set; } = "";
         [XmlAttribute] public string ApexFluxLoadoutFav2Hotkey { get; set; } = "";
         [XmlAttribute] public string ApexFluxLoadoutFav3Hotkey { get; set; } = "";
+        [XmlAttribute] public string ApexFluxWeaponCycleHotkey { get; set; } = "";
         [XmlAttribute] public string ApexFluxCustomLibraryFolders { get; set; } = string.Empty;
         [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode ApexFluxTriggerEngineMode { get; set; } = PadForge.Engine.ApexFlux.ApexFluxTriggerEngineMode.CombatAwareRamp;
         [XmlAttribute] public PadForge.Engine.ApexFlux.ApexFluxTriggerScheme ApexFluxTriggerScheme { get; set; } = PadForge.Engine.ApexFlux.ApexFluxTriggerScheme.Symmetric;

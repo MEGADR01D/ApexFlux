@@ -43,9 +43,10 @@ namespace PadForge.Common.Input.ApexFlux
 
         // Tactile confirmation pulse state:
         // 0 = none, 1 = start (750 ms), 2 = stop (400/200/400 ms), 3 = step (220 ms),
-        // 4 = Loadout Cycle (low->high sweep), 5 = Fav ★1 (1 tap), 6 = Fav ★2 (2 taps), 7 = Fav ★3 (3 taps)
+        // 4 = Loadout Cycle (low->high sweep), 5 = Fav ★1 (1 tap), 6 = Fav ★2 (2 taps), 7 = Fav ★3 (3 taps), 8 = Weapon Cycle
         private static long s_calPulseStartMs;
         private static int s_calPulseMode;
+        private static int s_desiredInitialWeaponClass = -1;
 
         internal static void TriggerCalibrationPulse(bool isStop, long nowMs)
         {
@@ -57,6 +58,39 @@ namespace PadForge.Common.Input.ApexFlux
         {
             System.Threading.Volatile.Write(ref s_calPulseStartMs, nowMs);
             System.Threading.Volatile.Write(ref s_calPulseMode, 3);
+        }
+
+        internal static void TriggerWeaponCyclePulse(long nowMs)
+        {
+            System.Threading.Volatile.Write(ref s_calPulseStartMs, nowMs);
+            System.Threading.Volatile.Write(ref s_calPulseMode, 8);
+        }
+
+        internal static void SyncActiveWeaponAcrossDevices(ApexFluxGameWeaponProfile profile, ApexFluxWeaponClass targetClass)
+        {
+            System.Threading.Volatile.Write(ref s_desiredInitialWeaponClass, (int)targetClass);
+            foreach (var rt in s_devices.Values)
+            {
+                if (profile != null)
+                    rt.CachedWeaponProfile = profile;
+                rt.Guard.SetActiveWeaponFromCycle(targetClass);
+                rt.LastReportedWeaponClass = targetClass;
+                rt.HasReportedWeaponClass = true;
+            }
+        }
+
+        private static DeviceRuntime CreateDeviceRuntime(Guid _)
+        {
+            var rt = new DeviceRuntime();
+            int initCls = System.Threading.Volatile.Read(ref s_desiredInitialWeaponClass);
+            if (initCls >= 0)
+            {
+                var target = (ApexFluxWeaponClass)initCls;
+                rt.Guard.SetActiveWeaponFromCycle(target);
+                rt.LastReportedWeaponClass = target;
+                rt.HasReportedWeaponClass = true;
+            }
+            return rt;
         }
 
         internal static void TriggerLoadoutPulse(int favSlotOrZeroToCycle, long nowMs)
@@ -110,6 +144,10 @@ namespace PadForge.Common.Input.ApexFlux
                     if (elapsed < 500) { low = 0; high = 210; return true; }
                     if (elapsed < 720) { low = 0; high = 0; return true; }
                     if (elapsed < 860) { low = 0; high = 210; return true; }
+                    break;
+                case 8: // Weapon Cycle: crisp low->high zip (95 ms low, 95 ms high)
+                    if (elapsed < 95) { low = 145; high = 0; return true; }
+                    if (elapsed < 190) { low = 0; high = 195; return true; }
                     break;
             }
 
@@ -235,7 +273,7 @@ namespace PadForge.Common.Input.ApexFlux
             // Ensure overlay/hotkey service is always bound on cold startup even before user opens calibration UI.
             ApexFluxCalibrationService.EnsureActiveConfigBound(cfg);
 
-            var rt = s_devices.GetOrAdd(device, static _ => new DeviceRuntime());
+            var rt = s_devices.GetOrAdd(device, CreateDeviceRuntime);
             string presetId = cfg.ApexFluxSelectedPresetId ?? "genre:balanced";
             long storeVer = ApexFluxWeaponProfileStore.Default.Version;
             if (!string.Equals(rt.CachedWeaponPresetId, presetId, StringComparison.OrdinalIgnoreCase)

@@ -67,14 +67,17 @@ namespace PadForge.Common.Input.ApexFlux
         private static ApexFluxHotkey? s_loadoutFav1Hotkey;
         private static ApexFluxHotkey? s_loadoutFav2Hotkey;
         private static ApexFluxHotkey? s_loadoutFav3Hotkey;
+        private static ApexFluxHotkey? s_weaponCycleHotkey;
         private static string[] s_loadoutCyclePadTokens = Array.Empty<string>();
         private static string[] s_loadoutFav1PadTokens = Array.Empty<string>();
         private static string[] s_loadoutFav2PadTokens = Array.Empty<string>();
         private static string[] s_loadoutFav3PadTokens = Array.Empty<string>();
+        private static string[] s_weaponCyclePadTokens = Array.Empty<string>();
         private static bool s_loadoutCyclePadWasDown;
         private static bool s_loadoutFav1PadWasDown;
         private static bool s_loadoutFav2PadWasDown;
         private static bool s_loadoutFav3PadWasDown;
+        private static bool s_weaponCyclePadWasDown;
         private static readonly ApexFluxControllerComboCapturer s_loadoutPadCapturer = new();
         private static bool s_hotkeyWasDown;
         private static bool s_weaponHotkeyWasDown;
@@ -83,7 +86,8 @@ namespace PadForge.Common.Input.ApexFlux
         private static bool s_loadoutFav1WasDown;
         private static bool s_loadoutFav2WasDown;
         private static bool s_loadoutFav3WasDown;
-        private static int s_capturingHotkeyTarget; // 0=none, 1=Profile, 2=WeaponSave, 3=WeaponSkip, 4=Cycle, 5=Fav1, 6=Fav2, 7=Fav3
+        private static bool s_weaponCycleWasDown;
+        private static int s_capturingHotkeyTarget; // 0=none, 1=Profile, 2=WeaponSave, 3=WeaponSkip, 4=CycleLoadout, 5=Fav1, 6=Fav2, 7=Fav3, 8=CycleWeapon
         private static string s_capturingSwapRuleId;
         private static long s_toastUntilMs;
         private static ApexFluxWeaponClass s_liveWeaponClass = ApexFluxWeaponClass.Light;
@@ -109,6 +113,7 @@ namespace PadForge.Common.Input.ApexFlux
         public static bool IsCapturingLoadoutFav1Hotkey => s_capturingHotkeyTarget == 5;
         public static bool IsCapturingLoadoutFav2Hotkey => s_capturingHotkeyTarget == 6;
         public static bool IsCapturingLoadoutFav3Hotkey => s_capturingHotkeyTarget == 7;
+        public static bool IsCapturingWeaponCycleHotkey => s_capturingHotkeyTarget == 8;
         public static string LastWeaponCalWarning => s_weaponCalibrator.LastWarning;
 
         public static string StatusSummary => s_calibrator.ComputeRecommendation().Summary;
@@ -160,6 +165,7 @@ namespace PadForge.Common.Input.ApexFlux
             else if (slot == 1) { s_loadoutFav1Hotkey = parsed; s_loadoutFav1PadTokens = padTokens; }
             else if (slot == 2) { s_loadoutFav2Hotkey = parsed; s_loadoutFav2PadTokens = padTokens; }
             else if (slot == 3) { s_loadoutFav3Hotkey = parsed; s_loadoutFav3PadTokens = padTokens; }
+            else if (slot == 4) { s_weaponCycleHotkey = parsed; s_weaponCyclePadTokens = padTokens; }
             NotifyWeaponChanged();
         }
 
@@ -177,20 +183,20 @@ namespace PadForge.Common.Input.ApexFlux
                 s_capturingHotkeyTarget = target;
                 // Clear stale GetAsyncKeyState low bits before listening so old keypresses don't fire immediately.
                 foreach (int vk in s_recordableVks) _ = GetAsyncKeyState(vk);
-                // For Loadout shortcuts (targets 4..7), ALSO listen for direct controller buttons / back paddles!
-                if (target >= 4 && target <= 7) s_loadoutPadCapturer.BeginCapture();
+                // For Loadout/Weapon shortcuts (targets 4..8), ALSO listen for direct controller buttons / back paddles!
+                if (target >= 4 && target <= 8) s_loadoutPadCapturer.BeginCapture();
                 else s_loadoutPadCapturer.Cancel();
             }
             NotifyWeaponChanged();
         }
 
         /// <summary>
-        /// Feeds polled controller state for Loadout shortcut capture AND runtime Pad-bound Loadout switching.
+        /// Feeds polled controller state for Loadout &amp; Weapon shortcut capture AND runtime Pad-bound switching.
         /// Returns true if consumed by capture.
         /// </summary>
         public static bool ProcessControllerInputForLoadoutShortcuts(PadForge.Engine.CustomInputState state, bool inMenu)
         {
-            if (s_capturingHotkeyTarget >= 4 && s_capturingHotkeyTarget <= 7 && s_loadoutPadCapturer.IsCapturing)
+            if (s_capturingHotkeyTarget >= 4 && s_capturingHotkeyTarget <= 8 && s_loadoutPadCapturer.IsCapturing)
             {
                 if (s_loadoutPadCapturer.TryFeed(state, out string padCombo) && !string.IsNullOrWhiteSpace(padCombo))
                 {
@@ -207,6 +213,7 @@ namespace PadForge.Common.Input.ApexFlux
                             else if (target == 5) cfg.ApexFluxLoadoutFav1Hotkey = formatted;
                             else if (target == 6) cfg.ApexFluxLoadoutFav2Hotkey = formatted;
                             else if (target == 7) cfg.ApexFluxLoadoutFav3Hotkey = formatted;
+                            else if (target == 8) cfg.ApexFluxWeaponCycleHotkey = formatted;
                         }
                         if (app != null && !app.Dispatcher.CheckAccess()) app.Dispatcher.BeginInvoke(Apply);
                         else Apply();
@@ -219,14 +226,14 @@ namespace PadForge.Common.Input.ApexFlux
 
             if (IsAnyRecording || inMenu) return false;
 
-            void CheckPad(string[] tokens, ref bool wasDown, int favSlotOrZero)
+            void CheckPad(string[] tokens, ref bool wasDown, Action onTrigger)
             {
                 if (tokens == null || tokens.Length == 0) { wasDown = false; return; }
                 bool down = ApexFluxControllerCombo.IsComboPressed(state, tokens);
                 if (down && !wasDown)
                 {
                     wasDown = true;
-                    TriggerLoadoutSwitch(favSlotOrZero);
+                    onTrigger();
                 }
                 else if (!down)
                 {
@@ -234,10 +241,11 @@ namespace PadForge.Common.Input.ApexFlux
                 }
             }
 
-            CheckPad(s_loadoutCyclePadTokens, ref s_loadoutCyclePadWasDown, 0);
-            CheckPad(s_loadoutFav1PadTokens, ref s_loadoutFav1PadWasDown, 1);
-            CheckPad(s_loadoutFav2PadTokens, ref s_loadoutFav2PadWasDown, 2);
-            CheckPad(s_loadoutFav3PadTokens, ref s_loadoutFav3PadWasDown, 3);
+            CheckPad(s_loadoutCyclePadTokens, ref s_loadoutCyclePadWasDown, () => TriggerLoadoutSwitch(0));
+            CheckPad(s_loadoutFav1PadTokens, ref s_loadoutFav1PadWasDown, () => TriggerLoadoutSwitch(1));
+            CheckPad(s_loadoutFav2PadTokens, ref s_loadoutFav2PadWasDown, () => TriggerLoadoutSwitch(2));
+            CheckPad(s_loadoutFav3PadTokens, ref s_loadoutFav3PadWasDown, () => TriggerLoadoutSwitch(3));
+            CheckPad(s_weaponCyclePadTokens, ref s_weaponCyclePadWasDown, () => TriggerWeaponCycleInLoadout("Cycled Weapon (Shortcut)"));
             return false;
         }
 
@@ -432,6 +440,52 @@ namespace PadForge.Common.Input.ApexFlux
             }
         }
 
+        public static void SyncLiveWeaponWithLoadout(ApexFluxGameWeaponProfile profile, bool notify = false)
+        {
+            if (profile == null) return;
+            var activeLoadout = profile.GetActiveLoadout();
+            activeLoadout.EnsureWeaponIdsMigrated();
+            ApexFluxNamedWeaponProfile matched = null;
+            ApexFluxNamedWeaponProfile first = null;
+            foreach (string wid in activeLoadout.WeaponIds)
+            {
+                var w = profile.FindNamedWeapon(wid);
+                if (w == null) continue;
+                first ??= w;
+                if (w.Category == s_liveWeaponClass)
+                {
+                    matched = w;
+                    break;
+                }
+            }
+
+            if (matched != null)
+            {
+                s_liveWeaponName = matched.Name;
+            }
+            else if (first != null)
+            {
+                s_liveWeaponClass = first.Category;
+                s_liveWeaponName = first.Name;
+                ApexFluxRuntime.SyncActiveWeaponAcrossDevices(profile, first.Category);
+            }
+            if (notify) NotifyWeaponChanged();
+        }
+
+        public static void TriggerWeaponCycleInLoadout(string reason = "Cycled Weapon in Loadout", DeviceSlotConfig configOverride = null)
+        {
+            if (configOverride != null) EnsureActiveConfigBound(configOverride);
+            var cfg = configOverride ?? s_activeConfig;
+            if (cfg == null) return;
+            string presetId = cfg.ApexFluxSelectedPresetId ?? "genre:balanced";
+            var profile = ApexFluxWeaponProfileStore.Default.GetOrCreate(presetId);
+            ApexFluxWeaponClass nextClass = ApexFluxWeaponWeightEstimator.ComputeNextWeaponInLoadout(profile, s_liveWeaponClass);
+            ApexFluxRuntime.SyncActiveWeaponAcrossDevices(profile, nextClass);
+            if (cfg.ApexFluxLoadoutRumbleEnabled)
+                ApexFluxRuntime.TriggerWeaponCyclePulse(Environment.TickCount64);
+            NotifyLiveActiveWeaponChanged(profile, nextClass, reason);
+        }
+
         private static void TriggerLoadoutSwitch(int favSlotOrZeroToCycle)
         {
             if (s_activeConfig == null) return;
@@ -453,6 +507,7 @@ namespace PadForge.Common.Input.ApexFlux
             if (target == null) return;
             profile.ActiveLoadoutId = target.Id;
             profile.SyncActiveLoadoutToSlots();
+            SyncLiveWeaponWithLoadout(profile);
             ApexFluxWeaponProfileStore.Default.Save(profile);
 
             string name = profile.GetLoadoutDisplayName(target);
@@ -546,6 +601,7 @@ namespace PadForge.Common.Input.ApexFlux
                 SetLoadoutHotkey(1, config.ApexFluxLoadoutFav1Hotkey);
                 SetLoadoutHotkey(2, config.ApexFluxLoadoutFav2Hotkey);
                 SetLoadoutHotkey(3, config.ApexFluxLoadoutFav3Hotkey);
+                SetLoadoutHotkey(4, config.ApexFluxWeaponCycleHotkey);
             }
             var app = Application.Current;
             if (app == null) return;
@@ -697,6 +753,7 @@ namespace PadForge.Common.Input.ApexFlux
                         s_loadoutFav1WasDown = true;
                         s_loadoutFav2WasDown = true;
                         s_loadoutFav3WasDown = true;
+                        s_weaponCycleWasDown = true;
 
                         var cfg = s_activeConfig;
                         if (cfg != null)
@@ -708,6 +765,7 @@ namespace PadForge.Common.Input.ApexFlux
                             else if (target == 5) cfg.ApexFluxLoadoutFav1Hotkey = formatted;
                             else if (target == 6) cfg.ApexFluxLoadoutFav2Hotkey = formatted;
                             else if (target == 7) cfg.ApexFluxLoadoutFav3Hotkey = formatted;
+                            else if (target == 8) cfg.ApexFluxWeaponCycleHotkey = formatted;
                         }
                         NotifyWeaponChanged();
                         return;
@@ -794,6 +852,13 @@ namespace PadForge.Common.Input.ApexFlux
                     bool d = CanFireKey(in lhk, gameFocused) && IsHotkeyDown(in lhk, includeTransitionBit: false);
                     if (d && !s_loadoutFav3WasDown) { s_loadoutFav3WasDown = true; TriggerLoadoutSwitch(3); return; }
                     if (!d) s_loadoutFav3WasDown = false;
+                }
+                if (s_weaponCycleHotkey.HasValue)
+                {
+                    var whk2 = s_weaponCycleHotkey.Value;
+                    bool d = CanFireKey(in whk2, gameFocused) && IsHotkeyDown(in whk2, includeTransitionBit: false);
+                    if (d && !s_weaponCycleWasDown) { s_weaponCycleWasDown = true; TriggerWeaponCycleInLoadout("Cycled Weapon (Shortcut)"); return; }
+                    if (!d) s_weaponCycleWasDown = false;
                 }
             }
 

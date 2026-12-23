@@ -17919,6 +17919,9 @@
                                             <ui:Button Content="+ Add Category" Command="{Binding DeviceConfig.AddCategoryToActiveLoadoutCommand}"
                                                        ToolTip="Add a weapon category slot to this loadout."
                                                        Padding="10,4" Margin="0,0,0,4"/>
+                                            <ui:Button Content="Cycle Weapon" Command="{Binding DeviceConfig.CycleApexFluxWeaponInLoadoutCommand}"
+                                                       ToolTip="Cycle to the next weapon in the active loadout."
+                                                       Padding="10,4" Margin="8,0,0,4"/>
                                         </WrapPanel>
 
                                         <Grid Margin="0,6,0,0">
@@ -17931,13 +17934,19 @@
                                                 <controls:FoldCard x:Name="ApexFluxLoadoutShortcutsFoldCard"
                                                                    StateKey="Pad.ApexFlux.LoadoutShortcuts"
                                                                    IconGlyph="&#xE765;"
-                                                                   Header="Loadout Shortcuts"
-                                                                   Hint="Cycle + ★1 / ★2 / ★3 hotkeys &amp; rumble">
+                                                                   Header="Loadout &amp; Weapon Shortcuts"
+                                                                   Hint="Cycle weapon, cycle loadout &amp; ★1–★3">
                                                     <StackPanel Margin="-28,4,0,0">
-                                                        <CheckBox Content="Tactile Rumble Feedback (Cycle / ★1 / ★2 / ★3)"
+                                                        <CheckBox Content="Tactile Rumble Feedback (Weapon / Loadout / ★1–★3)"
                                                                   IsChecked="{Binding DeviceConfig.ApexFluxLoadoutRumbleEnabled, Mode=TwoWay}"
-                                                                  ToolTip="Uncheck to disable controller rumble pulses when switching loadouts via shortcuts."
+                                                                  ToolTip="Uncheck to disable controller rumble pulses when switching weapons or loadouts via shortcuts."
                                                                   Margin="0,0,0,6"/>
+                                                        <controls:SettingRow Grow="True" MinHeight="34">
+                                                            <TextBlock Text="Cycle Weapon" Style="{StaticResource DzSubLabel}" Width="110" Margin="0,0,10,0"/>
+                                                            <TextBox Text="{Binding DeviceConfig.ApexFluxWeaponCycleHotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="120" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button to cycle weapons in the active loadout!"/>
+                                                            <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordWeaponCycleButtonText}" Command="{Binding DeviceConfig.RecordApexFluxWeaponCycleHotkeyCommand}" Padding="8,3" Margin="4,0"/>
+                                                            <ui:Button Content="Clear" Command="{Binding DeviceConfig.ClearApexFluxWeaponCycleHotkeyCommand}" Padding="8,3"/>
+                                                        </controls:SettingRow>
                                                         <controls:SettingRow Grow="True" MinHeight="34">
                                                             <TextBlock Text="Cycle Loadout" Style="{StaticResource DzSubLabel}" Width="110" Margin="0,0,10,0"/>
                                                             <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutCycleHotkey, Mode=OneWay}" IsReadOnly="True" MinWidth="120" ToolTip="Click Record, then press a Keyboard key/combo OR a Controller / Back Paddle button!"/>
