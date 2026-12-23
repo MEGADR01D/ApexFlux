@@ -152,9 +152,9 @@ namespace PadForge.Engine.ApexFlux
             lock (_gate) _weaponWeight.NotifyWeaponSwap();
         }
 
-        public void SetActiveWeaponFromCycle(ApexFluxWeaponClass target)
+        public void SetActiveWeaponFromCycle(ApexFluxWeaponClass target, bool lockAgainstAutoCorrection = false)
         {
-            lock (_gate) _weaponWeight.SetActiveWeaponFromCycle(target);
+            lock (_gate) _weaponWeight.SetActiveWeaponFromCycle(target, lockAgainstAutoCorrection);
         }
 
         public void EnterTemporaryWeapon(ApexFluxWeaponClass target)
@@ -190,13 +190,13 @@ namespace PadForge.Engine.ApexFlux
             }
         }
 
-        public void Reset()
+        public void Reset(bool preserveActiveWeapon = false)
         {
             lock (_gate)
             {
                 ResetChannel(_left);
                 ResetChannel(_right);
-                _weaponWeight.Reset();
+                _weaponWeight.Reset(preserveActiveWeapon);
                 _lastEvalMs = 0;
             }
         }

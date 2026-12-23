@@ -47,6 +47,7 @@ namespace PadForge.Common.Input.ApexFlux
         private static long s_calPulseStartMs;
         private static int s_calPulseMode;
         private static int s_desiredInitialWeaponClass = -1;
+        private static int s_desiredInitialManualLock;
 
         internal static void TriggerCalibrationPulse(bool isStop, long nowMs)
         {
@@ -66,14 +67,18 @@ namespace PadForge.Common.Input.ApexFlux
             System.Threading.Volatile.Write(ref s_calPulseMode, 8);
         }
 
-        internal static void SyncActiveWeaponAcrossDevices(ApexFluxGameWeaponProfile profile, ApexFluxWeaponClass targetClass)
+        internal static void SyncActiveWeaponAcrossDevices(
+            ApexFluxGameWeaponProfile profile,
+            ApexFluxWeaponClass targetClass,
+            bool manualOverride = false)
         {
             System.Threading.Volatile.Write(ref s_desiredInitialWeaponClass, (int)targetClass);
+            System.Threading.Volatile.Write(ref s_desiredInitialManualLock, manualOverride ? 1 : 0);
             foreach (var rt in s_devices.Values)
             {
                 if (profile != null)
                     rt.CachedWeaponProfile = profile;
-                rt.Guard.SetActiveWeaponFromCycle(targetClass);
+                rt.Guard.SetActiveWeaponFromCycle(targetClass, manualOverride);
                 rt.LastReportedWeaponClass = targetClass;
                 rt.HasReportedWeaponClass = true;
             }
@@ -86,7 +91,8 @@ namespace PadForge.Common.Input.ApexFlux
             if (initCls >= 0)
             {
                 var target = (ApexFluxWeaponClass)initCls;
-                rt.Guard.SetActiveWeaponFromCycle(target);
+                bool manualLock = System.Threading.Volatile.Read(ref s_desiredInitialManualLock) != 0;
+                rt.Guard.SetActiveWeaponFromCycle(target, manualLock);
                 rt.LastReportedWeaponClass = target;
                 rt.HasReportedWeaponClass = true;
             }
@@ -337,7 +343,7 @@ namespace PadForge.Common.Input.ApexFlux
 
             if (decision.RequiresCleanTeardown || !wantAudio)
             {
-                if (decision.RequiresCleanTeardown) rt.Guard.Reset();
+                if (decision.RequiresCleanTeardown) rt.Guard.Reset(preserveActiveWeapon: true);
                 return;
             }
 

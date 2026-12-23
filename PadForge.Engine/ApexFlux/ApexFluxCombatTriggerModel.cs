@@ -89,6 +89,7 @@ namespace PadForge.Engine.ApexFlux
         private ApexFluxWeaponClass? _preTemporaryClass;
         private ApexFluxWeaponClass? _preToggleClass;
         private bool _hasConfiguredSwapRules;
+        private bool _manualOverrideLocked;
 
         public float CurrentWeight => _weight;
 
@@ -156,20 +157,31 @@ namespace PadForge.Engine.ApexFlux
         }
 
         /// <summary>
-        /// Sets the active weapon class from an explicit cycle/switch action and arms
-        /// confidence-based post-swap audio verification.
+        /// Sets the active weapon class from an explicit cycle/switch action. When
+        /// <paramref name="lockAgainstAutoCorrection"/> is true (manual Cycle Weapon), audio
+        /// auto-correction is locked out until the next swap rule or loadout switch.
         /// </summary>
-        public void SetActiveWeaponFromCycle(ApexFluxWeaponClass target)
+        public void SetActiveWeaponFromCycle(ApexFluxWeaponClass target, bool lockAgainstAutoCorrection = false)
         {
             _pendingSwitchVotes = 0;
             _preTemporaryClass = null;
             _preToggleClass = null;
-            _lockedUntilNextSwap = false;
-            _swapVerifySwingsObserved = 0;
-            _swapVerifyMaxSwings = 8;
             Array.Clear(_swapSimilarityAccum, 0, _swapSimilarityAccum.Length);
             _matchedClass = target;
             _weight = ClassToDefaultWeight(target);
+            _swapVerifySwingsObserved = 0;
+            if (lockAgainstAutoCorrection)
+            {
+                _manualOverrideLocked = true;
+                _lockedUntilNextSwap = true;
+                _swapVerifyMaxSwings = 0;
+            }
+            else
+            {
+                _manualOverrideLocked = false;
+                _lockedUntilNextSwap = false;
+                _swapVerifyMaxSwings = 8;
+            }
         }
 
         /// <summary>
@@ -200,6 +212,7 @@ namespace PadForge.Engine.ApexFlux
             _weight = ClassToDefaultWeight(target);
             _swapVerifySwingsObserved = 0;
             _swapVerifyMaxSwings = 0;
+            _manualOverrideLocked = false;
             _lockedUntilNextSwap = true;
         }
 
@@ -210,6 +223,7 @@ namespace PadForge.Engine.ApexFlux
             _matchedClass = _preTemporaryClass.Value;
             _weight = ClassToDefaultWeight(_matchedClass);
             _preTemporaryClass = null;
+            _manualOverrideLocked = false;
             _lockedUntilNextSwap = _hasConfiguredSwapRules;
         }
 
@@ -230,6 +244,7 @@ namespace PadForge.Engine.ApexFlux
                 _matchedClass = target;
             }
             _weight = ClassToDefaultWeight(_matchedClass);
+            _manualOverrideLocked = false;
             _lockedUntilNextSwap = _hasConfiguredSwapRules;
         }
 
@@ -258,18 +273,26 @@ namespace PadForge.Engine.ApexFlux
             }
         }
 
-        public void Reset()
+        public void Reset(bool preserveActiveWeapon = false)
         {
-            _weight = 0.35f;
-            _matchedClass = ApexFluxWeaponClass.Light;
             _pendingSwitchVotes = 0;
             _swapVerifySwingsObserved = 0;
             _swapVerifyMaxSwings = 0;
-            _lockedUntilNextSwap = false;
             _preTemporaryClass = null;
             _preToggleClass = null;
             Array.Clear(_swapSimilarityAccum, 0, _swapSimilarityAccum.Length);
             _lastSwingObserveMs = 0;
+            if (preserveActiveWeapon)
+            {
+                _weight = ClassToDefaultWeight(_matchedClass);
+            }
+            else
+            {
+                _weight = 0.35f;
+                _matchedClass = ApexFluxWeaponClass.Light;
+                _lockedUntilNextSwap = false;
+                _manualOverrideLocked = false;
+            }
         }
 
         /// <summary>
@@ -323,6 +346,12 @@ namespace PadForge.Engine.ApexFlux
 
                 if (anchors >= 2)
                 {
+                    if (_manualOverrideLocked)
+                    {
+                        float lockedW = ClassToDefaultWeight(_matchedClass);
+                        _weight += (lockedW - _weight) * 0.30f;
+                        return;
+                    }
                     if (_swapVerifyMaxSwings > 0)
                     {
                         if (isNewSwing)

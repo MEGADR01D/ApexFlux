@@ -440,7 +440,7 @@ namespace PadForge.Common.Input.ApexFlux
             }
         }
 
-        public static void SyncLiveWeaponWithLoadout(ApexFluxGameWeaponProfile profile, bool notify = false)
+        public static void SyncLiveWeaponWithLoadout(ApexFluxGameWeaponProfile profile, bool notify = false, bool clearManualLock = false)
         {
             if (profile == null) return;
             var activeLoadout = profile.GetActiveLoadout();
@@ -462,12 +462,14 @@ namespace PadForge.Common.Input.ApexFlux
             if (matched != null)
             {
                 s_liveWeaponName = matched.Name;
+                if (clearManualLock)
+                    ApexFluxRuntime.SyncActiveWeaponAcrossDevices(profile, matched.Category, manualOverride: false);
             }
             else if (first != null)
             {
                 s_liveWeaponClass = first.Category;
                 s_liveWeaponName = first.Name;
-                ApexFluxRuntime.SyncActiveWeaponAcrossDevices(profile, first.Category);
+                ApexFluxRuntime.SyncActiveWeaponAcrossDevices(profile, first.Category, manualOverride: false);
             }
             if (notify) NotifyWeaponChanged();
         }
@@ -480,7 +482,7 @@ namespace PadForge.Common.Input.ApexFlux
             string presetId = cfg.ApexFluxSelectedPresetId ?? "genre:balanced";
             var profile = ApexFluxWeaponProfileStore.Default.GetOrCreate(presetId);
             ApexFluxWeaponClass nextClass = ApexFluxWeaponWeightEstimator.ComputeNextWeaponInLoadout(profile, s_liveWeaponClass);
-            ApexFluxRuntime.SyncActiveWeaponAcrossDevices(profile, nextClass);
+            ApexFluxRuntime.SyncActiveWeaponAcrossDevices(profile, nextClass, manualOverride: true);
             if (cfg.ApexFluxLoadoutRumbleEnabled)
                 ApexFluxRuntime.TriggerWeaponCyclePulse(Environment.TickCount64);
             NotifyLiveActiveWeaponChanged(profile, nextClass, reason);
@@ -507,7 +509,7 @@ namespace PadForge.Common.Input.ApexFlux
             if (target == null) return;
             profile.ActiveLoadoutId = target.Id;
             profile.SyncActiveLoadoutToSlots();
-            SyncLiveWeaponWithLoadout(profile);
+            SyncLiveWeaponWithLoadout(profile, notify: false, clearManualLock: true);
             ApexFluxWeaponProfileStore.Default.Save(profile);
 
             string name = profile.GetLoadoutDisplayName(target);

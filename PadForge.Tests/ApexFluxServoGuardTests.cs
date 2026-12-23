@@ -767,5 +767,56 @@ namespace PadForge.Tests
             guard.SetActiveWeaponFromCycle(cur);
             Assert.Equal(ApexFluxWeaponClass.Heavy, guard.CurrentWeaponClass);
         }
+
+        [Fact]
+        public void ManualWeaponCycleHardLocksAgainstAudioAutoCorrectionUntilNextSwapOrLoadoutReset()
+        {
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:manual-lock" };
+            profile.EnsureLibraryInitialized();
+
+            var lw = new ApexFluxNamedWeaponProfile { Id = "u-lw", Name = "Snowparting", Category = ApexFluxWeaponClass.Light };
+            lw.Data.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, SubBassShare = 0.20f, AirBandRatio = 0.45f, PeakFastEnv = 0.05f, PassCount = 1 };
+            var hw = new ApexFluxNamedWeaponProfile { Id = "u-hw", Name = "Phalanxbane", Category = ApexFluxWeaponClass.Heavy };
+            hw.Data.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, SubBassShare = 0.65f, AirBandRatio = 0.20f, PeakFastEnv = 0.08f, PassCount = 1 };
+            profile.NamedWeapons.Add(lw);
+            profile.NamedWeapons.Add(hw);
+
+            var l = profile.GetActiveLoadout();
+            l.WeaponIds.Clear();
+            l.WeaponIds.Add(lw.Id);
+            l.WeaponIds.Add(hw.Id);
+            profile.SyncActiveLoadoutToSlots();
+
+            var guard = new ApexFluxServoGuard(new ApexFluxServoGuardConfig
+            {
+                EngineMode = ApexFluxTriggerEngineMode.CombatAwareRamp,
+                TriggerScheme = ApexFluxTriggerScheme.MeleeL2LightR2Heavy,
+                WeaponProfile = profile,
+            });
+
+            // Manual Cycle Weapon selects Heavy and locks out audio auto-correction.
+            guard.SetActiveWeaponFromCycle(ApexFluxWeaponClass.Heavy, lockAgainstAutoCorrection: true);
+            Assert.Equal(ApexFluxWeaponClass.Heavy, guard.CurrentWeaponClass);
+
+            // Feed 10 loud Light-sounding swings spaced >= 250 ms apart -> must stay on Heavy.
+            for (int i = 0; i < 10; i++)
+            {
+                long t = 1000 + i * 250L;
+                var lightSwing = new AudioHapticDspFrame(
+                    t, SubBassEnergy: 0.01f, MidBassEnergy: 0.04f,
+                    FastEnvelope: 0.05f, SlowFloor: 0.005f, TransientRatio: 5f,
+                    GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0.5f, 0.5f, 0.5f, 0.5f);
+                guard.Evaluate(in lightSwing, leftTriggerPos: 180, rightTriggerPos: 0, 0, 0, nowMs: t);
+            }
+            Assert.Equal(ApexFluxWeaponClass.Heavy, guard.CurrentWeaponClass);
+
+            // Alt-Tab / pause teardown preserves the manually selected Heavy weapon and lock.
+            guard.Reset(preserveActiveWeapon: true);
+            Assert.Equal(ApexFluxWeaponClass.Heavy, guard.CurrentWeaponClass);
+
+            // Next in-game Weapon Swap Rule advances cleanly from Heavy -> Light and unlocks auto-verification.
+            guard.NotifyWeaponSwap();
+            Assert.Equal(ApexFluxWeaponClass.Light, guard.CurrentWeaponClass);
+        }
     }
 }
