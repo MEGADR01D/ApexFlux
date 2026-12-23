@@ -332,6 +332,17 @@ namespace PadForge.Common.Themes
                         undoEngine();
                     };
                 }
+                else if (!contrast && ApplicationThemeManager.GetAppTheme() != ApplicationTheme.HighContrast)
+                {
+                    bool stockDark = ApplicationThemeManager.GetAppTheme() == ApplicationTheme.Dark;
+                    Action undoEngine = new ThemeEngine(ApexFluxStockSeeds(stockDark)).Apply(app);
+                    Action undoCard = SetEngineCard(app, null, stockDark);
+                    _undo = () =>
+                    {
+                        undoCard();
+                        undoEngine();
+                    };
+                }
             }
             finally
             {
@@ -605,8 +616,31 @@ namespace PadForge.Common.Themes
             Reapply();
         }
 
+        /// <summary>ApexFlux's built-in Dark and Light default palettes (midnight-navy / ice-white grounds,
+        /// electric cyan primary accent, violet-purple secondary, status amber-gold).</summary>
+        internal static ThemeSeeds ApexFluxStockSeeds(bool dark) => dark
+            ? new ThemeSeeds
+            {
+                Dark = true,
+                Background = Color.FromRgb(0x0B, 0x10, 0x1E),
+                Accent = Color.FromRgb(0x18, 0xC4, 0xFF),
+                Secondary = Color.FromRgb(0x9D, 0x72, 0xFF),
+                Attention = Color.FromRgb(0xF2, 0xB8, 0x4B),
+            }
+            : new ThemeSeeds
+            {
+                Dark = false,
+                Background = Color.FromRgb(0xF3, 0xF6, 0xFC),
+                Accent = Color.FromRgb(0x00, 0x78, 0xC8),
+                Secondary = Color.FromRgb(0x6D, 0x45, 0xD6),
+                Attention = Color.FromRgb(0x9A, 0x67, 0x00),
+            };
+
+        internal static ThemeSwatch ApexFluxStockSwatch(bool dark)
+            => new ThemeEngine(ApexFluxStockSeeds(dark)).Swatch();
+
         /// <summary>The colors a theme's tile is drawn in.</summary>
         internal static ThemeSwatch SwatchOf(ThemeDefinition theme)
-            => theme == null || theme.Fault != ThemeFault.None ? ThemeEngine.StockSwatch(true) : new ThemeEngine(theme.Seeds).Swatch();
+            => theme == null || theme.Fault != ThemeFault.None ? ApexFluxStockSwatch(true) : new ThemeEngine(theme.Seeds).Swatch();
     }
 }

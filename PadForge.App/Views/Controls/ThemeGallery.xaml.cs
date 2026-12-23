@@ -156,8 +156,8 @@ namespace PadForge.Views.Controls
         internal static List<ThemeTile> BuildTiles()
         {
             var s = Strings.Instance;
-            var light = ThemeTileFace.Of(ThemeEngine.StockSwatch(false));
-            var dark = ThemeTileFace.Of(ThemeEngine.StockSwatch(true));
+            var light = ThemeTileFace.Of(ThemeManager.ApexFluxStockSwatch(false));
+            var dark = ThemeTileFace.Of(ThemeManager.ApexFluxStockSwatch(true));
             var tiles = new List<ThemeTile>
             {
                 new ThemeTile { StockIndex = 0, Name = s.Settings_ThemeSystem, SpokenName = s.Settings_ThemeSystem, Face = light, OtherFace = dark },
