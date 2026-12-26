@@ -135,6 +135,10 @@ namespace PadForge.Engine.ApexFlux
         private readonly TriggerChannel _left = new();
         private readonly TriggerChannel _right = new();
         private readonly ApexFluxWeaponWeightEstimator _weaponWeight = new();
+        private float _adaptiveAmbientBassFloor;
+        private float _adaptiveAmbientAirFloor;
+        private bool _hasAdaptiveAmbientFloor;
+        private ApexFluxWeaponClass _lastEvaluatedWeaponClass = ApexFluxWeaponClass.Light;
         private long _lastEvalMs;
 
         public float EstimatedWeaponWeight
@@ -190,6 +194,29 @@ namespace PadForge.Engine.ApexFlux
             }
         }
 
+        public void SetWeaponProfilePreview(ApexFluxGameWeaponProfile profile)
+        {
+            lock (_gate)
+            {
+                _config = new ApexFluxServoGuardConfig
+                {
+                    EngineMode = _config.EngineMode,
+                    TriggerScheme = _config.TriggerScheme,
+                    CustomLeftRole = _config.CustomLeftRole,
+                    CustomRightRole = _config.CustomRightRole,
+                    PullDeadzone = _config.PullDeadzone,
+                    DeltaDeadband = _config.DeltaDeadband,
+                    MaxRateHz = _config.MaxRateHz,
+                    MaxTriggerForce = _config.MaxTriggerForce,
+                    LightSubShareAnchor = _config.LightSubShareAnchor,
+                    HeavySubShareAnchor = _config.HeavySubShareAnchor,
+                    ChargeRampSpeed = _config.ChargeRampSpeed,
+                    WeaponProfile = profile,
+                };
+                _weaponWeight.SetWeaponProfile(profile);
+            }
+        }
+
         public void Reset(bool preserveActiveWeapon = false)
         {
             lock (_gate)
@@ -197,8 +224,43 @@ namespace PadForge.Engine.ApexFlux
                 ResetChannel(_left);
                 ResetChannel(_right);
                 _weaponWeight.Reset(preserveActiveWeapon);
+                _lastEvaluatedWeaponClass = _weaponWeight.CurrentWeaponClass;
                 _lastEvalMs = 0;
             }
+        }
+
+        /// <summary>
+        /// Updates the continuous passive ambient floor when the controller is genuinely idle
+        /// (no buttons pressed, sticks centered, triggers released) so quiet vs windy/loud game
+        /// areas adapt smoothly both up and down without a manual recording step.
+        /// </summary>
+        public void ObservePassiveAmbientIdle(in AudioHapticDspFrame dsp, float dtMs, bool isTrueControllerIdle)
+        {
+            if (!isTrueControllerIdle || dsp.GateOpen) return;
+            lock (_gate)
+            {
+                float targetBass = Math.Clamp(dsp.SlowFloor, 0.002f, 0.08f);
+                float targetAir = Math.Clamp(dsp.ChargeAirSlowFloor, 0.002f, 0.12f);
+                if (!_hasAdaptiveAmbientFloor)
+                {
+                    _adaptiveAmbientBassFloor = targetBass;
+                    _adaptiveAmbientAirFloor = targetAir;
+                    _hasAdaptiveAmbientFloor = true;
+                }
+                else
+                {
+                    float alpha = 1f - MathF.Exp(-Math.Clamp(dtMs, 1f, 200f) / 2200f);
+                    _adaptiveAmbientBassFloor += (targetBass - _adaptiveAmbientBassFloor) * alpha;
+                    _adaptiveAmbientAirFloor += (targetAir - _adaptiveAmbientAirFloor) * alpha;
+                }
+            }
+        }
+
+        private static void ResetInFlightChargeOnTransition(TriggerChannel ch)
+        {
+            ClearChargeState(ch);
+            ch.PullHoldMs = 0f;
+            ch.PullPeakImpact = 0f;
         }
 
         /// <summary>
@@ -305,6 +367,16 @@ namespace PadForge.Engine.ApexFlux
                         || (_right.LastActivePullMs > 0 && nowMs - _right.LastActivePullMs <= 350));
                 _weaponWeight.ObserveTransient(in dsp, recentAttackPull);
 
+                var currentWeaponClass = _weaponWeight.CurrentWeaponClass;
+                if (currentWeaponClass != _lastEvaluatedWeaponClass)
+                {
+                    // Guard weapon transitions (e.g. releasing a Hold-Release Bow swap) so an in-flight
+                    // pull never leaks leftover charge timers into the newly restored weapon.
+                    ResetInFlightChargeOnTransition(_left);
+                    ResetInFlightChargeOnTransition(_right);
+                    _lastEvaluatedWeaponClass = currentWeaponClass;
+                }
+
                 // 2. Per-trigger controller-state gating, duty guard, deadband & token bucket.
                 var emitLeft = EvaluateTriggerLocked(_left, FlydigiTriggerSide.Left, in dsp, leftTriggerPos, dtMs, nowMs);
                 var emitRight = EvaluateTriggerLocked(_right, FlydigiTriggerSide.Right, in dsp, rightTriggerPos, dtMs, nowMs);
@@ -329,35 +401,58 @@ namespace PadForge.Engine.ApexFlux
 
             float liveImpact = Math.Clamp(MathF.Max(dsp.TriggerTensionTarget, dsp.TriggerRattleTarget), 0f, 1f);
 
+            var activeWeapon = _config.WeaponProfile?.GetWeapon(_weaponWeight.CurrentWeaponClass);
+            ApexFluxWeaponClassProfile.ResolveEffectiveScheme(
+                activeWeapon,
+                _config.TriggerScheme,
+                _config.CustomLeftRole,
+                _config.CustomRightRole,
+                out var effectiveScheme,
+                out var effectiveLeft,
+                out var effectiveRight);
+
             var role = ApexFluxCombatTriggerModel.ResolveRole(
-                _config.TriggerScheme, side, _config.CustomLeftRole, _config.CustomRightRole);
+                effectiveScheme, side, effectiveLeft, effectiveRight);
+
             ApexFluxChargedMoveSignature calibratedCharge = null;
             bool regularMoveExplicitlyDisabled = false;
-            if (_config.WeaponProfile != null && _config.WeaponProfile.HasAnyCalibratedWeapon
-                && (role == ApexFluxSingleTriggerRole.LightAttack || role == ApexFluxSingleTriggerRole.HeavyAttack))
+            bool isWeaponSlotRole = role is ApexFluxSingleTriggerRole.LightAttack
+                or ApexFluxSingleTriggerRole.HeavyAttack
+                or ApexFluxSingleTriggerRole.AimDraw
+                or ApexFluxSingleTriggerRole.FireRanged;
+
+            if (activeWeapon != null && _config.WeaponProfile != null && _config.WeaponProfile.HasAnyCalibratedWeapon && isWeaponSlotRole)
             {
-                var activeWeapon = _config.WeaponProfile.GetWeapon(_weaponWeight.CurrentWeaponClass);
-                calibratedCharge = role == ApexFluxSingleTriggerRole.LightAttack
-                    ? activeWeapon?.LightCharged
-                    : activeWeapon?.HeavyCharged;
-                regularMoveExplicitlyDisabled = role == ApexFluxSingleTriggerRole.LightAttack
-                    ? (activeWeapon?.LightAttack?.IsDisabled ?? false)
-                    : (activeWeapon?.HeavyAttack?.IsDisabled ?? false);
+                bool useLightSlot = role == ApexFluxSingleTriggerRole.LightAttack
+                    || role == ApexFluxSingleTriggerRole.AimDraw
+                    || (role != ApexFluxSingleTriggerRole.HeavyAttack && role != ApexFluxSingleTriggerRole.FireRanged && side == FlydigiTriggerSide.Left);
+
+                calibratedCharge = useLightSlot ? activeWeapon.LightCharged : activeWeapon.HeavyCharged;
+                regularMoveExplicitlyDisabled = useLightSlot
+                    ? (activeWeapon.LightAttack?.IsDisabled ?? false)
+                    : (activeWeapon.HeavyAttack?.IsDisabled ?? false);
             }
-            bool chargeExplicitlyDisabled = regularMoveExplicitlyDisabled || calibratedCharge?.Mode == ApexFluxChargeMoveMode.None;
-            bool chargeIsCalibrated = !regularMoveExplicitlyDisabled && calibratedCharge?.Mode == ApexFluxChargeMoveMode.Calibrated;
+
+            bool chargeExplicitlyDisabled = !isWeaponSlotRole
+                || regularMoveExplicitlyDisabled
+                || calibratedCharge?.Mode == ApexFluxChargeMoveMode.None;
+            bool chargeIsCalibrated = isWeaponSlotRole
+                && !regularMoveExplicitlyDisabled
+                && calibratedCharge?.Mode == ApexFluxChargeMoveMode.Calibrated;
 
             // Track unbroken deep-hold charge state and fresh-pull contact impact.
             if (pulled)
             {
                 if (!ch.WasPulledLastTick)
                 {
-                    // New pull: freeze pre-pull ambient floors (blending optional calibrated ambient floor)
+                    // New pull: freeze pre-pull ambient floors (blending optional calibrated / adaptive idle floor)
                     // so continuous charge-up audio stays detectable even after SlowFloor adapts upward.
+                    float idleBass = _hasAdaptiveAmbientFloor ? _adaptiveAmbientBassFloor * 0.5f : 0f;
+                    float idleAir = _hasAdaptiveAmbientFloor ? _adaptiveAmbientAirFloor * 0.5f : 0f;
                     float calBass = (_config.WeaponProfile?.HasAmbientBaseline == true)
-                        ? _config.WeaponProfile.AmbientBassFloor * 0.5f : 0f;
+                        ? _config.WeaponProfile.AmbientBassFloor * 0.5f : idleBass;
                     float calAir = (_config.WeaponProfile?.HasAmbientBaseline == true)
-                        ? _config.WeaponProfile.AmbientAirFloor * 0.5f : 0f;
+                        ? _config.WeaponProfile.AmbientAirFloor * 0.5f : idleAir;
 
                     ch.PullPeakImpact = 0f;
                     ch.PullStartFloor = MathF.Max(MathF.Max(dsp.SlowFloor, calBass), 0.002f);

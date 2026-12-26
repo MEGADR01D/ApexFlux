@@ -57,9 +57,11 @@ namespace PadForge.Common.Input
         private readonly Dictionary<Guid, ApexFluxArbiter> _apexFluxArbiters = new();
         private readonly Dictionary<Guid, uint> _pinnedGamePid = new();
         private readonly Dictionary<Guid, string> _lastAutoMatchedExe = new();
+        private readonly Dictionary<Guid, uint> _lastAutoMatchedPid = new();
         private readonly Dictionary<Guid, bool> _yieldedToSpaceStation = new();
         private readonly Dictionary<Guid, bool> _wasApexFluxHybridEnabled = new();
         private long _lastSpaceStationWarnMs;
+        private long _lastProcessExitCheckMs;
 
         /// <summary>A Flydigi pad on this slot shows a game's, a mod's or
         /// a macro's effect, so the writer keeps running: the effect ends
@@ -165,6 +167,22 @@ namespace PadForge.Common.Input
 
         private void TryAutoMatchApexFluxPreset(UserDevice ud, DeviceSlotConfig devCfg)
         {
+            // Check whether the last auto-matched game process has actually exited (not merely Alt-Tabbed).
+            long nowTicks = Environment.TickCount64;
+            if (_lastAutoMatchedPid.TryGetValue(ud.InstanceGuid, out uint activeGamePid)
+                && (nowTicks - _lastProcessExitCheckMs) >= 1000)
+            {
+                _lastProcessExitCheckMs = nowTicks;
+                if (!IsProcessAlive(activeGamePid))
+                {
+                    _lastAutoMatchedPid.Remove(ud.InstanceGuid);
+                    _lastAutoMatchedExe.Remove(ud.InstanceGuid);
+                    if (devCfg.ApexFluxAutoMatchCuratedGames)
+                        devCfg.ApplyDefaultApexFluxPreset();
+                    PadForge.Common.Themes.ApexFluxDynamicThemeService.ClearGameTheme();
+                }
+            }
+
             if (!devCfg.ApexFluxAutoMatchCuratedGames) return;
             string matchedProfile = ForegroundMonitorService.CurrentMatchedProfileId;
             string fgExe = ForegroundMonitorService.CurrentForegroundExePath;
@@ -178,18 +196,24 @@ namespace PadForge.Common.Input
                 return;
             }
             _lastAutoMatchedExe[ud.InstanceGuid] = fgExe;
+            _lastAutoMatchedPid[ud.InstanceGuid] = fgPid;
             if (!string.IsNullOrEmpty(matchedProfile)) return;
+
+            DiscoveredGame scannedFg = null;
+            bool fgIsKnownGame = ApexFluxGameLibraryScanner.TryLookupScannedGame(fgExe, out scannedFg)
+                || ApexFluxPresets.TryMatchGame(null, null, fgExe, out _);
 
             var customMatch = ApexFluxCustomPresetStore.Default.FindByExecutable(fgExe);
             if (customMatch != null)
             {
                 devCfg.ApplyCustomApexFluxPreset(customMatch);
+                PadForge.Common.Themes.ApexFluxDynamicThemeService.ApplyForDetectedGame(
+                    customMatch.Id,
+                    scannedFg?.DisplayName ?? customMatch.DisplayName,
+                    scannedFg?.SteamAppId,
+                    devCfg.ApexFluxDynamicGameThemeEnabled);
                 return;
             }
-
-            DiscoveredGame scannedFg = null;
-            bool fgIsKnownGame = ApexFluxGameLibraryScanner.TryLookupScannedGame(fgExe, out scannedFg)
-                || ApexFluxPresets.TryMatchGame(null, null, fgExe, out _);
 
             ApexFluxPreset chosen = null;
             if (ApexFluxPresets.TryMatchGame(scannedFg?.DisplayName, scannedFg?.LibraryFolder, fgExe, out var curated))
@@ -204,6 +228,21 @@ namespace PadForge.Common.Input
                     devCfg.ApplyCalibratedSnapshot(latestCal);
                 else
                     devCfg.ApplyApexFluxPreset(chosen);
+
+                string title = scannedFg?.DisplayName ?? (!chosen.IsGenreStarter ? chosen.DisplayName : System.IO.Path.GetFileNameWithoutExtension(fgExe));
+                PadForge.Common.Themes.ApexFluxDynamicThemeService.ApplyForDetectedGame(
+                    chosen.Id,
+                    title,
+                    scannedFg?.SteamAppId,
+                    devCfg.ApexFluxDynamicGameThemeEnabled);
+            }
+            else if (fgIsKnownGame && scannedFg != null)
+            {
+                PadForge.Common.Themes.ApexFluxDynamicThemeService.ApplyForDetectedGame(
+                    string.Empty,
+                    scannedFg.DisplayName,
+                    scannedFg.SteamAppId,
+                    devCfg.ApexFluxDynamicGameThemeEnabled);
             }
         }
 

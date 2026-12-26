@@ -137,7 +137,11 @@ namespace PadForge.Views
             Unloaded += PadPage_Unloaded;
             // Pages are shown and hidden, never unloaded: the Screen Color
             // status timer follows the page's visibility.
-            IsVisibleChanged += (_, _) => SyncScreenColorStatus();
+            IsVisibleChanged += (_, _) =>
+            {
+                SyncScreenColorStatus();
+                OnPadPageVisibilityChangedForTour();
+            };
             // Held weakly by Strings, so no unsubscribe is owed.
             Strings.CultureChanged += SizeFirstRows;
             Strings.CultureChanged += RewordComposedLines;
@@ -581,6 +585,170 @@ namespace PadForge.Views
             // Colors card (#557).
             PadForge.Common.Input.Peripherals.PeripheralLightMaps.Changed -= OnPeripheralOutputsChanged;
             PadForge.Common.Input.Peripherals.PeripheralLightMaps.Changed += OnPeripheralOutputsChanged;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,
+                new Action(() => MaybeLaunchApexFluxOnboarding(forceCheck: true)));
+        }
+
+        private PadForge.Controls.ApexFluxTourStep[] BuildApexFluxTourSteps() => new[]
+        {
+            new PadForge.Controls.ApexFluxTourStep
+            {
+                IntroducedMilestone = 1,
+                Title = "ApexFlux Engine & Global Manual Mute",
+                Description = "Toggle ApexFlux Engine per game profile. Manual Mute is a global force-mute kill-switch that immediately turns off both adaptive triggers and grip rumble without altering your profile. You can also toggle Lighting Control per profile or Yield Apex 5 to Space Station.",
+                Target = ApexFluxHybridCard,
+                PreferAbove = false,
+            },
+            new PadForge.Controls.ApexFluxTourStep
+            {
+                IntroducedMilestone = 1,
+                Title = "Triggers, Generalised Schemes & Custom L2/R2 Roles",
+                Description = "Fine-tune transient sensitivity, deadzone, force, and Charge Ramp Speed. Trigger Scheme adapts L2/R2 seamlessly across Melee, Shooter/Ranged, Racing Pedals, or independent Custom L2/R2 Roles — plus per-weapon Trigger Scheme overrides.",
+                Target = ApexFluxTriggersCard,
+                PeerTarget = ApexFluxProfilesCard,
+                PreferAbove = true,
+            },
+            new PadForge.Controls.ApexFluxTourStep
+            {
+                IntroducedMilestone = 1,
+                Title = "Game Profiles, Default Fallback & Dynamic Themes",
+                Description = "ApexFlux auto-matches running games (Custom → Game → Genre → Default) and reverts to your configurable Default profile when a game closes. Enable Dynamic Game Theme to automatically pull cached Steam/Epic/Custom banners and colour palettes.",
+                Target = ApexFluxProfilesCard,
+                PeerTarget = ApexFluxTriggersCard,
+                PreserveScrollFromPrevious = true,
+                PreferAbove = true,
+            },
+            new PadForge.Controls.ApexFluxTourStep
+            {
+                IntroducedMilestone = 1,
+                Title = "Weapons, Loadouts, Overlay Settings & 1-Step Undo",
+                Description = "Manage loadouts, customise Overlay & Toast opacity/duration, and calibrate per-weapon attacks. Temp items persist for 3 days across restarts until you Save or Discard them, and existing weapons keep 1-step Undo history ('Undo Last Cal').",
+                Target = ApexFluxWeaponsCard,
+                PreferAbove = true,
+            },
+            new PadForge.Controls.ApexFluxTourStep
+            {
+                IntroducedMilestone = 1,
+                Title = "Unified Shortcuts, 4-Paddle Defaults & Main Menu",
+                Description = "All shortcuts live together here. Default back paddle layout (L1 = Top-Left, L2 = Bottom-Left, R1 = Top-Right, R2 = Bottom-Right) binds ★1/★2 & Cycle Weapon/Loadout on Taps, and Main Menu / Weapon Swap Rules / Weapon Calibration / Loadout Management on Holds. Everything is freely remappable or clearable to keyboard.",
+                Target = ApexFluxLoadoutShortcutsFoldCard,
+                PeerTarget = ApexFluxOverlayToastFoldCard,
+                PreferAbove = true,
+                ShowShortcutStatus = true,
+            },
+            new PadForge.Controls.ApexFluxTourStep
+            {
+                IntroducedMilestone = 1,
+                Title = "Overlay & Toast Settings",
+                Description = "Customise in-game corner overlay opacity, toast duration, and per-action visibility toggles for profile/weapon calibration, loadout switches, and weapon swaps.",
+                Target = ApexFluxOverlayToastFoldCard,
+                PeerTarget = ApexFluxLoadoutShortcutsFoldCard,
+                PreserveScrollFromPrevious = true,
+                PreferAbove = true,
+            },
+            new PadForge.Controls.ApexFluxTourStep
+            {
+                IntroducedMilestone = 1,
+                Title = "Weapon Library, Wizard & 1-Step Undo",
+                Description = "Duplicate base weapons, assign custom icons, override per-weapon Trigger Schemes, or run the Weapon Wizard to calibrate LA, LCA, HA, HCA & Plunge in one pass. Flip charged attacks between Hold-Rel and Auto-Exec, or revert with 'Undo Last Cal'.",
+                Target = ApexFluxWeaponLibrarySubCard,
+                PreferAbove = true,
+            },
+            new PadForge.Controls.ApexFluxTourStep
+            {
+                IntroducedMilestone = 1,
+                Title = "Weapon Swap Rules (Hold-Release & Toggle)",
+                Description = "Map controller combos to Cycle Weapon in Loadout, Hold-Release (e.g. L1+R2 Bow), or Toggle. Leave Hold-Release and Toggle weapons out of your main Loadout so they temporarily take over and return cleanly to your previous live weapon.",
+                Target = ApexFluxSwapRulesSubCard,
+                PreferAbove = true,
+            },
+            new PadForge.Controls.ApexFluxTourStep
+            {
+                IntroducedMilestone = 1,
+                Title = "Apex 5 12-Zone Colour Mirroring",
+                Description = "Single-frame HDR-aware DXGI capture mirrors live screen colours across all 12 banner & lightbar zones, saved independently per game profile.",
+                Target = ApexFluxLightingCard,
+                PreferAbove = true,
+            },
+            new PadForge.Controls.ApexFluxTourStep
+            {
+                IntroducedMilestone = 1,
+                Title = "Installed Game Libraries",
+                Description = "Automatically scans Steam, Epic Games, and custom folders (GOG, Xbox, standalone) on launch to match your installed games with curated presets.",
+                Target = ApexFluxLibrariesCard,
+                PeerTarget = ApexFluxBackupCard,
+                PreferAbove = true,
+            },
+            new PadForge.Controls.ApexFluxTourStep
+            {
+                IntroducedMilestone = 1,
+                Title = "Backups & Diagnostics",
+                Description = "Create full timestamped snapshots of ApexFlux.xml and your weapon/profile JSON libraries, or toggle Diagnostic CSV logging briefly when fine-tuning.",
+                Target = ApexFluxBackupCard,
+                PeerTarget = ApexFluxLibrariesCard,
+                PreserveScrollFromPrevious = true,
+                PreferAbove = true,
+            },
+        };
+
+        private void MaybeLaunchApexFluxOnboarding(bool forceCheck)
+        {
+            if (!IsVisible || DataContext is not PadViewModel vm || vm.DeviceConfig == null) return;
+            if (PadForge.Common.Input.ApexFlux.ApexFluxOnboardingState.PausedForSettingsDrivers)
+            {
+                PadForge.Common.Input.ApexFlux.ApexFluxOnboardingState.PausedForSettingsDrivers = false;
+                OpenSection(PadViewModel.ApexFluxSection);
+                ApexFluxTourOverlayControl.StartOnboarding(
+                    vm.DeviceConfig,
+                    ApexFluxSectionScroll,
+                    BuildApexFluxTourSteps(),
+                    isSessionReplay: false,
+                    baselineMilestone: PadForge.Common.Input.ApexFlux.ApexFluxOnboardingState.SavedMilestone);
+                return;
+            }
+
+            if (forceCheck
+                && !PadForge.Common.Input.ApexFlux.ApexFluxOnboardingState.SessionAutoHandled
+                && PadForge.Common.Input.ApexFlux.ApexFluxOnboardingState.SavedMilestone < PadForge.Common.Input.ApexFlux.ApexFluxOnboardingState.CurrentMilestone)
+            {
+                PadForge.Common.Input.ApexFlux.ApexFluxOnboardingState.SessionAutoHandled = true;
+                int baseline = PadForge.Common.Input.ApexFlux.ApexFluxOnboardingState.SavedMilestone;
+                OpenSection(PadViewModel.ApexFluxSection);
+                ApexFluxTourOverlayControl.StartOnboarding(
+                    vm.DeviceConfig,
+                    ApexFluxSectionScroll,
+                    BuildApexFluxTourSteps(),
+                    isSessionReplay: false,
+                    baselineMilestone: baseline);
+            }
+        }
+
+        private void OnPadPageVisibilityChangedForTour()
+        {
+            if (IsVisible)
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,
+                    new Action(() => MaybeLaunchApexFluxOnboarding(forceCheck: true)));
+        }
+
+        private void ApexFluxTourBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is not PadViewModel vm || vm.DeviceConfig == null) return;
+            OpenSection(PadViewModel.ApexFluxSection);
+            ApexFluxTourOverlayControl.StartOnboarding(
+                vm.DeviceConfig,
+                ApexFluxSectionScroll,
+                BuildApexFluxTourSteps(),
+                isSessionReplay: true,
+                baselineMilestone: 0);
+        }
+
+        private void ApexFluxOverlayGuideBtn_Click(object sender, RoutedEventArgs e)
+        {
+            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.ArmGameFocusOverlayGuide();
+            PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.ShowTransientToast(
+                "Overlay Guide Armed",
+                "Alt-tab into your game to view active shortcuts & bindings in the corner overlay.",
+                durationOverrideMs: 2500);
         }
 
         private void PadPage_Unloaded(object sender, RoutedEventArgs e)
@@ -807,6 +975,7 @@ namespace PadForge.Views
                 KbmSurfacesCombo?
                     .GetBindingExpression(System.Windows.Controls.ComboBox.SelectedValueProperty)?
                     .UpdateTarget();
+                MaybeLaunchApexFluxOnboarding(forceCheck: true);
             }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 

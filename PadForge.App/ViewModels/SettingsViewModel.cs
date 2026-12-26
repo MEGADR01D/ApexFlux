@@ -1092,6 +1092,14 @@ namespace PadForge.ViewModels
             set => SetProperty(ref _autoStartEngine, value);
         }
 
+        private int _apexFluxOnboardingMilestone;
+        /// <summary>Highest completed ApexFlux interactive tour / What's New milestone.</summary>
+        public int ApexFluxOnboardingMilestone
+        {
+            get => _apexFluxOnboardingMilestone;
+            set => SetProperty(ref _apexFluxOnboardingMilestone, value);
+        }
+
         private bool _minimizeToTray;
 
         /// <summary>Whether to minimize to system tray instead of taskbar.</summary>

@@ -17,6 +17,17 @@ namespace PadForge.Engine.ApexFlux
         Firearms = 5,
     }
 
+    public enum ApexFluxWeaponTriggerSchemeMode
+    {
+        AutoByCategoryAndGame = 0,
+        Symmetric = 1,
+        MeleeL2LightR2Heavy = 2,
+        MeleeL2HeavyR2Light = 3,
+        ShooterL2AimR2Fire = 4,
+        ShooterL2FireR2Aim = 5,
+        Custom = 6,
+    }
+
     public enum ApexFluxWeaponMoveKind
     {
         Ambient = 0,
@@ -101,6 +112,9 @@ namespace PadForge.Engine.ApexFlux
     public sealed class ApexFluxWeaponClassProfile
     {
         public ApexFluxWeaponClass WeaponClass { get; set; }
+        public ApexFluxWeaponTriggerSchemeMode TriggerSchemeMode { get; set; } = ApexFluxWeaponTriggerSchemeMode.AutoByCategoryAndGame;
+        public ApexFluxSingleTriggerRole CustomLeftRole { get; set; } = ApexFluxSingleTriggerRole.LightAttack;
+        public ApexFluxSingleTriggerRole CustomRightRole { get; set; } = ApexFluxSingleTriggerRole.HeavyAttack;
         public ApexFluxMoveSignature LightAttack { get; set; } = new();
         public ApexFluxMoveSignature HeavyAttack { get; set; } = new();
         public ApexFluxChargedMoveSignature LightCharged { get; set; } = new();
@@ -109,7 +123,8 @@ namespace PadForge.Engine.ApexFlux
 
         [JsonIgnore]
         public bool HasAnyData =>
-            (LightAttack?.IsCalibrated ?? false) || (LightAttack?.IsDisabled ?? false)
+            TriggerSchemeMode != ApexFluxWeaponTriggerSchemeMode.AutoByCategoryAndGame
+            || (LightAttack?.IsCalibrated ?? false) || (LightAttack?.IsDisabled ?? false)
             || (HeavyAttack?.IsCalibrated ?? false) || (HeavyAttack?.IsDisabled ?? false)
             || (PlungeAttack?.IsCalibrated ?? false) || (PlungeAttack?.IsDisabled ?? false)
             || (LightCharged?.Mode != ApexFluxChargeMoveMode.Auto)
@@ -156,12 +171,77 @@ namespace PadForge.Engine.ApexFlux
         public ApexFluxWeaponClassProfile Clone() => new()
         {
             WeaponClass = WeaponClass,
+            TriggerSchemeMode = TriggerSchemeMode,
+            CustomLeftRole = CustomLeftRole,
+            CustomRightRole = CustomRightRole,
             LightAttack = LightAttack?.Clone() ?? new(),
             HeavyAttack = HeavyAttack?.Clone() ?? new(),
             LightCharged = LightCharged?.Clone() ?? new(),
             HeavyCharged = HeavyCharged?.Clone() ?? new(),
             PlungeAttack = PlungeAttack?.Clone() ?? new(),
         };
+
+        /// <summary>
+        /// Resolves the active trigger scheme for this weapon, combining its per-weapon override
+        /// with the parent game profile's trigger scheme.
+        /// </summary>
+        public static void ResolveEffectiveScheme(
+            ApexFluxWeaponClassProfile weapon,
+            ApexFluxTriggerScheme gameScheme,
+            ApexFluxSingleTriggerRole gameCustomLeft,
+            ApexFluxSingleTriggerRole gameCustomRight,
+            out ApexFluxTriggerScheme resolvedScheme,
+            out ApexFluxSingleTriggerRole resolvedLeft,
+            out ApexFluxSingleTriggerRole resolvedRight)
+        {
+            resolvedLeft = gameCustomLeft;
+            resolvedRight = gameCustomRight;
+
+            var mode = weapon?.TriggerSchemeMode ?? ApexFluxWeaponTriggerSchemeMode.AutoByCategoryAndGame;
+            if (mode == ApexFluxWeaponTriggerSchemeMode.AutoByCategoryAndGame)
+            {
+                if (weapon != null
+                    && (weapon.WeaponClass == ApexFluxWeaponClass.BowCrossbow || weapon.WeaponClass == ApexFluxWeaponClass.Firearms)
+                    && (gameScheme == ApexFluxTriggerScheme.MeleeL2LightR2Heavy
+                        || gameScheme == ApexFluxTriggerScheme.MeleeL2HeavyR2Light
+                        || gameScheme == ApexFluxTriggerScheme.Symmetric))
+                {
+                    resolvedScheme = ApexFluxTriggerScheme.ShooterL2AimR2Fire;
+                }
+                else
+                {
+                    resolvedScheme = gameScheme;
+                }
+                return;
+            }
+
+            switch (mode)
+            {
+                case ApexFluxWeaponTriggerSchemeMode.Symmetric:
+                    resolvedScheme = ApexFluxTriggerScheme.Symmetric;
+                    break;
+                case ApexFluxWeaponTriggerSchemeMode.MeleeL2LightR2Heavy:
+                    resolvedScheme = ApexFluxTriggerScheme.MeleeL2LightR2Heavy;
+                    break;
+                case ApexFluxWeaponTriggerSchemeMode.MeleeL2HeavyR2Light:
+                    resolvedScheme = ApexFluxTriggerScheme.MeleeL2HeavyR2Light;
+                    break;
+                case ApexFluxWeaponTriggerSchemeMode.ShooterL2AimR2Fire:
+                    resolvedScheme = ApexFluxTriggerScheme.ShooterL2AimR2Fire;
+                    break;
+                case ApexFluxWeaponTriggerSchemeMode.ShooterL2FireR2Aim:
+                    resolvedScheme = ApexFluxTriggerScheme.ShooterL2FireR2Aim;
+                    break;
+                case ApexFluxWeaponTriggerSchemeMode.Custom:
+                    resolvedScheme = ApexFluxTriggerScheme.Custom;
+                    resolvedLeft = weapon.CustomLeftRole;
+                    resolvedRight = weapon.CustomRightRole;
+                    break;
+                default:
+                    resolvedScheme = gameScheme;
+                    break;
+            }
+        }
     }
 
     public sealed class ApexFluxNamedWeaponProfile
@@ -170,10 +250,31 @@ namespace PadForge.Engine.ApexFlux
         public string Name { get; set; } = string.Empty;
         public ApexFluxWeaponClass Category { get; set; } = ApexFluxWeaponClass.Light;
         public bool IsBuiltInBase { get; set; }
+        public bool IsTemporary { get; set; }
+        public DateTime? TempCreatedUtc { get; set; }
         public string BaseTemplateId { get; set; } = string.Empty;
         public string BuiltInIconKey { get; set; } = string.Empty;
         public string CustomIconPath { get; set; } = string.Empty;
         public ApexFluxWeaponClassProfile Data { get; set; } = new();
+        public ApexFluxWeaponClassProfile PreviousData { get; set; }
+
+        /// <summary>Replaces <see cref="Data"/> while storing a single-step persistent undo snapshot.</summary>
+        public void CommitCalibrationWithUndo(ApexFluxWeaponClassProfile newData)
+        {
+            PreviousData = Data?.Clone() ?? new ApexFluxWeaponClassProfile { WeaponClass = Category };
+            Data = newData?.Clone() ?? new ApexFluxWeaponClassProfile { WeaponClass = Category };
+            Data.WeaponClass = Category;
+        }
+
+        /// <summary>Reverts <see cref="Data"/> to the stored <see cref="PreviousData"/> snapshot.</summary>
+        public bool TryUndoLastCalibration()
+        {
+            if (PreviousData == null) return false;
+            Data = PreviousData.Clone();
+            Data.WeaponClass = Category;
+            PreviousData = null;
+            return true;
+        }
 
         public ApexFluxNamedWeaponProfile Clone() => new()
         {
@@ -181,10 +282,13 @@ namespace PadForge.Engine.ApexFlux
             Name = Name ?? string.Empty,
             Category = Category,
             IsBuiltInBase = IsBuiltInBase,
+            IsTemporary = IsTemporary,
+            TempCreatedUtc = TempCreatedUtc,
             BaseTemplateId = BaseTemplateId ?? string.Empty,
             BuiltInIconKey = BuiltInIconKey ?? string.Empty,
             CustomIconPath = CustomIconPath ?? string.Empty,
             Data = Data?.Clone() ?? new() { WeaponClass = Category },
+            PreviousData = PreviousData?.Clone(),
         };
     }
 
@@ -192,6 +296,8 @@ namespace PadForge.Engine.ApexFlux
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
         public string CustomName { get; set; } = string.Empty;
+        public bool IsTemporary { get; set; }
+        public DateTime? TempCreatedUtc { get; set; }
         public List<string> WeaponIds { get; set; } = new();
         // Legacy slot properties retained for backward-compatible JSON migration
         public string LightWeaponId { get; set; } = string.Empty;
@@ -226,6 +332,8 @@ namespace PadForge.Engine.ApexFlux
         {
             Id = Id,
             CustomName = CustomName ?? string.Empty,
+            IsTemporary = IsTemporary,
+            TempCreatedUtc = TempCreatedUtc,
             WeaponIds = WeaponIds != null ? new List<string>(WeaponIds) : new(),
             LightWeaponId = LightWeaponId ?? string.Empty,
             MediumWeaponId = MediumWeaponId ?? string.Empty,
@@ -569,7 +677,10 @@ namespace PadForge.Engine.ApexFlux
             }
 
             foreach (var l in Loadouts)
+            {
                 l.EnsureWeaponIdsMigrated();
+                l.WeaponIds?.RemoveAll(id => string.IsNullOrWhiteSpace(id) || FindNamedWeapon(id) == null);
+            }
 
             if (string.IsNullOrWhiteSpace(ActiveLoadoutId) || !Loadouts.Any(l => string.Equals(l.Id, ActiveLoadoutId, StringComparison.OrdinalIgnoreCase)))
                 ActiveLoadoutId = Loadouts[0].Id;
@@ -588,9 +699,171 @@ namespace PadForge.Engine.ApexFlux
                 return true;
             if ((current.HeavyCharged?.Mode ?? ApexFluxChargeMoveMode.Auto) != (template.HeavyCharged?.Mode ?? ApexFluxChargeMoveMode.Auto))
                 return true;
+            if (current.TriggerSchemeMode != template.TriggerSchemeMode)
+                return true;
             if (current.LightAttack?.IsCalibrated == true && MathF.Abs(current.LightAttack.DurationMs - template.LightAttack.DurationMs) > 5f)
                 return true;
             return false;
+        }
+
+        public static string FormatTempWeaponName(string baseName, DateTime localNow, IEnumerable<string> existingNames = null)
+        {
+            string clean = (baseName ?? "Weapon").Replace(" (Base)", string.Empty, StringComparison.OrdinalIgnoreCase).Trim();
+            if (string.IsNullOrEmpty(clean)) clean = "Weapon";
+            string candidate = $"{clean} (Temp {localNow:MM-dd HH:mm})";
+            return EnsureUniqueName(candidate, existingNames);
+        }
+
+        public static string FormatTempLoadoutName(DateTime localNow, IEnumerable<string> existingNames = null)
+        {
+            string candidate = $"Loadout (Temp {localNow:MM-dd HH:mm})";
+            return EnsureUniqueName(candidate, existingNames);
+        }
+
+        public static string FormatCopyName(string sourceName, IEnumerable<string> existingNames = null)
+        {
+            string clean = (sourceName ?? "Profile").Replace(" (Base)", string.Empty, StringComparison.OrdinalIgnoreCase).Trim();
+            if (string.IsNullOrEmpty(clean)) clean = "Profile";
+            string candidate = $"{clean} (Copy)";
+            if (existingNames == null) return candidate;
+
+            var taken = new HashSet<string>(existingNames, StringComparer.OrdinalIgnoreCase);
+            if (!taken.Contains(candidate)) return candidate;
+            int n = 2;
+            while (taken.Contains($"{clean} (Copy {n})")) n++;
+            return $"{clean} (Copy {n})";
+        }
+
+        private static string EnsureUniqueName(string candidate, IEnumerable<string> existingNames)
+        {
+            if (existingNames == null) return candidate;
+            var taken = new HashSet<string>(existingNames, StringComparer.OrdinalIgnoreCase);
+            if (!taken.Contains(candidate)) return candidate;
+            int n = 2;
+            while (taken.Contains($"{candidate} #{n}")) n++;
+            return $"{candidate} #{n}";
+        }
+
+        public static readonly TimeSpan DefaultTempRetention = TimeSpan.FromDays(3);
+
+        /// <summary>
+        /// Prunes temporary weapons and loadouts whose creation timestamp is older than <paramref name="retention"/> (default 3 days).
+        /// </summary>
+        public bool PruneExpiredTempItems(DateTime utcNow, TimeSpan? retention = null)
+        {
+            var maxAge = retention ?? DefaultTempRetention;
+            bool changed = false;
+
+            if (NamedWeapons != null)
+            {
+                var expiredWeaponIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = NamedWeapons.Count - 1; i >= 0; i--)
+                {
+                    var w = NamedWeapons[i];
+                    if (w != null && w.IsTemporary)
+                    {
+                        if (!w.TempCreatedUtc.HasValue)
+                        {
+                            w.TempCreatedUtc = utcNow;
+                            changed = true;
+                        }
+                        else if (utcNow - w.TempCreatedUtc.Value >= maxAge)
+                        {
+                            expiredWeaponIds.Add(w.Id);
+                            NamedWeapons.RemoveAt(i);
+                            changed = true;
+                        }
+                    }
+                }
+                if (expiredWeaponIds.Count > 0 && Loadouts != null)
+                {
+                    foreach (var l in Loadouts)
+                    {
+                        l.EnsureWeaponIdsMigrated();
+                        l.WeaponIds.RemoveAll(id => expiredWeaponIds.Contains(id) || string.IsNullOrWhiteSpace(id) || FindNamedWeapon(id) == null);
+                    }
+                }
+            }
+
+            if (Loadouts != null)
+            {
+                for (int i = Loadouts.Count - 1; i >= 0; i--)
+                {
+                    var l = Loadouts[i];
+                    if (l != null && l.IsTemporary)
+                    {
+                        if (!l.TempCreatedUtc.HasValue)
+                        {
+                            l.TempCreatedUtc = utcNow;
+                            changed = true;
+                        }
+                        else if (utcNow - l.TempCreatedUtc.Value >= maxAge)
+                        {
+                            Loadouts.RemoveAt(i);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+
+            if (changed)
+            {
+                EnsureLibraryInitialized();
+                if (Loadouts != null && Loadouts.Count > 0 && !Loadouts.Any(l => string.Equals(l.Id, ActiveLoadoutId, StringComparison.OrdinalIgnoreCase)))
+                    ActiveLoadoutId = Loadouts[0].Id;
+                SyncActiveLoadoutToSlots();
+            }
+
+            return changed;
+        }
+
+        public static string FormatTempExpiryCountdown(DateTime? createdUtc, DateTime utcNow, TimeSpan? retention = null)
+        {
+            var maxAge = retention ?? DefaultTempRetention;
+            if (!createdUtc.HasValue) return "3 days";
+            var remaining = maxAge - (utcNow - createdUtc.Value);
+            if (remaining <= TimeSpan.Zero) return "0 seconds";
+            if (remaining.TotalDays >= 1.0)
+            {
+                int d = (int)Math.Ceiling(remaining.TotalDays);
+                return d == 1 ? "1 day" : $"{d} days";
+            }
+            if (remaining.TotalHours >= 1.0)
+            {
+                int h = (int)Math.Ceiling(remaining.TotalHours);
+                return h == 1 ? "1 hour" : $"{h} hours";
+            }
+            if (remaining.TotalMinutes >= 1.0)
+            {
+                int m = (int)Math.Ceiling(remaining.TotalMinutes);
+                return m == 1 ? "1 minute" : $"{m} minutes";
+            }
+            int s = Math.Max(1, (int)Math.Ceiling(remaining.TotalSeconds));
+            return s == 1 ? "1 second" : $"{s} seconds";
+        }
+
+        /// <summary>
+        /// Returns a disk-safe clone preserving temporary items (up to 3-day retention) so crash/restart
+        /// recovery works seamlessly while pruning anything older than the retention window.
+        /// </summary>
+        public static ApexFluxGameWeaponProfile CreateDiskSnapshot(ApexFluxGameWeaponProfile src)
+        {
+            var snap = src?.Clone() ?? new ApexFluxGameWeaponProfile();
+            DateTime utcNow = DateTime.UtcNow;
+            if (snap.NamedWeapons != null)
+            {
+                foreach (var w in snap.NamedWeapons)
+                    if (w.IsTemporary && !w.TempCreatedUtc.HasValue) w.TempCreatedUtc = utcNow;
+            }
+            if (snap.Loadouts != null)
+            {
+                foreach (var l in snap.Loadouts)
+                    if (l.IsTemporary && !l.TempCreatedUtc.HasValue) l.TempCreatedUtc = utcNow;
+            }
+            snap.PruneExpiredTempItems(utcNow);
+            snap.EnsureLibraryInitialized();
+            snap.SyncActiveLoadoutToSlots();
+            return snap;
         }
 
         public ApexFluxWeaponLoadout GetActiveLoadout()
@@ -647,6 +920,7 @@ namespace PadForge.Engine.ApexFlux
             var active = Loadouts?.FirstOrDefault(l => string.Equals(l.Id, ActiveLoadoutId, StringComparison.OrdinalIgnoreCase));
             if (active == null) return;
             active.EnsureWeaponIdsMigrated();
+            active.WeaponIds?.RemoveAll(id => string.IsNullOrWhiteSpace(id) || FindNamedWeapon(id) == null);
 
             // Clear all slots first so only weapons in the active loadout participate in runtime matching.
             SetWeapon(ApexFluxWeaponClass.Light, new ApexFluxWeaponClassProfile { WeaponClass = ApexFluxWeaponClass.Light });
@@ -814,14 +1088,20 @@ namespace PadForge.Engine.ApexFlux
                 var list = JsonSerializer.Deserialize<List<ApexFluxGameWeaponProfile>>(json, s_jsonOptions);
                 if (list == null) return;
                 _profiles.Clear();
+                bool anyPruned = false;
+                DateTime utcNow = DateTime.UtcNow;
                 foreach (var p in list)
                 {
                     if (!string.IsNullOrWhiteSpace(p?.PresetId))
                     {
                         p.EnsureLibraryInitialized();
+                        if (p.PruneExpiredTempItems(utcNow))
+                            anyPruned = true;
                         _profiles[p.PresetId] = p;
                     }
                 }
+                if (anyPruned)
+                    PersistLocked();
             }
             catch
             {
@@ -837,7 +1117,10 @@ namespace PadForge.Engine.ApexFlux
                 string dir = Path.GetDirectoryName(_filePath);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 string tmp = _filePath + ".tmp";
-                var ordered = _profiles.Values.OrderBy(p => p.PresetId, StringComparer.OrdinalIgnoreCase).ToList();
+                var ordered = _profiles.Values
+                    .Select(ApexFluxGameWeaponProfile.CreateDiskSnapshot)
+                    .OrderBy(p => p.PresetId, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
                 File.WriteAllText(tmp, JsonSerializer.Serialize(ordered, s_jsonOptions));
                 File.Move(tmp, _filePath, overwrite: true);
             }

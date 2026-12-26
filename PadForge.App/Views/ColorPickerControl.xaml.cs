@@ -105,6 +105,7 @@ namespace PadForge.Views
             _draggingSv = true;
             SvCanvas.CaptureMouse();
             UpdateSvFromMouse(e.GetPosition(SvCanvas));
+            e.Handled = true;
         }
 
         private void SvCanvas_MouseMove(object sender, MouseEventArgs e)
@@ -118,13 +119,17 @@ namespace PadForge.Views
                 return;
             }
             if (_draggingSv)
+            {
                 UpdateSvFromMouse(e.GetPosition(SvCanvas));
+                e.Handled = true;
+            }
         }
 
         private void SvCanvas_MouseUp(object sender, MouseButtonEventArgs e)
         {
             _draggingSv = false;
             SvCanvas.ReleaseMouseCapture();
+            e.Handled = true;
         }
 
         private void UpdateSvFromMouse(Point p)
@@ -146,6 +151,7 @@ namespace PadForge.Views
             _draggingHue = true;
             HueCanvas.CaptureMouse();
             UpdateHueFromMouse(e.GetPosition(HueCanvas));
+            e.Handled = true;
         }
 
         private void HueCanvas_MouseMove(object sender, MouseEventArgs e)
@@ -157,13 +163,17 @@ namespace PadForge.Views
                 return;
             }
             if (_draggingHue)
+            {
                 UpdateHueFromMouse(e.GetPosition(HueCanvas));
+                e.Handled = true;
+            }
         }
 
         private void HueCanvas_MouseUp(object sender, MouseButtonEventArgs e)
         {
             _draggingHue = false;
             HueCanvas.ReleaseMouseCapture();
+            e.Handled = true;
         }
 
         private void UpdateHueFromMouse(Point p)

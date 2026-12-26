@@ -72,7 +72,7 @@ namespace PadForge.Common.Input.ApexFlux
                     var bmp = new BitmapImage();
                     bmp.BeginInit();
                     bmp.CacheOption = BitmapCacheOption.OnLoad;
-                    bmp.DecodePixelWidth = 48;
+                    bmp.DecodePixelWidth = 64;
                     bmp.UriSource = new Uri(path, UriKind.Absolute);
                     bmp.EndInit();
                     bmp.Freeze();

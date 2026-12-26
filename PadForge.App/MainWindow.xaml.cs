@@ -6386,6 +6386,13 @@ namespace PadForge
             return found;
         }
 
+        internal void OpenSettingsDrivers()
+        {
+            if (_viewModel?.Settings != null)
+                _viewModel.Settings.SelectedSettingsGroup = SettingsGroup.Drivers;
+            SelectNavItemByTag("Settings");
+        }
+
         /// <summary>The styling half of <see cref="SelectNavItemByTag"/>:
         /// makes exactly one rail item wear the active bar, and navigates
         /// nowhere. Split out for the rail rebuild, which restores the

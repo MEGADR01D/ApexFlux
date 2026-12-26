@@ -523,11 +523,14 @@ namespace PadForge.Tests
                 cal.RecordFrame(in f, out _, out _, out _);
             }
 
-            // User presses Save & Done shortcut (Ctrl+Shift+F12) after performing as many attacks as desired.
-            bool finished = cal.SaveCurrentStepAndAdvance(nowMs: 3250, out var saved, out bool hadData);
-
-            Assert.True(finished);
+            // User presses Save (enters post-CA 3.5s review pause), then confirms immediately with Save.
+            bool reviewPauseFinished = cal.SaveCurrentStepAndAdvance(nowMs: 3250, out _, out bool hadData);
+            Assert.False(reviewPauseFinished);
             Assert.True(hadData);
+            Assert.Equal(ApexFluxWeaponCalPhase.ReviewChargedType, cal.CurrentPhase);
+
+            bool finished = cal.SaveCurrentStepAndAdvance(nowMs: 3300, out var saved, out _);
+            Assert.True(finished);
             Assert.NotNull(saved);
             Assert.Equal(ApexFluxChargeMoveMode.Calibrated, saved.Heavy.HeavyCharged.Mode);
             Assert.Equal(ApexFluxChargeReleaseType.HoldToRelease, saved.Heavy.HeavyCharged.ReleaseType);
@@ -817,6 +820,388 @@ namespace PadForge.Tests
             // Next in-game Weapon Swap Rule advances cleanly from Heavy -> Light and unlocks auto-verification.
             guard.NotifyWeaponSwap();
             Assert.Equal(ApexFluxWeaponClass.Light, guard.CurrentWeaponClass);
+        }
+
+        [Fact]
+        public void RevisionTagParsingAndVersionTextSupportDashRevisionAndRejectRc()
+        {
+            Assert.Equal("6.1.4-r1", PadForge.Services.BuildIdentity.VersionText(new Version(6, 1, 4, 1)));
+            Assert.Equal("6.1.4", PadForge.Services.BuildIdentity.VersionText(new Version(6, 1, 4, 0)));
+
+            var r1 = PadForge.Services.UpdateService.ParseTag("v6.1.4-r1");
+            var r2 = PadForge.Services.UpdateService.ParseTag("v6.1.4-r2");
+            var dotBridge = PadForge.Services.UpdateService.ParseTag("v6.1.4.1");
+            Assert.NotNull(r1);
+            Assert.NotNull(r2);
+            Assert.NotNull(dotBridge);
+            Assert.True(PadForge.Services.UpdateService.CompareVersions(r2, r1) > 0);
+            Assert.True(PadForge.Services.UpdateService.CompareVersions(r1, new Version(6, 1, 4, 0)) > 0);
+            Assert.Equal(0, PadForge.Services.UpdateService.CompareVersions(r1, dotBridge));
+            Assert.Null(PadForge.Services.UpdateService.ParseTag("v6.1.4-rc1"));
+        }
+
+        [Fact]
+        public void RacingPedalSchemeProvidesProgressiveThrottleAndSkidAbsBrake()
+        {
+            var guard = new ApexFluxServoGuard(new ApexFluxServoGuardConfig
+            {
+                EngineMode = ApexFluxTriggerEngineMode.CombatAwareRamp,
+                TriggerScheme = ApexFluxTriggerScheme.RacingL2BrakeR2Throttle,
+                PullDeadzone = 0.08f,
+                MaxTriggerForce = 1.0f,
+                MaxRateHz = 50f,
+            });
+
+            var calmBrake = new AudioHapticDspFrame(
+                1000, SubBassEnergy: 0.01f, MidBassEnergy: 0.01f,
+                FastEnvelope: 0.01f, SlowFloor: 0.008f, TransientRatio: 1.0f,
+                GateOpen: false, GateGain: 0f, MenuAttenuation: 1f, 0.05f, 0.05f, 0.05f, 0.05f,
+                ChargeAirFastEnv: 0.004f, ChargeAirSlowFloor: 0.004f);
+
+            var out1 = guard.Evaluate(in calmBrake, leftTriggerPos: 200, rightTriggerPos: 180, 0, 0, nowMs: 1000);
+            Assert.NotNull(out1.LeftTriggerToEmit);
+            Assert.Equal(FlydigiTriggerMode.Race, out1.LeftTriggerToEmit.Value.Mode);
+            Assert.NotNull(out1.RightTriggerToEmit);
+            Assert.Equal(FlydigiTriggerMode.Race, out1.RightTriggerToEmit.Value.Mode);
+
+            // Deep brake with tire-skid high-band spike engages ABS Rattle on L2 while R2 throttle stays Race.
+            var skidBrake = new AudioHapticDspFrame(
+                1100, SubBassEnergy: 0.1f, MidBassEnergy: 0.1f,
+                FastEnvelope: 0.05f, SlowFloor: 0.008f, TransientRatio: 5.0f,
+                GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0.3f, 0.3f, 0.6f, 0.6f,
+                ChargeAirFastEnv: 0.050f, ChargeAirSlowFloor: 0.005f);
+
+            var out2 = guard.Evaluate(in skidBrake, leftTriggerPos: 210, rightTriggerPos: 180, 0, 0, nowMs: 1100);
+            Assert.NotNull(out2.LeftTriggerToEmit);
+            Assert.Equal(FlydigiTriggerMode.Rattle, out2.LeftTriggerToEmit.Value.Mode);
+        }
+
+        [Fact]
+        public void BowInMeleeLoadoutResolvesShooterSchemeAndPreservesManualLockAcrossHoldRelease()
+        {
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:bow-override" };
+            profile.EnsureLibraryInitialized();
+
+            var hw = new ApexFluxNamedWeaponProfile { Id = "u-hw", Name = "Greatsword", Category = ApexFluxWeaponClass.Heavy };
+            hw.Data.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, PassCount = 1, SubBassShare = 0.6f };
+            var bow = new ApexFluxNamedWeaponProfile { Id = "u-bow", Name = "Longbow", Category = ApexFluxWeaponClass.BowCrossbow };
+            bow.Data.TriggerSchemeMode = ApexFluxWeaponTriggerSchemeMode.AutoByCategoryAndGame;
+            bow.Data.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, PassCount = 1, SubBassShare = 0.3f };
+            profile.NamedWeapons.Add(hw);
+            profile.NamedWeapons.Add(bow);
+
+            var l = profile.GetActiveLoadout();
+            l.WeaponIds.Clear();
+            l.WeaponIds.Add(hw.Id);
+            l.WeaponIds.Add(bow.Id);
+            profile.SyncActiveLoadoutToSlots();
+
+            ApexFluxWeaponClassProfile.ResolveEffectiveScheme(
+                profile.GetWeapon(ApexFluxWeaponClass.BowCrossbow),
+                ApexFluxTriggerScheme.MeleeL2LightR2Heavy,
+                ApexFluxSingleTriggerRole.LightAttack,
+                ApexFluxSingleTriggerRole.HeavyAttack,
+                out var resolvedBowScheme, out _, out _);
+            Assert.Equal(ApexFluxTriggerScheme.ShooterL2AimR2Fire, resolvedBowScheme);
+
+            var guard = new ApexFluxServoGuard(new ApexFluxServoGuardConfig
+            {
+                EngineMode = ApexFluxTriggerEngineMode.CombatAwareRamp,
+                TriggerScheme = ApexFluxTriggerScheme.MeleeL2LightR2Heavy,
+                WeaponProfile = profile,
+            });
+
+            // Manually cycle to Heavy -> locks out auto-correction
+            guard.SetActiveWeaponFromCycle(ApexFluxWeaponClass.Heavy, lockAgainstAutoCorrection: true);
+            guard.EnterTemporaryWeapon(ApexFluxWeaponClass.BowCrossbow);
+            Assert.Equal(ApexFluxWeaponClass.BowCrossbow, guard.CurrentWeaponClass);
+
+            guard.ExitTemporaryWeapon();
+            Assert.Equal(ApexFluxWeaponClass.Heavy, guard.CurrentWeaponClass);
+
+            // Feed Light-sounding swings; manual lock must STILL hold after returning from temporary Bow shot!
+            for (int i = 0; i < 8; i++)
+            {
+                long t = 1000 + i * 250L;
+                var lightSwing = new AudioHapticDspFrame(
+                    t, SubBassEnergy: 0.01f, MidBassEnergy: 0.04f,
+                    FastEnvelope: 0.05f, SlowFloor: 0.005f, TransientRatio: 5f,
+                    GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0.5f, 0.5f, 0.5f, 0.5f);
+                guard.Evaluate(in lightSwing, leftTriggerPos: 180, rightTriggerPos: 0, 0, 0, nowMs: t);
+            }
+            Assert.Equal(ApexFluxWeaponClass.Heavy, guard.CurrentWeaponClass);
+        }
+
+        [Fact]
+        public void TempProfilesPersistForThreeDaysAndPruneAfterExpiry()
+        {
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:temp-disk" };
+            profile.EnsureLibraryInitialized();
+
+            DateTime createdUtc = DateTime.UtcNow.AddDays(-1);
+            var tempWeapon = new ApexFluxNamedWeaponProfile
+            {
+                Id = "temp-w1",
+                Name = ApexFluxGameWeaponProfile.FormatTempWeaponName("Light Weapon (Base)", new DateTime(2026, 12, 25, 11, 30, 0)),
+                Category = ApexFluxWeaponClass.Light,
+                IsTemporary = true,
+                TempCreatedUtc = createdUtc,
+            };
+            var tempLoadout = new ApexFluxWeaponLoadout
+            {
+                Id = "temp-l1",
+                CustomName = ApexFluxGameWeaponProfile.FormatTempLoadoutName(new DateTime(2026, 12, 25, 11, 30, 0)),
+                IsTemporary = true,
+                TempCreatedUtc = createdUtc,
+                WeaponIds = { tempWeapon.Id },
+            };
+            profile.NamedWeapons.Add(tempWeapon);
+            profile.Loadouts.Add(tempLoadout);
+            profile.ActiveLoadoutId = tempLoadout.Id;
+
+            Assert.Equal("Light Weapon (Temp 12-25 11:30)", tempWeapon.Name);
+            Assert.Equal("Snowparting (Copy)", ApexFluxGameWeaponProfile.FormatCopyName("Snowparting", new[] { "Snowparting" }));
+            Assert.Equal("Snowparting (Copy 2)", ApexFluxGameWeaponProfile.FormatCopyName("Snowparting", new[] { "Snowparting", "Snowparting (Copy)" }));
+
+            // Unexpired (< 3 days) Temp items survive CreateDiskSnapshot for crash/restart recovery!
+            var disk = ApexFluxGameWeaponProfile.CreateDiskSnapshot(profile);
+            Assert.Contains(disk.NamedWeapons, w => w.Id == tempWeapon.Id);
+            Assert.Contains(disk.Loadouts, l => l.Id == tempLoadout.Id);
+
+            // Granular expiry countdown formatting
+            DateTime now = new(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
+            Assert.Equal("2 days", ApexFluxGameWeaponProfile.FormatTempExpiryCountdown(now.AddHours(-30), now));
+            Assert.Equal("6 hours", ApexFluxGameWeaponProfile.FormatTempExpiryCountdown(now.AddHours(-66), now));
+            Assert.Equal("15 minutes", ApexFluxGameWeaponProfile.FormatTempExpiryCountdown(now.AddDays(-3).AddMinutes(15), now));
+            Assert.Equal("30 seconds", ApexFluxGameWeaponProfile.FormatTempExpiryCountdown(now.AddDays(-3).AddSeconds(30), now));
+
+            // Expired (>= 3 days) Temp items are pruned cleanly
+            Assert.True(disk.PruneExpiredTempItems(createdUtc.AddDays(3).AddMinutes(1)));
+            Assert.DoesNotContain(disk.NamedWeapons, w => w.Id == tempWeapon.Id);
+            Assert.DoesNotContain(disk.Loadouts, l => l.Id == tempLoadout.Id);
+        }
+
+        [Fact]
+        public void SequentialWeaponCalibratorWaitsForConfirmSupportsBackStepAndEarlySave()
+        {
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:seq-cal" };
+            profile.EnsureLibraryInitialized();
+
+            var w1 = new ApexFluxNamedWeaponProfile
+            {
+                Id = "seq-lw",
+                Name = "Light Temp",
+                Category = ApexFluxWeaponClass.Light,
+                IsTemporary = true,
+                BaseTemplateId = "base-lw",
+            };
+            var w2 = new ApexFluxNamedWeaponProfile
+            {
+                Id = "seq-hw",
+                Name = "Heavy Temp",
+                Category = ApexFluxWeaponClass.Heavy,
+                IsTemporary = true,
+                BaseTemplateId = "base-hw",
+            };
+            profile.NamedWeapons.Add(w1);
+            profile.NamedWeapons.Add(w2);
+
+            var cal = new ApexFluxWeaponCalibrator();
+            cal.StartSequentialLoadoutWizard(profile, new[] { w1.Id, w2.Id }, nowMs: 1000);
+            Assert.Equal(ApexFluxWeaponCalPhase.ReadyForWeapon, cal.CurrentPhase);
+
+            // Start Weapon 1 -> LightAttack comes first
+            cal.SaveCurrentStepAndAdvance(1100, out _, out _);
+            Assert.Equal(ApexFluxWeaponCalPhase.RecordingMove, cal.CurrentPhase);
+            Assert.Equal(ApexFluxWeaponMoveKind.LightAttack, cal.GetStatus("R1", "L1").CurrentMove);
+
+            // Tap Mode -> enters PendingModeOverride (None) with NO auto-countdown; wait for Confirm
+            Assert.True(cal.TriggerContextModeAction(1200, out _));
+            Assert.Equal(ApexFluxWeaponCalPhase.PendingModeOverride, cal.CurrentPhase);
+            Assert.False(cal.TickTimers(20000, out _, out _, out _));
+            Assert.Equal(ApexFluxWeaponCalPhase.PendingModeOverride, cal.CurrentPhase);
+
+            // Explicit Save advances cleanly to LightCharged!
+            cal.SaveCurrentStepAndAdvance(20100, out _, out _);
+            Assert.Equal(ApexFluxWeaponMoveKind.LightCharged, cal.GetStatus("R1", "L1").CurrentMove);
+
+            // Step Back returns to LightAttack, then Save advances back to LightCharged
+            Assert.True(cal.StepBack(20200, forceDiscard: false, out _, out _));
+            Assert.Equal(ApexFluxWeaponMoveKind.LightAttack, cal.GetStatus("R1", "L1").CurrentMove);
+            cal.SaveCurrentStepAndAdvance(20300, out _, out _);
+
+            // Record one charged pull on LightCharged -> Save enters ReviewChargedType -> Mode flips AutoExec/HoldRel -> explicit Save advances to HeavyAttack
+            cal.RecordTriggerState(200, 0, 21000);
+            cal.RecordFrame(MakeDsp(trigTension: 0.4f, gateGain: 1f) with { TimestampMs = 21400 }, out _, out _, out _);
+            cal.RecordTriggerState(0, 0, 21900);
+            cal.RecordFrame(MakeDsp(trigTension: 0.7f, gateGain: 1f) with { TimestampMs = 22000 }, out _, out _, out _);
+            cal.SaveCurrentStepAndAdvance(23000, out _, out bool hadCharged);
+            Assert.True(hadCharged);
+            Assert.Equal(ApexFluxWeaponCalPhase.ReviewChargedType, cal.CurrentPhase);
+            Assert.True(cal.GetStatus("R1", "L1").IsAutoDetectedChargeType);
+
+            var initialType = cal.GetStatus("R1", "L1").DetectedChargeReleaseType;
+            Assert.True(cal.TriggerContextModeAction(23500, out _));
+            var flippedType = cal.GetStatus("R1", "L1").DetectedChargeReleaseType;
+            Assert.NotEqual(initialType, flippedType);
+            Assert.False(cal.GetStatus("R1", "L1").IsAutoDetectedChargeType);
+            Assert.False(cal.TickTimers(40000, out _, out _, out _)); // No auto-expiry!
+
+            // Confirm ReviewChargedType advances to HeavyAttack
+            cal.SaveCurrentStepAndAdvance(40100, out _, out _);
+            Assert.Equal(ApexFluxWeaponMoveKind.HeavyAttack, cal.GetStatus("R1", "L1").CurrentMove);
+
+            // Save & Exit Early preserves completed W1 edits and leaves HA/HCA/Plunge/W2 untouched!
+            Assert.True(cal.SaveAndExitEarly(40200, out var finalSaved));
+            Assert.NotNull(finalSaved);
+            var savedW1 = finalSaved.FindNamedWeapon(w1.Id);
+            Assert.NotNull(savedW1);
+            Assert.True(savedW1.Data.LightAttack.IsDisabled);
+            Assert.Equal(flippedType, savedW1.Data.LightCharged.ReleaseType);
+        }
+
+        [Fact]
+        public void ToggleTargetWeaponPreservesManualOverrideLockAndBalancedDefaultsUseHybridLoadout()
+        {
+            var starters = ApexFluxPresets.GetDefaultLoadoutBaseTemplateIds("genre:balanced", ApexFluxGenre.Balanced);
+            Assert.Equal(new[] { "base-lw", "base-bow" }, starters);
+
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:toggle-lock" };
+            profile.EnsureLibraryInitialized();
+
+            var lw = new ApexFluxNamedWeaponProfile { Id = "t-lw", Name = "Light", Category = ApexFluxWeaponClass.Light };
+            lw.Data.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, SubBassShare = 0.20f, AirBandRatio = 0.45f, PeakFastEnv = 0.05f, PassCount = 1 };
+            var hw = new ApexFluxNamedWeaponProfile { Id = "t-hw", Name = "Heavy", Category = ApexFluxWeaponClass.Heavy };
+            hw.Data.LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, SubBassShare = 0.65f, AirBandRatio = 0.20f, PeakFastEnv = 0.08f, PassCount = 1 };
+            profile.NamedWeapons.Add(lw);
+            profile.NamedWeapons.Add(hw);
+
+            var l = profile.GetActiveLoadout();
+            l.WeaponIds.Clear();
+            l.WeaponIds.Add(lw.Id);
+            l.WeaponIds.Add(hw.Id);
+            profile.SyncActiveLoadoutToSlots();
+
+            var guard = new ApexFluxServoGuard(new ApexFluxServoGuardConfig
+            {
+                EngineMode = ApexFluxTriggerEngineMode.CombatAwareRamp,
+                TriggerScheme = ApexFluxTriggerScheme.MeleeL2LightR2Heavy,
+                WeaponProfile = profile,
+            });
+
+            guard.SetActiveWeaponFromCycle(ApexFluxWeaponClass.Heavy, lockAgainstAutoCorrection: true);
+            guard.ToggleTargetWeapon(ApexFluxWeaponClass.BowCrossbow);
+            Assert.Equal(ApexFluxWeaponClass.BowCrossbow, guard.CurrentWeaponClass);
+
+            guard.ToggleTargetWeapon(ApexFluxWeaponClass.BowCrossbow);
+            Assert.Equal(ApexFluxWeaponClass.Heavy, guard.CurrentWeaponClass);
+
+            // Feed Light-sounding swings -> manual lock restored cleanly on toggle back!
+            for (int i = 0; i < 8; i++)
+            {
+                long t = 1000 + i * 250L;
+                var lightSwing = new AudioHapticDspFrame(
+                    t, SubBassEnergy: 0.01f, MidBassEnergy: 0.04f,
+                    FastEnvelope: 0.05f, SlowFloor: 0.005f, TransientRatio: 5f,
+                    GateOpen: true, GateGain: 1f, MenuAttenuation: 1f, 0.5f, 0.5f, 0.5f, 0.5f);
+                guard.Evaluate(in lightSwing, leftTriggerPos: 180, rightTriggerPos: 0, 0, 0, nowMs: t);
+            }
+            Assert.Equal(ApexFluxWeaponClass.Heavy, guard.CurrentWeaponClass);
+        }
+
+        [Fact]
+        public void WeaponProfileCommitWithUndoRestoresPreviousSnapshot()
+        {
+            var weapon = new ApexFluxNamedWeaponProfile
+            {
+                Id = "undo-w",
+                Name = "Test Blade",
+                Category = ApexFluxWeaponClass.Light,
+                Data = new ApexFluxWeaponClassProfile
+                {
+                    WeaponClass = ApexFluxWeaponClass.Light,
+                    LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, DurationMs = 150f, PassCount = 1 },
+                },
+            };
+
+            // First calibration: OG (150ms) -> new1 (240ms)
+            weapon.CommitCalibrationWithUndo(new ApexFluxWeaponClassProfile
+            {
+                LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, DurationMs = 240f, PassCount = 1 },
+            });
+            Assert.Equal(240f, weapon.Data.LightAttack.DurationMs);
+            Assert.Equal(150f, weapon.PreviousData.LightAttack.DurationMs);
+
+            // Second calibration: new1 (240ms) becomes OG -> new2 (310ms)
+            weapon.CommitCalibrationWithUndo(new ApexFluxWeaponClassProfile
+            {
+                LightAttack = new ApexFluxMoveSignature { IsCalibrated = true, DurationMs = 310f, PassCount = 1 },
+            });
+            Assert.Equal(310f, weapon.Data.LightAttack.DurationMs);
+            Assert.Equal(240f, weapon.PreviousData.LightAttack.DurationMs);
+
+            // Undo restores new1 (240ms) and clears single-step PreviousData
+            Assert.True(weapon.TryUndoLastCalibration());
+            Assert.Equal(240f, weapon.Data.LightAttack.DurationMs);
+            Assert.Null(weapon.PreviousData);
+            Assert.False(weapon.TryUndoLastCalibration());
+        }
+
+        [Fact]
+        public void EnsureLibraryInitializedPrunesOrphanedWeaponIdsFromLoadouts()
+        {
+            var profile = new ApexFluxGameWeaponProfile { PresetId = "test:prune-phantom" };
+            var l = new ApexFluxWeaponLoadout
+            {
+                Id = "custom-loadout",
+                WeaponIds = new System.Collections.Generic.List<string> { "82f84703", "base-lw", "deadbeef" },
+            };
+            profile.Loadouts.Add(l);
+            profile.ActiveLoadoutId = l.Id;
+
+            profile.EnsureLibraryInitialized();
+
+            Assert.DoesNotContain("82f84703", l.WeaponIds);
+            Assert.DoesNotContain("deadbeef", l.WeaponIds);
+            Assert.Single(l.WeaponIds);
+            Assert.Equal("base-lw", l.WeaponIds[0]);
+        }
+
+        [Fact]
+        public void DynamicThemeServiceResolvesKnownSteamAndEpicAppIdsSafely()
+        {
+            Assert.True(PadForge.Common.Themes.ApexFluxDynamicThemeService.TryResolveKnownSteamAppId("game:rocket-league", null, out int rlId));
+            Assert.Equal(252950, rlId);
+            Assert.True(PadForge.Common.Themes.ApexFluxDynamicThemeService.TryResolveKnownSteamAppId(null, "Rocket League", out int rlByName));
+            Assert.Equal(252950, rlByName);
+            Assert.True(PadForge.Common.Themes.ApexFluxDynamicThemeService.TryResolveKnownSteamAppId("game:cyberpunk-2077", null, out int cpId));
+            Assert.Equal(1091500, cpId);
+
+            var byQuery = PadForge.Common.Themes.ApexFluxDynamicThemeService.SearchKnownGames("rocket league");
+            Assert.Contains(byQuery, g => g.AppId == 252950 && g.Name == "Rocket League");
+            var byAppId = PadForge.Common.Themes.ApexFluxDynamicThemeService.SearchKnownGames("252950");
+            Assert.Contains(byAppId, g => g.AppId == 252950);
+        }
+
+        [Fact]
+        public void SwapComboCapturerIgnoresBackPaddlesWhenRequested()
+        {
+            var cap = new ApexFluxControllerComboCapturer();
+            cap.BeginCapture();
+
+            var paddleOnly = new PadForge.Engine.CustomInputState();
+            paddleOnly.Buttons[12] = true; // Paddle R1
+            Assert.False(cap.TryFeed(paddleOnly, out _, ignoreBackPaddles: true));
+            var empty = new PadForge.Engine.CustomInputState();
+            Assert.False(cap.TryFeed(empty, out _, ignoreBackPaddles: true));
+
+            var l1PlusA = new PadForge.Engine.CustomInputState();
+            l1PlusA.Buttons[4] = true; // L1
+            l1PlusA.Buttons[0] = true; // A / Cross
+            l1PlusA.Buttons[12] = true; // Ignored Paddle R1
+            Assert.False(cap.TryFeed(l1PlusA, out _, ignoreBackPaddles: true));
+            Assert.True(cap.TryFeed(empty, out string combo, ignoreBackPaddles: true));
+            Assert.Equal("L1 + A / Cross", combo);
         }
     }
 }

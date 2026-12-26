@@ -88,6 +88,9 @@ namespace PadForge.Common.Themes
         /// <summary>The active profile's game look, when one is in force over the pick.</summary>
         internal static ThemeDefinition GameLook => _gameLook;
 
+        /// <summary>Live theme colour seeds currently applied to the app (or stock fallback).</summary>
+        internal static ThemeSeeds ActiveSeeds { get; private set; } = ApexFluxStockSeeds(dark: true);
+
         /// <summary>The starters, read from PadForge on first use.</summary>
         internal static IReadOnlyList<ThemeDefinition> Starters
         {
@@ -324,6 +327,7 @@ namespace PadForge.Common.Themes
 
                 if (themed)
                 {
+                    ActiveSeeds = theme.Seeds;
                     Action undoEngine = new ThemeEngine(theme.Seeds).Apply(app);
                     Action undoCard = SetEngineCard(app, theme.Picture, theme.Dark);
                     _undo = () =>
@@ -335,7 +339,9 @@ namespace PadForge.Common.Themes
                 else if (!contrast && ApplicationThemeManager.GetAppTheme() != ApplicationTheme.HighContrast)
                 {
                     bool stockDark = ApplicationThemeManager.GetAppTheme() == ApplicationTheme.Dark;
-                    Action undoEngine = new ThemeEngine(ApexFluxStockSeeds(stockDark)).Apply(app);
+                    var seeds = ApexFluxStockSeeds(stockDark);
+                    ActiveSeeds = seeds;
+                    Action undoEngine = new ThemeEngine(seeds).Apply(app);
                     Action undoCard = SetEngineCard(app, null, stockDark);
                     _undo = () =>
                     {
@@ -617,7 +623,7 @@ namespace PadForge.Common.Themes
         }
 
         /// <summary>ApexFlux's built-in Dark and Light default palettes (midnight-navy / ice-white grounds,
-        /// electric cyan primary accent, violet-purple secondary, status amber-gold).</summary>
+        /// electric cyan primary accent, violet-purple secondary, and logo-purple attention/status).</summary>
         internal static ThemeSeeds ApexFluxStockSeeds(bool dark) => dark
             ? new ThemeSeeds
             {
@@ -625,7 +631,7 @@ namespace PadForge.Common.Themes
                 Background = Color.FromRgb(0x0B, 0x10, 0x1E),
                 Accent = Color.FromRgb(0x18, 0xC4, 0xFF),
                 Secondary = Color.FromRgb(0x9D, 0x72, 0xFF),
-                Attention = Color.FromRgb(0xF2, 0xB8, 0x4B),
+                Attention = Color.FromRgb(0xC0, 0x84, 0xFC),
             }
             : new ThemeSeeds
             {
@@ -633,7 +639,7 @@ namespace PadForge.Common.Themes
                 Background = Color.FromRgb(0xF3, 0xF6, 0xFC),
                 Accent = Color.FromRgb(0x00, 0x78, 0xC8),
                 Secondary = Color.FromRgb(0x6D, 0x45, 0xD6),
-                Attention = Color.FromRgb(0x9A, 0x67, 0x00),
+                Attention = Color.FromRgb(0x7E, 0x22, 0xCE),
             };
 
         internal static ThemeSwatch ApexFluxStockSwatch(bool dark)

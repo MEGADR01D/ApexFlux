@@ -44,6 +44,7 @@ namespace PadForge.Engine.ApexFlux
         {
             ApexFluxGenre.ActionRpgMelee => ApexFluxTriggerScheme.MeleeL2LightR2Heavy,
             ApexFluxGenre.FpsShooter => ApexFluxTriggerScheme.ShooterL2AimR2Fire,
+            ApexFluxGenre.RacingSim => ApexFluxTriggerScheme.RacingL2BrakeR2Throttle,
             _ => ApexFluxTriggerScheme.Symmetric,
         };
     }
@@ -373,6 +374,28 @@ namespace PadForge.Engine.ApexFlux
                 }
             }
             return ForGenre(ApexFluxGenre.Balanced);
+        }
+
+        /// <summary>
+        /// Returns default built-in base weapon template IDs when creating a new loadout in-game
+        /// for the given preset or genre. Returns empty for RacingSim profiles.
+        /// </summary>
+        public static string[] GetDefaultLoadoutBaseTemplateIds(string presetId, ApexFluxGenre genre)
+        {
+            if (string.Equals(presetId, "game:where-winds-meet", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(presetId, "game:crimson-desert", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[] { "base-lw", "base-hw" };
+            }
+
+            return genre switch
+            {
+                ApexFluxGenre.RacingSim => Array.Empty<string>(),
+                ApexFluxGenre.ActionRpgMelee => new[] { "base-lw", "base-hw" },
+                ApexFluxGenre.FpsShooter => new[] { "base-rifle", "base-pistol" },
+                ApexFluxGenre.Platformer2D => new[] { "base-lw", "base-skills" },
+                _ => new[] { "base-lw", "base-bow" },
+            };
         }
 
         private static bool TryMatchByTitle(string text, out ApexFluxPreset preset)

@@ -2649,6 +2649,8 @@ namespace PadForge.Services
             }
             vm.RefreshTrustedPeers(RemoteLink.Trust?.Peers);
             vm.AutoStartEngine = appSettings.AutoStartEngine;
+            vm.ApexFluxOnboardingMilestone = appSettings.ApexFluxOnboardingMilestone;
+            PadForge.Common.Input.ApexFlux.ApexFluxOnboardingState.BindSettings(vm);
             vm.MinimizeToTray = appSettings.MinimizeToTray;
             vm.CloseToTray = appSettings.CloseToTray;
             vm.AlwaysShowTrayIcon = appSettings.AlwaysShowTrayIcon;
@@ -3879,25 +3881,71 @@ namespace PadForge.Services
                     cfg.ApexFluxTelemetryLogEnabled = cfgData.ApexFluxTelemetryLogEnabled;
                     cfg.ApexFluxAudioAssistInDualSense = cfgData.ApexFluxAudioAssistInDualSense;
                     cfg.ApexFluxAutoMatchCuratedGames = cfgData.ApexFluxAutoMatchCuratedGames;
+                    cfg.ApexFluxDynamicGameThemeEnabled = cfgData.ApexFluxDynamicGameThemeEnabled;
+                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxDefaultPresetId))
+                        cfg.ApexFluxDefaultPresetId = cfgData.ApexFluxDefaultPresetId;
                     cfg.ApexFluxYieldToSpaceStation = cfgData.ApexFluxYieldToSpaceStation;
                     if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxSelectedPresetId))
                         cfg.SetApexFluxSelectedPresetIdSilent(cfgData.ApexFluxSelectedPresetId);
-                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxCalibrationHotkey))
-                        cfg.ApexFluxCalibrationHotkey = cfgData.ApexFluxCalibrationHotkey;
-                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxWeaponCalibrationHotkey))
-                        cfg.ApexFluxWeaponCalibrationHotkey = cfgData.ApexFluxWeaponCalibrationHotkey;
-                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxWeaponSkipHotkey))
-                        cfg.ApexFluxWeaponSkipHotkey = cfgData.ApexFluxWeaponSkipHotkey;
-                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutCycleHotkey))
-                        cfg.ApexFluxLoadoutCycleHotkey = cfgData.ApexFluxLoadoutCycleHotkey;
-                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutFav1Hotkey))
-                        cfg.ApexFluxLoadoutFav1Hotkey = cfgData.ApexFluxLoadoutFav1Hotkey;
-                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutFav2Hotkey))
-                        cfg.ApexFluxLoadoutFav2Hotkey = cfgData.ApexFluxLoadoutFav2Hotkey;
-                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutFav3Hotkey))
-                        cfg.ApexFluxLoadoutFav3Hotkey = cfgData.ApexFluxLoadoutFav3Hotkey;
-                    if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxWeaponCycleHotkey))
-                        cfg.ApexFluxWeaponCycleHotkey = cfgData.ApexFluxWeaponCycleHotkey;
+
+                    if (cfgData.ApexFluxDefaultsSeeded)
+                    {
+                        cfg.ApexFluxCalibrationHotkey = cfgData.ApexFluxCalibrationHotkey ?? string.Empty;
+                        cfg.ApexFluxWeaponCalibrationHotkey = cfgData.ApexFluxWeaponCalibrationHotkey ?? string.Empty;
+                        cfg.ApexFluxWeaponSkipHotkey = cfgData.ApexFluxWeaponSkipHotkey ?? string.Empty;
+                        cfg.ApexFluxLoadoutCycleHotkey = cfgData.ApexFluxLoadoutCycleHotkey ?? string.Empty;
+                        cfg.ApexFluxLoadoutFav1Hotkey = cfgData.ApexFluxLoadoutFav1Hotkey ?? string.Empty;
+                        cfg.ApexFluxLoadoutFav2Hotkey = cfgData.ApexFluxLoadoutFav2Hotkey ?? string.Empty;
+                        cfg.ApexFluxLoadoutFav3Hotkey = cfgData.ApexFluxLoadoutFav3Hotkey ?? string.Empty;
+                        cfg.ApexFluxWeaponCycleHotkey = cfgData.ApexFluxWeaponCycleHotkey ?? string.Empty;
+                        cfg.ApexFluxNewLoadoutHotkey = cfgData.ApexFluxNewLoadoutHotkey ?? string.Empty;
+                        cfg.ApexFluxOverlayHubHotkey = cfgData.ApexFluxOverlayHubHotkey ?? string.Empty;
+                        cfg.ApexFluxSwapRulesHotkey = cfgData.ApexFluxSwapRulesHotkey ?? string.Empty;
+                    }
+                    else
+                    {
+                        if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxCalibrationHotkey))
+                            cfg.ApexFluxCalibrationHotkey = cfgData.ApexFluxCalibrationHotkey;
+                        if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxWeaponCalibrationHotkey))
+                            cfg.ApexFluxWeaponCalibrationHotkey = cfgData.ApexFluxWeaponCalibrationHotkey;
+                        if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxWeaponSkipHotkey))
+                            cfg.ApexFluxWeaponSkipHotkey = cfgData.ApexFluxWeaponSkipHotkey;
+                        if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutCycleHotkey))
+                            cfg.ApexFluxLoadoutCycleHotkey = cfgData.ApexFluxLoadoutCycleHotkey;
+                        if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutFav1Hotkey))
+                            cfg.ApexFluxLoadoutFav1Hotkey = cfgData.ApexFluxLoadoutFav1Hotkey;
+                        if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutFav2Hotkey))
+                            cfg.ApexFluxLoadoutFav2Hotkey = cfgData.ApexFluxLoadoutFav2Hotkey;
+                        if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxLoadoutFav3Hotkey))
+                            cfg.ApexFluxLoadoutFav3Hotkey = cfgData.ApexFluxLoadoutFav3Hotkey;
+                        if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxWeaponCycleHotkey))
+                            cfg.ApexFluxWeaponCycleHotkey = cfgData.ApexFluxWeaponCycleHotkey;
+                        if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxNewLoadoutHotkey))
+                            cfg.ApexFluxNewLoadoutHotkey = cfgData.ApexFluxNewLoadoutHotkey;
+                        if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxOverlayHubHotkey))
+                            cfg.ApexFluxOverlayHubHotkey = cfgData.ApexFluxOverlayHubHotkey;
+                        if (!string.IsNullOrWhiteSpace(cfgData.ApexFluxSwapRulesHotkey))
+                            cfg.ApexFluxSwapRulesHotkey = cfgData.ApexFluxSwapRulesHotkey;
+                    }
+
+                    cfg.ApexFluxCalibrationHotkeyIsHold = cfgData.ApexFluxCalibrationHotkeyIsHold;
+                    cfg.ApexFluxWeaponCalibrationHotkeyIsHold = cfgData.ApexFluxWeaponCalibrationHotkeyIsHold;
+                    cfg.ApexFluxWeaponSkipHotkeyIsHold = cfgData.ApexFluxWeaponSkipHotkeyIsHold;
+                    cfg.ApexFluxLoadoutCycleHotkeyIsHold = cfgData.ApexFluxLoadoutCycleHotkeyIsHold;
+                    cfg.ApexFluxLoadoutFav1HotkeyIsHold = cfgData.ApexFluxLoadoutFav1HotkeyIsHold;
+                    cfg.ApexFluxLoadoutFav2HotkeyIsHold = cfgData.ApexFluxLoadoutFav2HotkeyIsHold;
+                    cfg.ApexFluxLoadoutFav3HotkeyIsHold = cfgData.ApexFluxLoadoutFav3HotkeyIsHold;
+                    cfg.ApexFluxWeaponCycleHotkeyIsHold = cfgData.ApexFluxWeaponCycleHotkeyIsHold;
+                    cfg.ApexFluxNewLoadoutHotkeyIsHold = cfgData.ApexFluxNewLoadoutHotkeyIsHold;
+                    cfg.ApexFluxOverlayHubHotkeyIsHold = cfgData.ApexFluxOverlayHubHotkeyIsHold;
+                    cfg.ApexFluxSwapRulesHotkeyIsHold = cfgData.ApexFluxSwapRulesHotkeyIsHold;
+                    if (cfgData.ApexFluxShortcutHoldMs >= 300)
+                        cfg.ApexFluxShortcutHoldMs = cfgData.ApexFluxShortcutHoldMs;
+                    cfg.ApexFluxDefaultsSeeded = cfgData.ApexFluxDefaultsSeeded;
+                    cfg.ApexFluxSeenLoadoutManagerTip = cfgData.ApexFluxSeenLoadoutManagerTip;
+                    cfg.ApexFluxSeenSwapRulesTip = cfgData.ApexFluxSeenSwapRulesTip;
+                    cfg.ApplyFourPaddleDefaults(overwriteExisting: false);
+                    PadForge.Common.Input.ApexFlux.ApexFluxCalibrationService.NotifyShortcutModesChanged(cfg);
                     cfg.ApexFluxOverlayOpacityPercent = cfgData.ApexFluxOverlayOpacityPercent;
                     cfg.ApexFluxOverlayDurationSeconds = cfgData.ApexFluxOverlayDurationSeconds;
                     cfg.ApexFluxOverlayProfileCalEnabled = cfgData.ApexFluxOverlayProfileCalEnabled;
@@ -3911,7 +3959,9 @@ namespace PadForge.Services
                     cfg.ApexFluxCustomLeftTriggerRole = cfgData.ApexFluxCustomLeftTriggerRole;
                     cfg.ApexFluxCustomRightTriggerRole = cfgData.ApexFluxCustomRightTriggerRole;
                     cfg.ApexFluxChargeRampSpeed = cfgData.ApexFluxChargeRampSpeed;
-                    if (cfg.ApexFluxHybridEnabled)
+                    if (cfg.ApexFluxAutoMatchCuratedGames)
+                        cfg.ApplyDefaultApexFluxPreset();
+                    if (cfg.ApexFluxHybridEnabled || cfg.ApexFluxAutoMatchCuratedGames)
                         cfg.TriggerStartupLibraryScanOnce();
                     cfg.Apex5Custom12ZoneEnabled = cfgData.Apex5Custom12ZoneEnabled;
                     if (!string.IsNullOrWhiteSpace(cfgData.Apex5Custom12ZoneLayout))
@@ -5587,6 +5637,7 @@ namespace PadForge.Services
                 RemoteLinkIdentityProtection = (RemoteLink?.IdentityProtection ?? PadForge.Engine.RemoteLink.IdentityProtectionMode.Secure).ToString(),
                 RemoteLinkPeers = RemoteLink?.Trust?.Peers?.ToArray(),
                 AutoStartEngine = vm.AutoStartEngine,
+                ApexFluxOnboardingMilestone = vm.ApexFluxOnboardingMilestone,
                 MinimizeToTray = vm.MinimizeToTray,
                 CloseToTray = vm.CloseToTray,
                 AlwaysShowTrayIcon = vm.AlwaysShowTrayIcon,
@@ -5960,6 +6011,8 @@ namespace PadForge.Services
                 ApexFluxTelemetryLogEnabled = cfg.ApexFluxTelemetryLogEnabled,
                 ApexFluxAudioAssistInDualSense = cfg.ApexFluxAudioAssistInDualSense,
                 ApexFluxAutoMatchCuratedGames = cfg.ApexFluxAutoMatchCuratedGames,
+                ApexFluxDynamicGameThemeEnabled = cfg.ApexFluxDynamicGameThemeEnabled,
+                ApexFluxDefaultPresetId = cfg.ApexFluxDefaultPresetId,
                 ApexFluxYieldToSpaceStation = cfg.ApexFluxYieldToSpaceStation,
                 ApexFluxSelectedPresetId = cfg.ApexFluxSelectedPresetId,
                 ApexFluxCalibrationHotkey = cfg.ApexFluxCalibrationHotkey,
@@ -5970,6 +6023,24 @@ namespace PadForge.Services
                 ApexFluxLoadoutFav2Hotkey = cfg.ApexFluxLoadoutFav2Hotkey,
                 ApexFluxLoadoutFav3Hotkey = cfg.ApexFluxLoadoutFav3Hotkey,
                 ApexFluxWeaponCycleHotkey = cfg.ApexFluxWeaponCycleHotkey,
+                ApexFluxNewLoadoutHotkey = cfg.ApexFluxNewLoadoutHotkey,
+                ApexFluxOverlayHubHotkey = cfg.ApexFluxOverlayHubHotkey,
+                ApexFluxSwapRulesHotkey = cfg.ApexFluxSwapRulesHotkey,
+                ApexFluxCalibrationHotkeyIsHold = cfg.ApexFluxCalibrationHotkeyIsHold,
+                ApexFluxWeaponCalibrationHotkeyIsHold = cfg.ApexFluxWeaponCalibrationHotkeyIsHold,
+                ApexFluxWeaponSkipHotkeyIsHold = cfg.ApexFluxWeaponSkipHotkeyIsHold,
+                ApexFluxLoadoutCycleHotkeyIsHold = cfg.ApexFluxLoadoutCycleHotkeyIsHold,
+                ApexFluxLoadoutFav1HotkeyIsHold = cfg.ApexFluxLoadoutFav1HotkeyIsHold,
+                ApexFluxLoadoutFav2HotkeyIsHold = cfg.ApexFluxLoadoutFav2HotkeyIsHold,
+                ApexFluxLoadoutFav3HotkeyIsHold = cfg.ApexFluxLoadoutFav3HotkeyIsHold,
+                ApexFluxWeaponCycleHotkeyIsHold = cfg.ApexFluxWeaponCycleHotkeyIsHold,
+                ApexFluxNewLoadoutHotkeyIsHold = cfg.ApexFluxNewLoadoutHotkeyIsHold,
+                ApexFluxOverlayHubHotkeyIsHold = cfg.ApexFluxOverlayHubHotkeyIsHold,
+                ApexFluxSwapRulesHotkeyIsHold = cfg.ApexFluxSwapRulesHotkeyIsHold,
+                ApexFluxShortcutHoldMs = cfg.ApexFluxShortcutHoldMs,
+                ApexFluxDefaultsSeeded = cfg.ApexFluxDefaultsSeeded,
+                ApexFluxSeenLoadoutManagerTip = cfg.ApexFluxSeenLoadoutManagerTip,
+                ApexFluxSeenSwapRulesTip = cfg.ApexFluxSeenSwapRulesTip,
                 ApexFluxOverlayOpacityPercent = cfg.ApexFluxOverlayOpacityPercent,
                 ApexFluxOverlayDurationSeconds = cfg.ApexFluxOverlayDurationSeconds,
                 ApexFluxOverlayProfileCalEnabled = cfg.ApexFluxOverlayProfileCalEnabled,
@@ -8054,6 +8125,9 @@ namespace PadForge.Services
 
         [XmlElement]
         public bool AutoStartEngine { get; set; } = true;
+
+        [XmlElement]
+        public int ApexFluxOnboardingMilestone { get; set; }
 
         [XmlElement]
         public bool MinimizeToTray { get; set; }

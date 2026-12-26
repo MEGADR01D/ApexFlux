@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
+using CommunityToolkit.Mvvm.Input;
 using PadForge.Engine.ApexFlux;
 
 namespace PadForge.ViewModels
@@ -133,5 +134,47 @@ namespace PadForge.ViewModels
 
         public Visibility TargetCategoryVisibility =>
             _mode == ApexFluxSwapRuleMode.CycleLoadout ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    public sealed class ApexFluxTempCalibrationItem
+    {
+        private string _editName;
+        private readonly Action<string, bool, string> _onSave;
+        private readonly Action<string, bool> _onDiscard;
+
+        public ApexFluxTempCalibrationItem(
+            string id,
+            bool isLoadout,
+            string badgeText,
+            string initialName,
+            string expiryText,
+            Action<string, bool, string> onSave,
+            Action<string, bool> onDiscard)
+        {
+            Id = id;
+            IsLoadout = isLoadout;
+            BadgeText = badgeText;
+            _editName = initialName ?? string.Empty;
+            ExpiryText = expiryText ?? string.Empty;
+            _onSave = onSave;
+            _onDiscard = onDiscard;
+        }
+
+        public string Id { get; }
+        public bool IsLoadout { get; }
+        public string BadgeText { get; }
+        public string ExpiryText { get; }
+
+        public string EditName
+        {
+            get => _editName;
+            set => _editName = value ?? string.Empty;
+        }
+
+        public RelayCommand SaveCommand => _saveCmd ??= new RelayCommand(() => _onSave?.Invoke(Id, IsLoadout, EditName));
+        private RelayCommand _saveCmd;
+
+        public RelayCommand DiscardCommand => _discardCmd ??= new RelayCommand(() => _onDiscard?.Invoke(Id, IsLoadout));
+        private RelayCommand _discardCmd;
     }
 }

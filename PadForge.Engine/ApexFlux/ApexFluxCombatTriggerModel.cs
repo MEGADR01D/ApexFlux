@@ -21,11 +21,11 @@ namespace PadForge.Engine.ApexFlux
     }
 
     /// <summary>
-    /// High-level per-game trigger combat scheme.
+    /// High-level per-game or per-weapon trigger scheme.
     /// </summary>
     public enum ApexFluxTriggerScheme
     {
-        /// <summary>Both triggers follow the same audio-driven curve (Racing, Platformer, Balanced).</summary>
+        /// <summary>Both triggers follow the same audio-driven curve (Platformer, Balanced).</summary>
         Symmetric = 0,
 
         /// <summary>L2 = Light Attack, R2 = Heavy Attack (Action RPG / Melee default).</summary>
@@ -39,6 +39,15 @@ namespace PadForge.Engine.ApexFlux
 
         /// <summary>User-selected independent roles for L2 and R2.</summary>
         Custom = 4,
+
+        /// <summary>L2 = Fire / Ranged recoil, R2 = Aim / Draw tension (swapped shooter/ranged bindings).</summary>
+        ShooterL2FireR2Aim = 5,
+
+        /// <summary>L2 = Brake pedal (hydraulic wall + skid ABS rattle), R2 = Throttle pedal (progressive ramp).</summary>
+        RacingL2BrakeR2Throttle = 6,
+
+        /// <summary>L2 = Throttle pedal (progressive ramp), R2 = Brake pedal (hydraulic wall + skid ABS rattle).</summary>
+        RacingL2ThrottleR2Brake = 7,
     }
 
     /// <summary>
@@ -52,6 +61,8 @@ namespace PadForge.Engine.ApexFlux
         AimDraw = 3,
         FireRanged = 4,
         Off = 5,
+        BrakePedal = 6,
+        ThrottlePedal = 7,
     }
 
     /// <summary>
@@ -87,7 +98,9 @@ namespace PadForge.Engine.ApexFlux
         private long _lastSwingObserveMs;
         private bool _lockedUntilNextSwap;
         private ApexFluxWeaponClass? _preTemporaryClass;
+        private bool _preTemporaryManualLock;
         private ApexFluxWeaponClass? _preToggleClass;
+        private bool _preToggleManualLock;
         private bool _hasConfiguredSwapRules;
         private bool _manualOverrideLocked;
 
@@ -165,7 +178,9 @@ namespace PadForge.Engine.ApexFlux
         {
             _pendingSwitchVotes = 0;
             _preTemporaryClass = null;
+            _preTemporaryManualLock = false;
             _preToggleClass = null;
+            _preToggleManualLock = false;
             Array.Clear(_swapSimilarityAccum, 0, _swapSimilarityAccum.Length);
             _matchedClass = target;
             _weight = ClassToDefaultWeight(target);
@@ -207,7 +222,10 @@ namespace PadForge.Engine.ApexFlux
         public void EnterTemporaryWeapon(ApexFluxWeaponClass target)
         {
             if (!_preTemporaryClass.HasValue)
+            {
                 _preTemporaryClass = _matchedClass;
+                _preTemporaryManualLock = _manualOverrideLocked;
+            }
             _matchedClass = target;
             _weight = ClassToDefaultWeight(target);
             _swapVerifySwingsObserved = 0;
@@ -223,29 +241,37 @@ namespace PadForge.Engine.ApexFlux
             _matchedClass = _preTemporaryClass.Value;
             _weight = ClassToDefaultWeight(_matchedClass);
             _preTemporaryClass = null;
-            _manualOverrideLocked = false;
-            _lockedUntilNextSwap = _hasConfiguredSwapRules;
+            _manualOverrideLocked = _preTemporaryManualLock;
+            _preTemporaryManualLock = false;
+            _lockedUntilNextSwap = _manualOverrideLocked || _hasConfiguredSwapRules;
         }
 
         /// <summary>Toggles to <paramref name="target"/>, or returns to the previous weapon if already on <paramref name="target"/>.</summary>
         public void ToggleTargetWeapon(ApexFluxWeaponClass target)
         {
             _preTemporaryClass = null;
+            _preTemporaryManualLock = false;
             _swapVerifySwingsObserved = 0;
             _swapVerifyMaxSwings = 0;
             if (_matchedClass == target && _preToggleClass.HasValue)
             {
                 _matchedClass = _preToggleClass.Value;
                 _preToggleClass = null;
+                _manualOverrideLocked = _preToggleManualLock;
+                _preToggleManualLock = false;
             }
             else
             {
-                _preToggleClass = _matchedClass;
+                if (!_preToggleClass.HasValue)
+                {
+                    _preToggleClass = _matchedClass;
+                    _preToggleManualLock = _manualOverrideLocked;
+                }
                 _matchedClass = target;
+                _manualOverrideLocked = false;
             }
             _weight = ClassToDefaultWeight(_matchedClass);
-            _manualOverrideLocked = false;
-            _lockedUntilNextSwap = _hasConfiguredSwapRules;
+            _lockedUntilNextSwap = _manualOverrideLocked || _hasConfiguredSwapRules;
         }
 
         private static float ClassToDefaultWeight(ApexFluxWeaponClass cls) => cls switch
@@ -279,7 +305,9 @@ namespace PadForge.Engine.ApexFlux
             _swapVerifySwingsObserved = 0;
             _swapVerifyMaxSwings = 0;
             _preTemporaryClass = null;
+            _preTemporaryManualLock = false;
             _preToggleClass = null;
+            _preToggleManualLock = false;
             Array.Clear(_swapSimilarityAccum, 0, _swapSimilarityAccum.Length);
             _lastSwingObserveMs = 0;
             if (preserveActiveWeapon)
@@ -481,6 +509,12 @@ namespace PadForge.Engine.ApexFlux
                     side == FlydigiTriggerSide.Left ? ApexFluxSingleTriggerRole.HeavyAttack : ApexFluxSingleTriggerRole.LightAttack,
                 ApexFluxTriggerScheme.ShooterL2AimR2Fire =>
                     side == FlydigiTriggerSide.Left ? ApexFluxSingleTriggerRole.AimDraw : ApexFluxSingleTriggerRole.FireRanged,
+                ApexFluxTriggerScheme.ShooterL2FireR2Aim =>
+                    side == FlydigiTriggerSide.Left ? ApexFluxSingleTriggerRole.FireRanged : ApexFluxSingleTriggerRole.AimDraw,
+                ApexFluxTriggerScheme.RacingL2BrakeR2Throttle =>
+                    side == FlydigiTriggerSide.Left ? ApexFluxSingleTriggerRole.BrakePedal : ApexFluxSingleTriggerRole.ThrottlePedal,
+                ApexFluxTriggerScheme.RacingL2ThrottleR2Brake =>
+                    side == FlydigiTriggerSide.Left ? ApexFluxSingleTriggerRole.ThrottlePedal : ApexFluxSingleTriggerRole.BrakePedal,
                 ApexFluxTriggerScheme.Custom =>
                     side == FlydigiTriggerSide.Left ? customLeft : customRight,
                 _ => ApexFluxSingleTriggerRole.AutoAudio,
@@ -526,34 +560,86 @@ namespace PadForge.Engine.ApexFlux
             if (!pulled)
                 return false;
 
-            if (role == ApexFluxSingleTriggerRole.AimDraw)
+            if (role == ApexFluxSingleTriggerRole.ThrottlePedal)
             {
-                float holdRamp = Math.Clamp(pullHoldMs / 350f, 0.35f, 1.0f);
-                rawForce = Math.Clamp(maxForce * (0.24f + 0.18f * holdRamp), 0f, maxForce);
+                // Smooth progressive pedal spring + gentle engine-bass feel; never locks up or rattles harshly.
+                float enginePulse = audioActive ? 0.16f * impact : 0f;
+                rawForce = Math.Clamp(maxForce * Math.Clamp(0.16f + 0.40f * pullNorm + enginePulse, 0.14f, 0.72f), 0f, maxForce);
                 desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
                 byte forceByte = ForceToByte(desiredForce);
-                byte startByte = PullToByte(MathF.Max(pullDeadzone, 0.12f));
+                byte startByte = PullToByte(pullDeadzone);
                 command = new FlydigiTriggerCommand(side, FlydigiTriggerMode.Race, startByte, forceByte);
                 return true;
             }
 
-            if (role == ApexFluxSingleTriggerRole.FireRanged)
+            if (role == ApexFluxSingleTriggerRole.BrakePedal)
             {
-                if (!audioActive) return false;
-                rawForce = Math.Clamp(maxForce * Math.Clamp(0.35f + impact * 0.65f, 0.25f, 1.0f), 0f, maxForce);
+                // Firm hydraulic brake wall; transitions into ABS/wheel-lock rattle only on deep braking
+                // accompanied by tire-skid high-band spike or sharp bass/curb impact.
+                bool skidOrAbsSpike = pullNorm >= 0.45f
+                    && (dsp.ChargeAirFastEnv > MathF.Max(dsp.ChargeAirSlowFloor * 1.85f, 0.016f)
+                        || (audioActive && impact >= 0.48f));
+                rawForce = Math.Clamp(maxForce * Math.Clamp(0.32f + 0.44f * pullNorm + (skidOrAbsSpike ? 0.16f : 0f), 0.24f, 0.90f), 0f, maxForce);
                 desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
                 byte forceByte = ForceToByte(desiredForce);
-                byte startByte = PullToByte(pullDeadzone);
-                byte freqByte = (byte)Math.Clamp(22 + (int)(impact * 26f), 18, 48);
-                command = new FlydigiTriggerCommand(
-                    side,
-                    FlydigiTriggerMode.Rattle,
-                    startByte,
-                    Math.Max((byte)1, (byte)(forceByte / 2)),
-                    forceByte,
-                    freqByte,
-                    0);
+                byte startByte = PullToByte(MathF.Max(pullDeadzone, 0.08f));
+                if (skidOrAbsSpike)
+                {
+                    byte freqByte = (byte)Math.Clamp(26 + (int)(impact * 18f), 24, 44);
+                    command = new FlydigiTriggerCommand(
+                        side,
+                        FlydigiTriggerMode.Rattle,
+                        startByte,
+                        Math.Max((byte)1, (byte)(forceByte * 55 / 100)),
+                        forceByte,
+                        freqByte,
+                        0);
+                }
+                else
+                {
+                    command = new FlydigiTriggerCommand(side, FlydigiTriggerMode.Race, startByte, forceByte);
+                }
                 return true;
+            }
+
+            if (role == ApexFluxSingleTriggerRole.AimDraw)
+            {
+                if (chargeDoneThisPull)
+                    return false;
+                if (!chargeConfirmed)
+                {
+                    float holdRamp = Math.Clamp(pullHoldMs / 350f, 0.35f, 1.0f);
+                    rawForce = Math.Clamp(maxForce * (0.24f + 0.18f * holdRamp), 0f, maxForce);
+                    desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
+                    byte forceByte = ForceToByte(desiredForce);
+                    byte startByte = PullToByte(MathF.Max(pullDeadzone, 0.12f));
+                    command = new FlydigiTriggerCommand(side, FlydigiTriggerMode.Race, startByte, forceByte);
+                    return true;
+                }
+            }
+
+            if (role == ApexFluxSingleTriggerRole.FireRanged)
+            {
+                if (chargeDoneThisPull)
+                    return false;
+                if (!chargeConfirmed)
+                {
+                    if (!audioActive) return false;
+                    rawForce = Math.Clamp(maxForce * Math.Clamp(0.35f + impact * 0.65f, 0.25f, 1.0f), 0f, maxForce);
+                    desiredForce = Math.Clamp(rawForce * dutyMultiplier, 0f, maxForce);
+                    byte forceByte = ForceToByte(desiredForce);
+                    byte startByte = PullToByte(pullDeadzone);
+                    byte freqByte = (byte)Math.Clamp(22 + (int)(impact * 26f), 18, 48);
+                    command = new FlydigiTriggerCommand(
+                        side,
+                        FlydigiTriggerMode.Rattle,
+                        startByte,
+                        Math.Max((byte)1, (byte)(forceByte / 2)),
+                        forceByte,
+                        freqByte,
+                        0);
+                    return true;
+                }
             }
 
             if (role == ApexFluxSingleTriggerRole.AutoAudio)
@@ -577,8 +663,9 @@ namespace PadForge.Engine.ApexFlux
                 return true;
             }
 
-            // ── Melee roles: LightAttack or HeavyAttack ─────────────────────────
-            bool isHeavyRole = role == ApexFluxSingleTriggerRole.HeavyAttack;
+            // ── Weapon action roles: LightAttack, HeavyAttack, AimDraw, FireRanged ─
+            bool isHeavyRole = role == ApexFluxSingleTriggerRole.HeavyAttack
+                || role == ApexFluxSingleTriggerRole.FireRanged;
 
             // If an auto-executed charged attack finished while the trigger is still held,
             // drop cleanly to Off (zero resistance) until the user releases and pulls again.

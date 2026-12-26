@@ -35,22 +35,26 @@ Reference inventory of every ApexFlux modification on top of upstream `PadForge`
 | `PadForge.App/PadForge.App.csproj` | Output `AssemblyName` is `ApexFlux` (Release) / `ApexFlux_Debug` (Debug). | Keep ApexFlux `AssemblyName`; accept new upstream files, analyzers, or NuGet packages. |
 | `PadForge.Tests/PadForge.Tests.csproj` | References updated output assembly names (`ApexFlux` / `ApexFlux_Debug`). | Keep ApexFlux assembly reference names alongside any upstream test additions. |
 | `PadForge.App/Properties/AssemblyInfo.cs` | `Product = "ApexFlux"`, `Company = "MEGADR01D"`. | Keep ApexFlux product/company metadata; take upstream version updates via `SharedVersion.cs`. |
-| `PadForge.App/Services/UpdateService.cs` | `ExeName = "ApexFlux.exe"`; targets `MEGADR01D/ApexFlux`. | Keep `ApexFlux.exe` and `MEGADR01D/ApexFlux`; merge upstream updater bugfixes cleanly. |
+| `SharedVersion.cs` | Uses 4th-part revision digit for ApexFlux updates on the same upstream PadForge base (e.g. `6.1.4.1` -> `6.1.4-r1`). | Bump major.minor.patch when upstream updates, reset/increment 4th-part revision for ApexFlux releases. |
+| `PadForge.App/Services/UpdateService.cs` | `ExeName = "ApexFlux.exe"`; targets `MEGADR01D/ApexFlux`; `BuildIdentity.VersionText`, `ParseTag`, and `CompareVersions` support optional `-rN` / 4-part revisions while still rejecting `-rc1`. | Keep `ApexFlux.exe`, `MEGADR01D/ApexFlux`, and `-rN` parsing/comparison; merge upstream updater bugfixes cleanly. |
 | `PadForge.App/Common/Recording/NativeCrashRecord.cs` | Process/crash metadata uses `ApexFlux`. | Keep ApexFlux binary name; merge upstream crash fields. |
 | `PadForge.App/Resources/PadForge-icon.png`, `PadForge-logo.png`, `PadForge.ico` | Replaced in place with Version 2 ApexFlux icon (256x256 RGBA PNG and 7-frame `16..256` ICO). Keeping upstream filenames avoids `.csproj` / XAML churn. | Always keep `main` binary icon assets (`git checkout --ours`). |
 | `PadForge.App/Resources/Strings/Strings*.resx` (106 files) | Stripped `About_Testimony*` keys across all locale `.resx` files. Note: watch for duplicate UTF-8 BOM (`EF BB BF EF BB BF`) if batch-editing `.resx` in PowerShell. | Accept upstream translation additions, then verify `About_Testimony*` keys stay removed if re-introduced. |
 | `PadForge.App/Resources/Strings/Strings.Designer.cs` | `BrandForApexFlux()` runtime string replacement turns standalone `PadForge` / `PadForge.xml` into `ApexFlux` / `ApexFlux.xml` while preserving `About_*`, `PadForge Contributors`, and `padforge.org`. | Accept upstream generated property additions; preserve `BrandForApexFlux` call in string lookup so zero `.resx` merge conflicts occur on normal UI text. |
 | `PadForge.App/Views/AboutPage.xaml`, `AboutPage.xaml.cs`, `PadForge.Tests/AboutPageTests.cs` | Removed religious invitation text/controls while preserving CC BY-NC-SA 4.0 upstream credit ("Based on PadForge"). | Keep `AboutPage` clean of religious text; merge upstream About layout improvements. |
-| `PadForge.App/Common/TextFaces.cs`, `MainWindow.xaml`, `MainWindow.xaml.cs`, `Dialogs.xaml`, `DialogWindow.cs`, `answer.html`, `index.html`, `tools/l10n/*` | Branded titles/window names to `ApexFlux`; stripped religious filters/words. | Preserve `ApexFlux` naming and clean localization rules. |
+| `PadForge.App/Common/TextFaces.cs`, `MainWindow.xaml`, `MainWindow.xaml.cs`, `Dialogs.xaml`, `DialogWindow.cs`, `answer.html`, `index.html`, `tools/l10n/*` | Branded titles/window names to `ApexFlux`; stripped religious filters/words; `MainWindow.OpenSettingsDrivers()` helper for onboarding tour resume. | Preserve `ApexFlux` naming, `OpenSettingsDrivers()`, and clean localization rules. |
 
 ---
 
 ## 3. Default Theme Overrides (Low Conflict Risk)
 
 - Intentionally left `App.xaml` and `EmberTheme.cs` untouched so upstream brush additions never conflict with ApexFlux branding.
-- **Overridden only in 2 places:**
-  - `PadForge.App/Common/Themes/ThemeManager.cs`: `ApexFluxStockSeeds(bool dark)`, `ApexFluxStockSwatch(bool dark)`, fallback `SwatchOf`, and `else if (!contrast && ApplicationThemeManager.GetAppTheme() != ApplicationTheme.HighContrast)` inside `Reapply()` (applies midnight-navy `#0B101E` + cyan `#18C4FF` + violet `#9D72FF` on Dark/System Default, and `#F3F6FC` + `#0078C8` + `#6D45D6` on Light while letting Windows High Contrast take precedence).
+- **Overridden in 5 places:**
+  - `PadForge.App/Common/Themes/ThemeManager.cs`: `ApexFluxStockSeeds(bool dark)`, `ApexFluxStockSwatch(bool dark)`, `ActiveSeeds` live theme seed property, fallback `SwatchOf`, and `else if (!contrast && ApplicationThemeManager.GetAppTheme() != ApplicationTheme.HighContrast)` inside `Reapply()` (applies midnight-navy `#0B101E` + cyan `#18C4FF` + violet `#9D72FF` + logo-purple attention `#C084FC` on Dark/System Default, and `#F3F6FC` + `#0078C8` + `#6D45D6` + `#7E22CE` on Light while letting Windows High Contrast take precedence).
   - `PadForge.App/Views/Controls/ThemeGallery.xaml.cs`: `BuildTiles()` uses `ThemeManager.ApexFluxStockSwatch(false/true)` instead of `ThemeEngine.StockSwatch`.
+  - `PadForge.App/Views/ColorPickerControl.xaml.cs`: added `e.Handled = true` to `SvCanvas` and `HueCanvas` mouse down/move/up handlers so `DialogWindow.DragMove()` does not steal pointer capture while sliding inside New Theme Creator.
+  - `PadForge.App/Views/ThemeBuilderDialog.xaml.cs`: unlocks `SteamGameArt` when `ApexFluxDynamicThemeService.DynamicThemeOptInActive` is enabled (in addition to `EnableCommunityConfigLookup`).
+  - `PadForge.App/Common/Themes/SteamGameArt.cs`: merges `ApexFluxDynamicThemeService.SearchKnownGames(query)` into `SearchAsync` so delisted/Epic games (e.g. Rocket League `252950`) and numeric AppId queries resolve Steam CDN hero/logo art cleanly.
 - **Conflict rule:** Note that `PadForge.Tests/ThemeTests.Follow.cs` is upstream; do not assume `ThemeManager.Apply(2, null)` matches orange `EmberTheme.Accent` if running full UI theme tests.
 
 ---
@@ -59,7 +63,7 @@ Reference inventory of every ApexFlux modification on top of upstream `PadForge`
 
 - `PadForge.App/Services/SettingsService.cs`:
   - Uses `ApexFlux.xml` and `<ApexFluxSettings>` root tag with automatic fallback read + migration from legacy `PadForge.xml` / `<PadForgeSettings>`.
-  - Serializes/deserializes all ApexFlux per-device attributes (`ApexFluxHybridEnabled`, `ApexFluxManualMute`, `ApexFluxPullDeadzonePercent`, `ApexFluxMaxTriggerForcePercent`, `ApexFluxGripGainPercent`, `ApexFluxHoldoverMs`, `ApexFluxTransientSensitivity`, `ApexFluxTelemetryLogEnabled`, `ApexFluxAudioAssistInDualSense`, `ApexFluxAutoMatchCuratedGames`, `ApexFluxYieldToSpaceStation`, `ApexFluxSelectedPresetId`, hotkeys `ApexFluxCalibrationHotkey`, `ApexFluxWeaponCalibrationHotkey`, `ApexFluxWeaponSkipHotkey`, `ApexFluxLoadoutCycleHotkey`, `ApexFluxLoadoutFav1Hotkey..3`, `ApexFluxWeaponCycleHotkey`, overlay toggles/opacity/duration, `ApexFluxTriggerScheme`, `ApexFluxCustomLeft/RightTriggerRole`, `ApexFluxChargeRampSpeed`, `Apex5Custom12ZoneEnabled`, `Apex5Custom12ZoneLayout`, `Apex5DockFastRetries`).
+  - Serializes app-level `ApexFluxOnboardingMilestone` (`SettingsViewModel.ApexFluxOnboardingMilestone`) and all ApexFlux per-device attributes (`ApexFluxHybridEnabled`, `ApexFluxManualMute`, `ApexFluxPullDeadzonePercent`, `ApexFluxMaxTriggerForcePercent`, `ApexFluxGripGainPercent`, `ApexFluxHoldoverMs`, `ApexFluxTransientSensitivity`, `ApexFluxTelemetryLogEnabled`, `ApexFluxAudioAssistInDualSense`, `ApexFluxAutoMatchCuratedGames`, `ApexFluxYieldToSpaceStation`, `ApexFluxSelectedPresetId`, hotkeys `ApexFluxCalibrationHotkey`, `ApexFluxWeaponCalibrationHotkey`, `ApexFluxWeaponSkipHotkey`, `ApexFluxLoadoutCycleHotkey`, `ApexFluxLoadoutFav1Hotkey..3`, `ApexFluxWeaponCycleHotkey`, `ApexFluxNewLoadoutHotkey`, `ApexFluxOverlayHubHotkey`, `ApexFluxSwapRulesHotkey`, per-shortcut `*IsHold` flags, `ApexFluxShortcutHoldMs`, `ApexFluxDefaultsSeeded`, `ApexFluxSeenLoadoutManagerTip`, `ApexFluxSeenSwapRulesTip`, overlay toggles/opacity/duration, `ApexFluxTriggerScheme`, `ApexFluxCustomLeft/RightTriggerRole`, `ApexFluxChargeRampSpeed`, `Apex5Custom12ZoneEnabled`, `Apex5Custom12ZoneLayout`, `Apex5DockFastRetries`).
 - `PadForge.App/ViewModels/DeviceSlotConfig.cs`:
   - Holds all ApexFlux properties, commands, presets, weapon library/loadout/swap-rule UI bindings, `Backup Now` / `Restore / Import` (targeting `%LOCALAPPDATA%\PadForge` + `ApexFlux.xml` / `apexflux_*.json`), and Debug-only `Export Settings -> Release` / `Import Settings <- Release`.
   - Keep both upstream settings attributes and ApexFlux attributes during any merge.
@@ -97,7 +101,7 @@ Reference inventory of every ApexFlux modification on top of upstream `PadForge`
 - `PadForge.App/Common/Input/ApexFlux/`: `ApexFluxAudioPipeline.cs`, `ApexFluxCalibrationService.cs`, `ApexFluxRuntime.cs`, `ApexFluxWeaponIcons.cs`, `AudioGateTelemetryLogger.cs`, `WasapiProcessLoopbackCapture.cs`.
 - `PadForge.App/Common/Input/ScreenColor/Apex5TwelveZoneSampler.cs`
 - `PadForge.App/ViewModels/ApexFluxLibraryViewModels.cs`, `ApexFluxWeaponUiModels.cs`
-- `PadForge.App/Views/ApexFluxCalibrationOverlay.cs`
+- `PadForge.App/Views/ApexFluxCalibrationOverlay.cs`, `PadForge.App/Views/Controls/ApexFluxTourOverlay.cs`, `PadForge.App/Views/Controls/Apex5ZoneMapEditor.cs`
 - `PadForge.Tests/Apex5TwelveZoneTests.cs`, `ApexFluxArbiterTests.cs`, `ApexFluxAudioDspTests.cs`, `ApexFluxPhase5Tests.cs`, `ApexFluxServoGuardTests.cs`
 
 ---
@@ -111,7 +115,7 @@ Reference inventory of every ApexFlux modification on top of upstream `PadForge`
    ```
 3. **Commit and push `main` BEFORE `dotnet publish`:** `PadForgeBuildIdentity.g.cs` stamps HEAD commit SHA; `UpdateService.LookUpReplacementAsync` requires the published binary's embedded commit SHA to match or descend along the GitHub release tag history.
 4. **Release tag & zip rules for OTA updates:**
-   - Git tag must be strict 3-part `vX.Y.Z` (e.g. `v6.1.4`) matching `SharedVersion.cs`; suffixes like `-r1` are rejected by `UpdateService.ParseTag`.
-   - When republishing onto an existing `vX.Y.Z` release, force-move and push the `vX.Y.Z` Git tag to the built commit SHA (`git tag -f vX.Y.Z <sha>; git push -f origin vX.Y.Z`).
-   - Release zip must end in `-win-x64.zip` (hyphen, not underscore): e.g. `ApexFlux-v6.1.4-win-x64.zip`.
+   - Git tag can use either 3-part `vX.Y.Z` (or one-time 4-part `v6.1.4.1` bridge tag for `v6.1.4` clients) or `vX.Y.Z-rN` (supported by `UpdateService.ParseTag` from `6.1.4-r1` onward; pre-release suffixes like `-rc1` remain rejected).
+   - Commit and push `main` BEFORE `dotnet publish` so `PadForgeBuildIdentity.g.cs` matches the release tag commit SHA.
+   - Release zip must end in `-win-x64.zip` (hyphen, not underscore): e.g. `ApexFlux-v6.1.4-r1-win-x64.zip`.
    - Publish to `PadForge.App/bin/Release/staging/` (or ask before publishing to `publish/`) so an installed OTA test copy is not overwritten unexpectedly.

@@ -30,6 +30,8 @@ namespace PadForge.Common.Input.ApexFlux
             public volatile bool ForceSilence;
             public volatile bool EngineEnabled;
             public int LastStickX = 32768, LastStickY = 32768, LastStickRx = 32768, LastStickRy = 32768;
+            public long LastAnyControllerActivityMs;
+            public long LastPassiveAmbientTickMs;
             public string CachedWeaponPresetId;
             public long CachedWeaponStoreVersion = -1;
             public ApexFluxGameWeaponProfile CachedWeaponProfile;
@@ -100,6 +102,34 @@ namespace PadForge.Common.Input.ApexFlux
             return rt;
         }
 
+        internal static void TriggerOverlayEnterPulse(long nowMs)
+        {
+            System.Threading.Volatile.Write(ref s_calPulseStartMs, nowMs);
+            System.Threading.Volatile.Write(ref s_calPulseMode, 9);
+        }
+
+        internal static void TriggerConfirmSavePulse(long nowMs)
+        {
+            System.Threading.Volatile.Write(ref s_calPulseStartMs, nowMs);
+            System.Threading.Volatile.Write(ref s_calPulseMode, 10);
+        }
+
+        internal static void TriggerAbortPulse(long nowMs)
+        {
+            System.Threading.Volatile.Write(ref s_calPulseStartMs, nowMs);
+            System.Threading.Volatile.Write(ref s_calPulseMode, 11);
+        }
+
+        internal static void PushLiveWeaponProfilePreview(ApexFluxGameWeaponProfile profile)
+        {
+            if (profile == null) return;
+            foreach (var rt in s_devices.Values)
+            {
+                rt.CachedWeaponProfile = profile;
+                rt.Guard.SetWeaponProfilePreview(profile);
+            }
+        }
+
         internal static void TriggerLoadoutPulse(int favSlotOrZeroToCycle, long nowMs)
         {
             int mode = favSlotOrZeroToCycle switch
@@ -156,6 +186,18 @@ namespace PadForge.Common.Input.ApexFlux
                     if (elapsed < 95) { low = 145; high = 0; return true; }
                     if (elapsed < 190) { low = 0; high = 195; return true; }
                     break;
+                case 9: // Overlay / Hold Enter: ascending dual pulse
+                    if (elapsed < 100) { low = 110; high = 175; return true; }
+                    if (elapsed < 170) { low = 0; high = 0; return true; }
+                    if (elapsed < 310) { low = 165; high = 225; return true; }
+                    break;
+                case 10: // Confirm / Save & Exit: firm dual-motor lock bump
+                    if (elapsed < 220) { low = 180; high = 180; return true; }
+                    break;
+                case 11: // Abort & Restore: descending low buzz
+                    if (elapsed < 120) { low = 200; high = 0; return true; }
+                    if (elapsed < 240) { low = 105; high = 0; return true; }
+                    break;
             }
 
             System.Threading.Volatile.Write(ref s_calPulseMode, 0);
@@ -176,6 +218,15 @@ namespace PadForge.Common.Input.ApexFlux
             int rtPos = Math.Clamp(state.Axis[5], 0, 65535) >> 8;
             rt.LeftTriggerPos = lt;
             rt.RightTriggerPos = rtPos;
+
+            bool anyInput = lt > 4 || rtPos > 4
+                || ApexFluxControllerCombo.GetPressedTokens(state).Count > 0
+                || Math.Abs(state.Axis[0] - 32768) > 4000
+                || Math.Abs(state.Axis[1] - 32768) > 4000
+                || Math.Abs(state.Axis[3] - 32768) > 4000
+                || Math.Abs(state.Axis[4] - 32768) > 4000;
+            if (anyInput || rt.LastAnyControllerActivityMs == 0)
+                rt.LastAnyControllerActivityMs = nowMs;
 
             ApexFluxCalibrationService.RecordTriggerState((byte)lt, (byte)rtPos, nowMs);
 
@@ -357,7 +408,18 @@ namespace PadForge.Common.Input.ApexFlux
                 return;
             }
 
+            if (rt.LastAnyControllerActivityMs == 0)
+                rt.LastAnyControllerActivityMs = nowMs;
+            float ambientDtMs = rt.LastPassiveAmbientTickMs > 0
+                ? Math.Clamp(nowMs - rt.LastPassiveAmbientTickMs, 1f, 200f)
+                : 16f;
+            rt.LastPassiveAmbientTickMs = nowMs;
+            bool isTrueIdle = rt.GameForegroundActive
+                && !ApexFluxCalibrationService.IsAnyRecording
+                && (nowMs - rt.LastAnyControllerActivityMs) >= 1500;
+
             var dsp = rt.Pipeline.LatestFrame;
+            rt.Guard.ObservePassiveAmbientIdle(in dsp, ambientDtMs, isTrueIdle);
             var output = rt.Guard.Evaluate(
                 in dsp,
                 (byte)Math.Clamp(rt.LeftTriggerPos, 0, 255),

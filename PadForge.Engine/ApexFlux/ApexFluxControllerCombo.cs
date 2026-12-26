@@ -158,13 +158,17 @@ namespace PadForge.Engine.ApexFlux
         /// Feeds one controller state frame. Returns true and outputs the formatted combo string
         /// (e.g. "L1 + D-Pad Right") when capture finishes.
         /// </summary>
-        public bool TryFeed(CustomInputState state, out string capturedCombo)
+        public bool TryFeed(CustomInputState state, out string capturedCombo, bool ignoreBackPaddles = false)
         {
             capturedCombo = null;
             lock (_gate)
             {
                 if (!_isCapturing) return false;
                 var pressed = ApexFluxControllerCombo.GetPressedTokens(state);
+                if (ignoreBackPaddles && pressed.Count > 0)
+                {
+                    pressed = pressed.Where(t => !t.StartsWith("Paddle ", StringComparison.OrdinalIgnoreCase)).ToList();
+                }
                 if (pressed.Count > 0)
                 {
                     _sawPress = true;

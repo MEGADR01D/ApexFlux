@@ -56,9 +56,12 @@ namespace PadForge.Services
                 ? $"{VersionText(Version)} (r{BuildNumber}@{Commit})"
                 : VersionText(Version);
 
-        /// <summary>Three parts, the way releases are tagged.</summary>
-        internal static string VersionText(Version v) =>
-            $"{v.Major}.{v.Minor}.{Math.Max(v.Build, 0)}";
+        /// <summary>Three parts (plus optional "-rN" ApexFlux revision when Revision &gt; 0).</summary>
+        internal static string VersionText(Version v)
+        {
+            string core = $"{v.Major}.{v.Minor}.{Math.Max(v.Build, 0)}";
+            return v.Revision > 0 ? $"{core}-r{v.Revision}" : core;
+        }
 
         internal static int ParseNumber(string text) =>
             int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : 0;
@@ -702,25 +705,34 @@ namespace PadForge.Services
             !string.IsNullOrEmpty(a) && !string.IsNullOrEmpty(b)
             && (a.StartsWith(b, StringComparison.OrdinalIgnoreCase) || b.StartsWith(a, StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>"v4.5.2" or "4.5.2". A suffix such as "-rc1" is refused
-        /// rather than guessed at.</summary>
+        /// <summary>"v4.5.2", "4.5.2", "v6.1.4.1", or "v6.1.4-r2". Pre-release suffixes
+        /// such as "-rc1" are still refused rather than guessed at.</summary>
         internal static Version ParseTag(string tag)
         {
             if (string.IsNullOrWhiteSpace(tag)) return null;
             string t = tag.Trim();
             if (t.StartsWith("v", StringComparison.OrdinalIgnoreCase)) t = t.Substring(1);
+            var revMatch = Regex.Match(t, @"^(\d+\.\d+\.\d+)-r([1-9]\d*)$", RegexOptions.IgnoreCase);
+            if (revMatch.Success
+                && Version.TryParse(revMatch.Groups[1].Value, out var baseV)
+                && baseV.Build >= 0
+                && int.TryParse(revMatch.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int rev))
+            {
+                return new Version(baseV.Major, baseV.Minor, baseV.Build, rev);
+            }
             return Version.TryParse(t, out var v) && v.Build >= 0 ? v : null;
         }
 
-        /// <summary>Major, minor and patch. The fourth part is always 0 in
-        /// SharedVersion.cs and never appears in a tag.</summary>
+        /// <summary>Major, minor, patch, and optional 4th-part ApexFlux revision.</summary>
         internal static int CompareVersions(Version a, Version b)
         {
             int c = a.Major.CompareTo(b.Major);
             if (c != 0) return c;
             c = a.Minor.CompareTo(b.Minor);
             if (c != 0) return c;
-            return Math.Max(a.Build, 0).CompareTo(Math.Max(b.Build, 0));
+            c = Math.Max(a.Build, 0).CompareTo(Math.Max(b.Build, 0));
+            if (c != 0) return c;
+            return Math.Max(a.Revision, 0).CompareTo(Math.Max(b.Revision, 0));
         }
 
         /// <summary>

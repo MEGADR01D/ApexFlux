@@ -75,6 +75,48 @@ namespace PadForge.Common.Input.ScreenColor
         }
 
         /// <summary>
+        /// Copies the latest 12 physical LED colours (0..11, 0xRRGGBB) into <paramref name="destRgb12"/>
+        /// for subtle live UI tinting in <see cref="PadForge.Controls.Apex5ZoneMapEditor"/>.
+        /// </summary>
+        internal static bool TryCopyLatestColors(string displayKey, int[] destRgb12)
+        {
+            if (destRgb12 == null || destRgb12.Length < Apex5RgbZoneMapping.LedCount)
+                return false;
+
+            lock (s_gate)
+            {
+                if (s_identifyLed >= 0 && Environment.TickCount64 < s_identifyUntilMs)
+                {
+                    for (int led = 0; led < Apex5RgbZoneMapping.LedCount; led++)
+                        destRgb12[led] = led == s_identifyLed ? 0xFFFFFF : 0x181820;
+                    return true;
+                }
+
+                SamplerState state = null;
+                string key = displayKey ?? string.Empty;
+                if (!s_states.TryGetValue(key, out state) || !state.Seeded)
+                {
+                    state = null;
+                    foreach (var s in s_states.Values)
+                    {
+                        if (s.Seeded) { state = s; break; }
+                    }
+                }
+
+                if (state == null) return false;
+
+                for (int led = 0; led < Apex5RgbZoneMapping.LedCount; led++)
+                {
+                    int r = Math.Clamp((int)MathF.Round(state.SmoothRgb[led * 3]), 0, 255);
+                    int g = Math.Clamp((int)MathF.Round(state.SmoothRgb[led * 3 + 1]), 0, 255);
+                    int b = Math.Clamp((int)MathF.Round(state.SmoothRgb[led * 3 + 2]), 0, 255);
+                    destRgb12[led] = (r << 16) | (g << 8) | b;
+                }
+                return true;
+            }
+        }
+
+        /// <summary>
         /// Produces a <see cref="KeyFrame"/> whose <see cref="KeyFrame.Lights"/> maps each
         /// Apex 5 physical LED index (0..11) to its sampled 0xRRGGBB colour.
         /// </summary>

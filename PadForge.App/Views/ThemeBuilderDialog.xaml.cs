@@ -89,7 +89,8 @@ namespace PadForge.Views
             InitializeComponent();
             _existing = existing;
             _settings = settings;
-            _steam = new SteamGameArt(() => _settings != null && _settings.EnableCommunityConfigLookup);
+            _steam = new SteamGameArt(() => (_settings != null && _settings.EnableCommunityConfigLookup)
+                || PadForge.Common.Themes.ApexFluxDynamicThemeService.DynamicThemeOptInActive);
             var s = Strings.Instance;
             _shades = new[]
             {

@@ -55,6 +55,13 @@ namespace PadForge.Common.Themes
         internal async Task<IReadOnlyList<(int AppId, string Name)>> SearchAsync(string query, CancellationToken ct)
         {
             if (!IsOn || string.IsNullOrWhiteSpace(query)) return Array.Empty<(int, string)>();
+            var merged = new List<(int AppId, string Name)>();
+            foreach (var known in ApexFluxDynamicThemeService.SearchKnownGames(query))
+            {
+                if (!merged.Any(m => m.AppId == known.AppId))
+                    merged.Add(known);
+            }
+
             EnsureClients();
             string key = "storesearch_" + query.Trim().ToLowerInvariant();
             StoreSearchResponse response = await Task.Run(() =>
@@ -65,10 +72,13 @@ namespace PadForge.Common.Themes
                 if (response != null)
                     await Task.Run(() => _cache.PutJson(CacheCategory.Games, key, response), CancellationToken.None).ConfigureAwait(false);
             }
-            return (response?.Items ?? new List<StoreSearchItem>())
-                .Where(i => i != null && i.Id > 0 && !string.IsNullOrWhiteSpace(i.Name))
-                .Select(i => (i.Id, i.Name.Trim()))
-                .ToList();
+            foreach (var item in (response?.Items ?? new List<StoreSearchItem>())
+                .Where(i => i != null && i.Id > 0 && !string.IsNullOrWhiteSpace(i.Name)))
+            {
+                if (!merged.Any(m => m.AppId == item.Id))
+                    merged.Add((item.Id, item.Name.Trim()));
+            }
+            return merged;
         }
 
         /// <summary>The game's wide picture and its logo, each null when
