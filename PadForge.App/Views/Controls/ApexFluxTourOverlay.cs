@@ -61,6 +61,7 @@ namespace PadForge.Controls
         private DeviceSlotConfig _deviceConfig;
         private ScrollViewer _scrollViewer;
         private readonly List<ApexFluxTourStep> _activeSteps = new();
+        private readonly HashSet<FoldPart> _temporarilyExpandedFolds = new();
         private int _stepIndex = -1;
         private int _baselineMilestone;
         private bool _sessionReplay;
@@ -575,6 +576,13 @@ namespace PadForge.Controls
             _backBtn.Visibility = idx > 0 ? Visibility.Visible : Visibility.Collapsed;
             _nextBtn.Content = idx + 1 < _activeSteps.Count ? "Next" : "Finish";
 
+            if (step.Target is FoldPart fold && !fold.IsExpanded)
+            {
+                fold.ShowForSearch(true);
+                _temporarilyExpandedFolds.Add(fold);
+                fold.UpdateLayout();
+            }
+
             ScrollToCurrentStep(allowPreserveScroll: true);
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(UpdateSpotlightGeometry));
         }
@@ -739,6 +747,10 @@ namespace PadForge.Controls
         {
             if (_scrollViewer != null)
                 _scrollViewer.ScrollChanged -= ScrollViewer_ScrollChanged;
+
+            foreach (var fold in _temporarilyExpandedFolds)
+                fold.EndSearch();
+            _temporarilyExpandedFolds.Clear();
 
             _splashBackdrop.Visibility = Visibility.Collapsed;
             _vignetteLayer.Visibility = Visibility.Collapsed;
