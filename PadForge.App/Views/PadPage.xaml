@@ -18057,105 +18057,145 @@
                                                         </WrapPanel>
 
                                                         <WrapPanel Margin="0,3" VerticalAlignment="Center">
-                                                            <StackPanel Orientation="Horizontal" Width="132" Margin="0,2,6,2" VerticalAlignment="Center">
-                                                                <TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Opacity="0.8"/>
-                                                                <TextBlock Text="Overlay Main Menu" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                            <Grid Width="168" Margin="0,2,6,2" VerticalAlignment="Center">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="20"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Opacity="0.8"/>
+                                                                <TextBlock Grid.Column="1" Text="Overlay Main Menu" TextWrapping="Wrap" VerticalAlignment="Center"
                                                                            ToolTip="Open/close the in-game Overlay Main Menu listing Loadout Management, Weapon Calibration, Weapon Swap Rules, Game Profile Calibration &amp; ApexFlux Shortcuts."/>
-                                                            </StackPanel>
+                                                            </Grid>
                                                             <TextBox Text="{Binding DeviceConfig.ApexFluxOverlayHubHotkey, Mode=OneWay}" IsReadOnly="True" Width="116" Margin="0,2,4,2" VerticalAlignment="Center"/>
                                                             <ui:Button Command="{Binding DeviceConfig.ClearApexFluxOverlayHubHotkeyCommand}" Style="{StaticResource ResetButton}" ToolTip="Clear shortcut binding" Margin="0,2,6,2" VerticalAlignment="Center"/>
                                                             <CheckBox Style="{StaticResource TapHoldSwitchCheckBox}" IsChecked="{Binding DeviceConfig.ApexFluxOverlayHubHotkeyIsHold, Mode=TwoWay}" Margin="0,2,6,2" VerticalAlignment="Center" ToolTip="Toggle between Tap and Hold mode"/>
                                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordOverlayHubButtonText}" Command="{Binding DeviceConfig.RecordApexFluxOverlayHubHotkeyCommand}" Padding="8,3" Margin="0,2,0,2"/>
                                                         </WrapPanel>
                                                         <WrapPanel Margin="0,3" VerticalAlignment="Center">
-                                                            <StackPanel Orientation="Horizontal" Width="132" Margin="0,2,6,2" VerticalAlignment="Center">
-                                                                <TextBlock Text="&#xE8F1;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Opacity="0.8"/>
-                                                                <TextBlock Text="Loadout Management" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                            <Grid Width="168" Margin="0,2,6,2" VerticalAlignment="Center">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="20"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="&#xE8F1;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Opacity="0.8"/>
+                                                                <TextBlock Grid.Column="1" Text="Loadout Management" TextWrapping="Wrap" VerticalAlignment="Center"
                                                                            ToolTip="Open the in-game Loadout Management overlay (edit/reorder/add/replace slots or create &amp; calibrate a Temp Loadout)."/>
-                                                            </StackPanel>
+                                                            </Grid>
                                                             <TextBox Text="{Binding DeviceConfig.ApexFluxNewLoadoutHotkey, Mode=OneWay}" IsReadOnly="True" Width="116" Margin="0,2,4,2" VerticalAlignment="Center"/>
                                                             <ui:Button Command="{Binding DeviceConfig.ClearApexFluxNewLoadoutHotkeyCommand}" Style="{StaticResource ResetButton}" ToolTip="Clear shortcut binding" Margin="0,2,6,2" VerticalAlignment="Center"/>
                                                             <CheckBox Style="{StaticResource TapHoldSwitchCheckBox}" IsChecked="{Binding DeviceConfig.ApexFluxNewLoadoutHotkeyIsHold, Mode=TwoWay}" Margin="0,2,6,2" VerticalAlignment="Center" ToolTip="Toggle between Tap and Hold mode"/>
                                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordNewLoadoutButtonText}" Command="{Binding DeviceConfig.RecordApexFluxNewLoadoutHotkeyCommand}" Padding="8,3" Margin="0,2,0,2"/>
                                                         </WrapPanel>
                                                         <WrapPanel Margin="0,3" VerticalAlignment="Center">
-                                                            <StackPanel Orientation="Horizontal" Width="132" Margin="0,2,6,2" VerticalAlignment="Center">
-                                                                <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Opacity="0.8"/>
-                                                                <TextBlock Text="Weapon Swap Rules" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                            <Grid Width="168" Margin="0,2,6,2" VerticalAlignment="Center">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="20"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Opacity="0.8"/>
+                                                                <TextBlock Grid.Column="1" Text="Weapon Swap Rules" TextWrapping="Wrap" VerticalAlignment="Center"
                                                                            ToolTip="Open the Weapon Swap Rules overlay in-game (pause game before capturing combos)."/>
-                                                            </StackPanel>
+                                                            </Grid>
                                                             <TextBox Text="{Binding DeviceConfig.ApexFluxSwapRulesHotkey, Mode=OneWay}" IsReadOnly="True" Width="116" Margin="0,2,4,2" VerticalAlignment="Center"/>
                                                             <ui:Button Command="{Binding DeviceConfig.ClearApexFluxSwapRulesHotkeyCommand}" Style="{StaticResource ResetButton}" ToolTip="Clear shortcut binding" Margin="0,2,6,2" VerticalAlignment="Center"/>
                                                             <CheckBox Style="{StaticResource TapHoldSwitchCheckBox}" IsChecked="{Binding DeviceConfig.ApexFluxSwapRulesHotkeyIsHold, Mode=TwoWay}" Margin="0,2,6,2" VerticalAlignment="Center" ToolTip="Toggle between Tap and Hold mode"/>
                                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordSwapRulesButtonText}" Command="{Binding DeviceConfig.RecordApexFluxSwapRulesHotkeyCommand}" Padding="8,3" Margin="0,2,0,2"/>
                                                         </WrapPanel>
                                                         <WrapPanel Margin="0,3" VerticalAlignment="Center">
-                                                            <StackPanel Orientation="Horizontal" Width="132" Margin="0,2,6,2" VerticalAlignment="Center">
-                                                                <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Opacity="0.8"/>
-                                                                <TextBlock Text="Weapon Calibration" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                            <Grid Width="168" Margin="0,2,6,2" VerticalAlignment="Center">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="20"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Opacity="0.8"/>
+                                                                <TextBlock Grid.Column="1" Text="Weapon Calibration" TextWrapping="Wrap" VerticalAlignment="Center"
                                                                            ToolTip="Start Weapon Calibration Ready screen (also serves as Confirm/Save inside overlays if using keyboard)."/>
-                                                            </StackPanel>
+                                                            </Grid>
                                                             <TextBox Text="{Binding DeviceConfig.ApexFluxWeaponCalibrationHotkey, Mode=OneWay}" IsReadOnly="True" Width="116" Margin="0,2,4,2" VerticalAlignment="Center"/>
                                                             <ui:Button Command="{Binding DeviceConfig.ClearApexFluxWeaponCalibrationHotkeyCommand}" Style="{StaticResource ResetButton}" ToolTip="Clear shortcut binding" Margin="0,2,6,2" VerticalAlignment="Center"/>
                                                             <CheckBox Style="{StaticResource TapHoldSwitchCheckBox}" IsChecked="{Binding DeviceConfig.ApexFluxWeaponCalibrationHotkeyIsHold, Mode=TwoWay}" Margin="0,2,6,2" VerticalAlignment="Center" ToolTip="Toggle between Tap and Hold mode"/>
                                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordWeaponHotkeyButtonText}" Command="{Binding DeviceConfig.RecordApexFluxWeaponHotkeyCommand}" Padding="8,3" Margin="0,2,0,2"/>
                                                         </WrapPanel>
                                                         <WrapPanel Margin="0,3" VerticalAlignment="Center">
-                                                            <StackPanel Orientation="Horizontal" Width="132" Margin="0,2,6,2" VerticalAlignment="Center">
-                                                                <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Opacity="0.8"/>
-                                                                <TextBlock Text="Game Profile Calibration" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                            <Grid Width="168" Margin="0,2,6,2" VerticalAlignment="Center">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="20"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Opacity="0.8"/>
+                                                                <TextBlock Grid.Column="1" Text="Game Profile Calibration" TextWrapping="Wrap" VerticalAlignment="Center"
                                                                            ToolTip="Start or stop multi-pass Game Profile Calibration."/>
-                                                            </StackPanel>
+                                                            </Grid>
                                                             <TextBox Text="{Binding DeviceConfig.ApexFluxCalibrationHotkey, Mode=OneWay}" IsReadOnly="True" Width="116" Margin="0,2,4,2" VerticalAlignment="Center"/>
                                                             <ui:Button Command="{Binding DeviceConfig.ClearApexFluxCalibrationHotkeyCommand}" Style="{StaticResource ResetButton}" ToolTip="Clear shortcut binding" Margin="0,2,6,2" VerticalAlignment="Center"/>
                                                             <CheckBox Style="{StaticResource TapHoldSwitchCheckBox}" IsChecked="{Binding DeviceConfig.ApexFluxCalibrationHotkeyIsHold, Mode=TwoWay}" Margin="0,2,6,2" VerticalAlignment="Center" ToolTip="Toggle between Tap and Hold mode"/>
                                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordProfileHotkeyButtonText}" Command="{Binding DeviceConfig.RecordApexFluxCalibrationHotkeyCommand}" Padding="8,3" Margin="0,2,0,2"/>
                                                         </WrapPanel>
                                                         <WrapPanel Margin="0,3" VerticalAlignment="Center">
-                                                            <StackPanel Orientation="Horizontal" Width="132" Margin="0,2,6,2" VerticalAlignment="Center">
-                                                                <TextBlock Text="&#xE734;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Opacity="0.8"/>
-                                                                <TextBlock Text="Favourite ★1" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                                            </StackPanel>
+                                                            <Grid Width="168" Margin="0,2,6,2" VerticalAlignment="Center">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="20"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="&#xE734;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Opacity="0.8"/>
+                                                                <TextBlock Grid.Column="1" Text="Favourite ★1" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                            </Grid>
                                                             <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav1Hotkey, Mode=OneWay}" IsReadOnly="True" Width="116" Margin="0,2,4,2" VerticalAlignment="Center"/>
                                                             <ui:Button Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav1HotkeyCommand}" Style="{StaticResource ResetButton}" ToolTip="Clear shortcut binding" Margin="0,2,6,2" VerticalAlignment="Center"/>
                                                             <CheckBox Style="{StaticResource TapHoldSwitchCheckBox}" IsChecked="{Binding DeviceConfig.ApexFluxLoadoutFav1HotkeyIsHold, Mode=TwoWay}" Margin="0,2,6,2" VerticalAlignment="Center" ToolTip="Toggle between Tap and Hold mode"/>
                                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav1ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav1HotkeyCommand}" Padding="8,3" Margin="0,2,0,2"/>
                                                         </WrapPanel>
                                                         <WrapPanel Margin="0,3" VerticalAlignment="Center">
-                                                            <StackPanel Orientation="Horizontal" Width="132" Margin="0,2,6,2" VerticalAlignment="Center">
-                                                                <TextBlock Text="&#xE734;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Opacity="0.8"/>
-                                                                <TextBlock Text="Favourite ★2" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                                            </StackPanel>
+                                                            <Grid Width="168" Margin="0,2,6,2" VerticalAlignment="Center">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="20"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="&#xE734;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Opacity="0.8"/>
+                                                                <TextBlock Grid.Column="1" Text="Favourite ★2" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                            </Grid>
                                                             <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav2Hotkey, Mode=OneWay}" IsReadOnly="True" Width="116" Margin="0,2,4,2" VerticalAlignment="Center"/>
                                                             <ui:Button Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav2HotkeyCommand}" Style="{StaticResource ResetButton}" ToolTip="Clear shortcut binding" Margin="0,2,6,2" VerticalAlignment="Center"/>
                                                             <CheckBox Style="{StaticResource TapHoldSwitchCheckBox}" IsChecked="{Binding DeviceConfig.ApexFluxLoadoutFav2HotkeyIsHold, Mode=TwoWay}" Margin="0,2,6,2" VerticalAlignment="Center" ToolTip="Toggle between Tap and Hold mode"/>
                                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav2ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav2HotkeyCommand}" Padding="8,3" Margin="0,2,0,2"/>
                                                         </WrapPanel>
                                                         <WrapPanel Margin="0,3" VerticalAlignment="Center">
-                                                            <StackPanel Orientation="Horizontal" Width="132" Margin="0,2,6,2" VerticalAlignment="Center">
-                                                                <TextBlock Text="&#xE734;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Opacity="0.8"/>
-                                                                <TextBlock Text="Favourite ★3" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                                            </StackPanel>
+                                                            <Grid Width="168" Margin="0,2,6,2" VerticalAlignment="Center">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="20"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="&#xE734;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Opacity="0.8"/>
+                                                                <TextBlock Grid.Column="1" Text="Favourite ★3" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                            </Grid>
                                                             <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutFav3Hotkey, Mode=OneWay}" IsReadOnly="True" Width="116" Margin="0,2,4,2" VerticalAlignment="Center"/>
                                                             <ui:Button Command="{Binding DeviceConfig.ClearApexFluxLoadoutFav3HotkeyCommand}" Style="{StaticResource ResetButton}" ToolTip="Clear shortcut binding" Margin="0,2,6,2" VerticalAlignment="Center"/>
                                                             <CheckBox Style="{StaticResource TapHoldSwitchCheckBox}" IsChecked="{Binding DeviceConfig.ApexFluxLoadoutFav3HotkeyIsHold, Mode=TwoWay}" Margin="0,2,6,2" VerticalAlignment="Center" ToolTip="Toggle between Tap and Hold mode"/>
                                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordLoadoutFav3ButtonText}" Command="{Binding DeviceConfig.RecordApexFluxLoadoutFav3HotkeyCommand}" Padding="8,3" Margin="0,2,0,2"/>
                                                         </WrapPanel>
                                                         <WrapPanel Margin="0,3" VerticalAlignment="Center">
-                                                            <StackPanel Orientation="Horizontal" Width="132" Margin="0,2,6,2" VerticalAlignment="Center">
-                                                                <TextBlock Text="&#xE8AB;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Opacity="0.8"/>
-                                                                <TextBlock Text="Cycle Weapon" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                                            </StackPanel>
+                                                            <Grid Width="168" Margin="0,2,6,2" VerticalAlignment="Center">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="20"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="&#xE8AB;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Opacity="0.8"/>
+                                                                <TextBlock Grid.Column="1" Text="Cycle Weapon" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                            </Grid>
                                                             <TextBox Text="{Binding DeviceConfig.ApexFluxWeaponCycleHotkey, Mode=OneWay}" IsReadOnly="True" Width="116" Margin="0,2,4,2" ToolTip="Cycle weapons in the active loadout." VerticalAlignment="Center"/>
                                                             <ui:Button Command="{Binding DeviceConfig.ClearApexFluxWeaponCycleHotkeyCommand}" Style="{StaticResource ResetButton}" ToolTip="Clear shortcut binding" Margin="0,2,6,2" VerticalAlignment="Center"/>
                                                             <CheckBox Style="{StaticResource TapHoldSwitchCheckBox}" IsChecked="{Binding DeviceConfig.ApexFluxWeaponCycleHotkeyIsHold, Mode=TwoWay}" Margin="0,2,6,2" VerticalAlignment="Center" ToolTip="Toggle between Tap and Hold mode"/>
                                                             <ui:Button Content="{Binding DeviceConfig.ApexFluxRecordWeaponCycleButtonText}" Command="{Binding DeviceConfig.RecordApexFluxWeaponCycleHotkeyCommand}" Padding="8,3" Margin="0,2,0,2"/>
                                                         </WrapPanel>
                                                         <WrapPanel Margin="0,3" VerticalAlignment="Center">
-                                                            <StackPanel Orientation="Horizontal" Width="132" Margin="0,2,6,2" VerticalAlignment="Center">
-                                                                <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Opacity="0.8"/>
-                                                                <TextBlock Text="Cycle Loadout" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                                            </StackPanel>
+                                                            <Grid Width="168" Margin="0,2,6,2" VerticalAlignment="Center">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="20"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Opacity="0.8"/>
+                                                                <TextBlock Grid.Column="1" Text="Cycle Loadout" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                            </Grid>
                                                             <TextBox Text="{Binding DeviceConfig.ApexFluxLoadoutCycleHotkey, Mode=OneWay}" IsReadOnly="True" Width="116" Margin="0,2,4,2" VerticalAlignment="Center"/>
                                                             <ui:Button Command="{Binding DeviceConfig.ClearApexFluxLoadoutCycleHotkeyCommand}" Style="{StaticResource ResetButton}" ToolTip="Clear shortcut binding" Margin="0,2,6,2" VerticalAlignment="Center"/>
                                                             <CheckBox Style="{StaticResource TapHoldSwitchCheckBox}" IsChecked="{Binding DeviceConfig.ApexFluxLoadoutCycleHotkeyIsHold, Mode=TwoWay}" Margin="0,2,6,2" VerticalAlignment="Center" ToolTip="Toggle between Tap and Hold mode"/>
